@@ -6,6 +6,7 @@ import { currentPrices } from './market';
 import { pickWeighted, randRange, type RngState } from './rng';
 import type { ItemId } from '../data/items';
 import { REPUTATION } from '../data/progression';
+import { arrivalDelayFactor, zoneLimitKg } from './shop';
 import { addReputation, tierOf, unlockedCategories, unlockedVehicles } from './reputation';
 
 /**
@@ -42,7 +43,7 @@ export function scheduleNextArrival(state: GameState): void {
   const l = ARRIVALS.lull;
   let delay = randRange(state, ARRIVALS.intervalMin);
   if (state.clockMin >= l.fromMin && state.clockMin < l.toMin) delay *= l.factor;
-  delay *= tierOf(state.reputation).intervalFactor;
+  delay *= tierOf(state.reputation).intervalFactor * arrivalDelayFactor(state);
   state.nextArrivalMin = state.clockMin + delay;
 }
 
@@ -144,7 +145,7 @@ export function expireRequests(state: GameState): Request[] {
 export function nextToUnload(state: GameState, zoneKg: number, yardBusy: boolean): Request | null {
   if (yardBusy) return null;
   if (state.requests.some((r) => r.status === 'unloading')) return null;
-  const zoneOk = zoneKg <= ARRIVALS.zoneSaturationKg;
+  const zoneOk = zoneKg <= zoneLimitKg(state);
   return state.requests.find((r) => r.status === 'accepted' && (zoneOk || r.kind === 'dropoff')) ?? null;
 }
 

@@ -7,9 +7,9 @@ export function canCarry(massKg: number): boolean {
 }
 
 /** Player speed multiplier while carrying an item of this mass. */
-export function carrySpeedFactor(massKg: number): number {
+export function carrySpeedFactor(massKg: number, minFactor = CARRY.minSpeedFactor): number {
   const t = Math.min(Math.max(massKg / CARRY.maxCarryMassKg, 0), 1);
-  return 1 - t * (1 - CARRY.minSpeedFactor);
+  return 1 - t * (1 - minFactor);
 }
 
 /**

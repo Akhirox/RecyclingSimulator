@@ -1,5 +1,5 @@
 import { DAY, DROPOFF } from '../data/economy';
-import { WORLD } from '../data/world';
+import { padCount } from './shop';
 import type { DropOff, GameState, Request } from '../state/gameState';
 import { REPUTATION } from '../data/progression';
 import { addReputation, lateDropoffPenalty } from './reputation';
@@ -9,13 +9,9 @@ import { addReputation, lateDropoffPenalty } from './reputation';
  * by hand; the driver comes back when it's empty (or at the deadline) and pays, less a progressive late penalty.
  */
 
-export function padCount(): number {
-  return WORLD.dropPads.pads.length;
-}
-
 /** First pad not taken by a container (on it or on its way), or −1. */
 export function freePad(state: GameState): number {
-  for (let i = 0; i < padCount(); i++) {
+  for (let i = 0; i < padCount(state); i++) {
     if (!state.dropoffs.some((d) => d.padIndex === i && d.status !== 'done')) return i;
   }
   return -1;

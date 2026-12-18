@@ -39,6 +39,8 @@ const _qSpin = new THREE.Quaternion();
 export class CarrySystem {
   /** Item under the crosshair, within reach (or null). */
   aimed: Item | null = null;
+  /** Speed factor at max carry mass (the trolley upgrade raises it). */
+  minSpeedFactor = CARRY.minSpeedFactor;
   private held: Held | null = null;
   /** Time left (s) before a grab is allowed again (set by a throw). */
   private grabCooldown = 0;
@@ -156,7 +158,7 @@ export class CarrySystem {
     this.setGroups(item, HELD_GROUPS);
     item.body.wakeUp();
     this.held = { item, distance, relRot, rotSteps: 0, farTime: 0 };
-    this.player.speedFactor = carrySpeedFactor(item.def.massKg);
+    this.player.speedFactor = carrySpeedFactor(item.def.massKg, this.minSpeedFactor);
   }
 
   private release(): void {

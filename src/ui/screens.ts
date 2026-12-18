@@ -9,6 +9,9 @@ import { dropoffFor, payoutFactor } from '../systems/dropoffs';
 import { DROPOFF } from '../data/economy';
 import { ARRIVALS } from '../data/economy';
 import { objectivesHtml, reputationHtml, rateText } from './progressView';
+import { zoneLimitKg, nextPrice, upgradeLevel, canBuy, EXTRA_BIN_MATERIALS } from '../systems/shop';
+import { UPGRADES, type UpgradeId } from '../data/shop';
+import type { MaterialId } from '../data/materials';
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 const eur = fr.eur;
@@ -89,7 +92,7 @@ export class Screens {
         <button class="primary" data-sell="${b.id}" ${p.totalKg > 0 ? '' : 'disabled'}>${fr.office.sell}</button>
       </div>`;
     }).join('');
-    const zoneFull = zoneKg > ARRIVALS.zoneSaturationKg;
+    const zoneFull = zoneKg > zoneLimitKg(state);
     const reqs = state.requests.filter((r) => r.status === 'waiting' || r.status === 'accepted' || r.status === 'unloading');
     const reqRows = reqs.length === 0 ? `<p class="help">${fr.requests.none}</p>` : reqs.map((r) => {
       const money = r.kind === 'buy' ? `<span class="neg">${fr.requests.youPay(eur(r.price))}</span>`
@@ -133,7 +136,7 @@ export class Screens {
       <div class="objs">${objectivesHtml(state)}</div>
       <h3>${fr.requests.title}</h3>
       ${reqRows}
-      <p class="help">${fr.requests.help(ARRIVALS.zoneSaturationKg)}</p>
+      <p class="help">${fr.requests.help(zoneLimitKg(state))}</p>
       ${dropRows ? `<h3>${fr.dropoff.title}</h3>${dropRows}` : ''}
       <h3>${fr.office.sellTitle}</h3>
       <div class="sell-head"><span></span><span>${fr.office.price}</span><span>${fr.office.saturation}</span><span></span><span></span><span></span></div>
@@ -184,6 +187,34 @@ export class Screens {
       <p class="help">${fr.report.leftover(leftover)} ${r.gameOver ? '' : fr.report.saved}</p>
       <div class="footer"><span></span><button class="primary" data-act="next">${fr.report.next}</button></div>`);
     this.on('[data-act=next]', onNext);
+  }
+
+  /** Evening shop (GDD § 8.4), between the report and the next day. */
+  showShop(state: GameState, h: { buy(id: UpgradeId, material?: MaterialId): void; next(): void }): void {
+    const t = fr.shop;
+    const rows = UPGRADES.map((u) => {
+      const lv = upgradeLevel(state, u.id), max = u.prices.length;
+      const price = nextPrice(state, u.id);
+      const ok = canBuy(state, u.id);
+      let action: string;
+      if (price === null) action = `<span class="pos"><b>${t.bought}</b></span>`;
+      else if (u.id === 'extraBin') {
+        action = `<div class="detail">${t.pickMaterial} ${fr.eur0(price)}</div><div class="acts">${EXTRA_BIN_MATERIALS.map((m) =>
+          `<button class="primary" data-buy="${u.id}" data-mat="${m}" ${ok ? '' : 'disabled'}>${fr.binSigns[m]}</button>`).join('')}</div>`;
+      } else action = `<button class="primary" data-buy="${u.id}" ${ok ? '' : 'disabled'}>${ok ? t.buy(fr.eur0(price)) : `${t.noCash} (${fr.eur0(price)})`}</button>`;
+      return `<div class="shop-row ${price === null ? 'done' : ''}">
+        <div><b>${t.names[u.id]}</b>${max > 1 ? ` <span class="detail">${t.level(lv, max)}</span>` : ''}
+          <div class="detail">${t.effects[u.id]}</div><div class="detail chore">${t.chore(t.chores[u.id])}</div></div>
+        <div class="buy">${action}</div></div>`;
+    }).join('');
+    this.show(`
+      <h2>${t.title(state.day + 1)}</h2>
+      <div class="cash">${t.cash} : <b>${eur(state.money)}</b></div>
+      <p class="help">${t.intro}</p>
+      ${rows}
+      <div class="footer"><span></span><button class="primary" data-act="next">${t.next}</button></div>`);
+    this.on('[data-buy]', (b) => h.buy(b.dataset.buy as UpgradeId, b.dataset.mat as MaterialId | undefined));
+    this.on('[data-act=next]', h.next);
   }
 
   showGameOver(reason: 'bankrupt' | 'closed', days: number, onRestart: () => void): void {

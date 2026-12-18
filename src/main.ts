@@ -16,6 +16,9 @@ import { OfficePc } from './entities/officePc';
 import { BinField } from './entities/bins';
 import { LayoutTool } from './player/layoutTool';
 import { DropContainers } from './entities/dropContainers';
+import { Shelter } from './entities/shelter';
+import { Billboard } from './entities/billboard';
+import { carryMinSpeedFactor } from './systems/shop';
 import { dropPile } from './entities/spawn';
 import { Hud } from './ui/hud';
 import { HudBar } from './ui/hudBar';
@@ -49,9 +52,12 @@ async function bootstrap(): Promise<void> {
   const carry = new CarrySystem(physics, items, player, input, commands);
   const binField = new BinField(renderer.scene, physics, state);
   const containers = new ContainerSystem(renderer.scene, items, carry, state, events, binField);
-  const layout = new LayoutTool(renderer.scene, physics, input, player, binField, state, commands);
+  const shelter = new Shelter(renderer.scene, physics);
+  const billboard = new Billboard(renderer.scene);
+  const layout = new LayoutTool(renderer.scene, physics, input, player, binField, shelter, state, commands);
   const traffic = new Traffic(renderer.scene, items);
   const drops = new DropContainers(renderer.scene, physics, items);
+  drops.syncPads(state);
   // Mass lying in the unloading zone (with a small margin): a vehicle won't unload on a saturated zone.
   const uz = WORLD.unloadingZone;
   const zoneKg = () => {
@@ -73,6 +79,14 @@ async function bootstrap(): Promise<void> {
   const session = new Session(state, {
     items, containers, traffic, bins: binField, drops, heldItem: () => carry.heldItem, zoneKg, screens, hudBar, commands, play,
     dropHeld: () => commands.dispatch({ type: 'release', playerId: LOCAL_PLAYER_ID }),
+    syncWorld: () => {
+      binField.syncFromState(state);
+      containers.resync();
+      shelter.syncFromState(state);
+      billboard.sync(state);
+      drops.syncPads(state);
+      carry.minSpeedFactor = carryMinSpeedFactor(state);
+    },
   });
 
   // "+X kg" feedback and sound when an item is counted.
@@ -130,9 +144,11 @@ async function bootstrap(): Promise<void> {
       hudBar.setPrompt(
         layout.isActive ? fr.layout.moving
           : canUseOffice ? fr.office.prompt
-            : layout.aimed && !carry.aimed ? fr.layout.pick : null,
+            : layout.aimed && !carry.aimed ? (layout.aimedIsShelter ? fr.layout.pickShelter : fr.layout.pick) : null,
       );
       if (canUseOffice && (input.wasPressed('KeyE') || (input.wasButtonPressed(0) && !carry.heldItem))) session.openOffice();
+      // Tablet (bought): the office screen from anywhere.
+      else if (isPlaying && state.phase === 'work' && !layout.isActive && state.upgrades.tablet > 0 && input.wasPressed('Tab')) session.openOffice();
       pc.update(state, frameDt);
       drops.update(state, carry.heldItem, frameDt);
 
@@ -165,7 +181,7 @@ async function bootstrap(): Promise<void> {
 
   if (import.meta.env.DEV) {
     (window as unknown as { __game: unknown }).__game = {
-      state, physics, player, input, renderer, items, carry, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops,
+      state, physics, player, input, renderer, items, carry, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, shelter, billboard,
     };
   }
 }

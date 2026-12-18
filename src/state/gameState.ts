@@ -5,6 +5,7 @@ import { WORLD } from '../data/world';
 import type { CategoryId, VehicleKind } from '../data/economy';
 import type { ObjectiveKind } from '../data/progression';
 import { REPUTATION } from '../data/progression';
+import type { UpgradeId } from '../data/shop';
 
 /**
  * Pure, JSON-serializable game state. Never import three.js or Rapier here.
@@ -147,6 +148,13 @@ export function emptyLedger(money: number, reputation = REPUTATION.start): Ledge
   };
 }
 
+/** A placed structure: center and rotation in quarter turns. */
+export interface Placement {
+  x: number;
+  z: number;
+  rot: number;
+}
+
 export interface GameState {
   version: number;
   day: number;
@@ -168,6 +176,10 @@ export interface GameState {
   recycling: RecyclingTally;
   /** Today's objectives (GDD § 8.2). */
   objectives: Objective[];
+  /** Upgrades bought at the evening shop (GDD § 8.4): level per upgrade, 0 = not bought. */
+  upgrades: Record<UpgradeId, number>;
+  /** The shelter, once bought. */
+  shelter: Placement | null;
   phase: Phase;
   /** Game time, minutes since midnight. */
   clockMin: number;
@@ -185,7 +197,11 @@ export interface GameState {
   rng: number;
 }
 
-export const STATE_VERSION = 7;
+export const STATE_VERSION = 8;
+
+export function noUpgrades(): Record<UpgradeId, number> {
+  return { tablet: 0, binSize: 0, extraBin: 0, zone: 0, trolley: 0, billboard: 0, shelter: 0, pad: 0 };
+}
 
 export function emptyMass(): MaterialMass {
   return { steel: 0, aluminium: 0, copper: 0, waste: 0 };
@@ -209,6 +225,8 @@ export function createInitialState(seed = Date.now() | 0): GameState {
     reputation: REPUTATION.start,
     recycling: emptyTally(),
     objectives: [],
+    upgrades: noUpgrades(),
+    shelter: null,
     phase: 'work',
     clockMin: 0,
     requests: [],
@@ -228,11 +246,12 @@ export function serializeState(state: GameState): string {
 
 export function deserializeState(json: string): GameState {
   const data = JSON.parse(json) as Partial<GameState>;
-  // Version 6 (before reputation): the new fields take their defaults.
+  // Older versions: the new fields take their defaults (6: before reputation, 7: before the shop).
   if (data.version === 6) {
-    data.version = STATE_VERSION;
+    data.version = 7;
     data.ledger = { ...emptyLedger(data.money ?? START.money), ...data.ledger };
   }
+  if (data.version === 7) data.version = STATE_VERSION;
   if (data.version !== STATE_VERSION) throw new Error(`Unsupported save version: ${data.version}`);
   // Merge with defaults so that fields added later get a sane value.
   return { ...createInitialState(), ...data } as GameState;

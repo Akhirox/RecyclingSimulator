@@ -1,3 +1,6 @@
+import type { UpgradeId } from '../data/shop';
+import type { MaterialId } from '../data/materials';
+
 /**
  * Single entry point for player actions (GDD § 11). In solo, commands are executed locally;
  * for the future coop, clients will send them to the host, which is authoritative.
@@ -9,6 +12,8 @@ export type Command =
   | { type: 'rotateHeld'; playerId: number; steps: number }
   | { type: 'sellBin'; playerId: number; binId: string }
   | { type: 'moveBin'; playerId: number; binId: string; x: number; z: number; rot: number }
+  | { type: 'moveShelter'; playerId: number; x: number; z: number; rot: number }
+  | { type: 'buyUpgrade'; playerId: number; upgrade: UpgradeId; material?: MaterialId }
   | { type: 'acceptRequest'; playerId: number; requestId: string }
   | { type: 'refuseRequest'; playerId: number; requestId: string }
   | { type: 'endDay'; playerId: number };

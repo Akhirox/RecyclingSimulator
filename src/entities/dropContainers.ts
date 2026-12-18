@@ -10,6 +10,7 @@ import { ScaleDisplay } from './scaleDisplay';
 import { flatMaterial } from '../render/materials';
 import { formatClock } from '../systems/day';
 import { payoutFactor } from '../systems/dropoffs';
+import { padCount } from '../systems/shop';
 import { fr } from '../i18n/fr';
 
 interface Placed {
@@ -24,6 +25,8 @@ interface Placed {
  */
 export class DropContainers {
   private readonly placed = new Map<number, Placed>();
+  /** Painted markings, one group per pad (the last pad is an upgrade). */
+  private readonly markings: THREE.Group[] = [];
   private refresh = 0;
 
   constructor(private readonly scene: THREE.Scene, private readonly physics: PhysicsWorld, private readonly items: ItemManager) {
@@ -32,15 +35,24 @@ export class DropContainers {
     const mat = flatMaterial(dp.lineColor);
     const L = dp.container.length + 0.6, W = dp.container.width + 0.6, lw = 0.12;
     for (const p of dp.pads) {
+      const g = new THREE.Group();
+      scene.add(g);
+      this.markings.push(g);
       for (const [x, z, w, d] of [
         [p.x, p.z - L / 2, W, lw], [p.x, p.z + L / 2, W, lw], [p.x - W / 2, p.z, lw, L], [p.x + W / 2, p.z, lw, L],
       ]) {
         const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.01, d), mat);
         m.position.set(x, 0.006, z);
         m.receiveShadow = true;
-        scene.add(m);
+        g.add(m);
       }
     }
+  }
+
+  /** Shows the markings of the pads available (after a purchase, a load). */
+  syncPads(state: GameState): void {
+    const n = padCount(state);
+    this.markings.forEach((g, i) => { g.visible = i < n; });
   }
 
   has(pad: number): boolean {

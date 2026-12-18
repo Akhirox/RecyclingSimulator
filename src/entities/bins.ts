@@ -22,7 +22,7 @@ export class BinField {
   readonly views: BinView[] = [];
   private readonly byCollider = new Map<number, string>();
 
-  constructor(scene: THREE.Scene, private readonly physics: PhysicsWorld, state: GameState) {
+  constructor(private readonly scene: THREE.Scene, private readonly physics: PhysicsWorld, state: GameState) {
     for (const b of state.bins) this.views.push(this.build(scene, b));
   }
 
@@ -55,8 +55,16 @@ export class BinField {
     for (let i = 0; i < body.numColliders(); i++) body.collider(i).setEnabled(on);
   }
 
-  /** After a new game or a load: put every bin where the state says. */
+  /** After a new game, a load or a purchase: one view per bin of the state, where the state says. */
   syncFromState(state: GameState): void {
+    for (const v of [...this.views]) {
+      if (state.bins.some((b) => b.id === v.id)) continue;
+      this.scene.remove(v.group);
+      for (let i = 0; i < v.body.numColliders(); i++) this.byCollider.delete(v.body.collider(i).handle);
+      this.physics.world.removeRigidBody(v.body);
+      this.views.splice(this.views.indexOf(v), 1);
+    }
+    for (const b of state.bins) if (!this.views.some((v) => v.id === b.id)) this.views.push(this.build(this.scene, b));
     for (const b of state.bins) {
       this.setPose(b.id, b.x, b.z, b.rot);
       this.setCollidersEnabled(b.id, true);

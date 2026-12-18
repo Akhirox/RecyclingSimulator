@@ -23,6 +23,7 @@ import {
 } from '../systems/requests';
 import { fr } from '../i18n/fr';
 import { checkObjectives } from '../systems/objectives';
+import { buyUpgrade } from '../systems/shop';
 import { levelOf } from '../systems/reputation';
 import { TIERS } from '../data/progression';
 import { objectiveLabel, unlocksText } from '../ui/progressView';
@@ -44,6 +45,8 @@ export interface SessionDeps {
   play(): void;
   /** Drops whatever the player carries. */
   dropHeld(): void;
+  /** Rebuilds what the state's bins and upgrades show in the world (bins, shelter, pads, billboard...). */
+  syncWorld(): void;
 }
 
 /**
@@ -71,6 +74,14 @@ export class Session {
       if (this.d.screens.isOpen) this.openOffice();
     });
     d.commands.register('endDay', () => this.endDay(false));
+    d.commands.register('buyUpgrade', (cmd) => {
+      if (!buyUpgrade(this.state, cmd.upgrade, cmd.material)) return;
+      this.d.syncWorld();
+      this.d.containers.markDirty();
+      saveGame(this.state);
+      this.d.hudBar.toast(fr.shop.boughtToast(fr.shop.names[cmd.upgrade]));
+      if (this.d.screens.isOpen) this.openShop();
+    });
   }
 
   /** Title screen. */
@@ -90,7 +101,7 @@ export class Session {
     this.d.traffic.clear();
     this.d.drops.clear();
     this.d.items.clear();
-    this.d.bins.syncFromState(this.state);
+    this.d.syncWorld();
     this.d.containers.resync();
     this.startPlaying();
   }
@@ -102,16 +113,15 @@ export class Session {
     this.d.traffic.clear();
     this.d.drops.clear();
     this.d.items.clear();
-    this.d.bins.syncFromState(this.state);
+    this.d.syncWorld();
     this.d.items.restore(this.state.looseItems);
-    if (this.state.phase === 'evening') {
-      startNextDay(this.state);
-      saveGame(this.state);
-    } else {
-      // Saves are only written in the evening; anything else restarts the same day.
-      beginDay(this.state);
-    }
     this.d.containers.resync();
+    // Saves are written in the evening (report, shop): we come back to the shop. Anything else restarts the same day.
+    if (this.state.phase === 'evening') {
+      this.openShop();
+      return;
+    }
+    beginDay(this.state);
     this.startPlaying();
   }
 
@@ -251,10 +261,22 @@ export class Session {
         this.d.screens.showGameOver(report.gameOver, report.day, () => this.newGame());
         return;
       }
-      startNextDay(s);
-      saveGame(s);
-      this.d.containers.markDirty();
-      this.startPlaying();
+      this.openShop();
+    });
+  }
+
+  /** Evening shop, then the next day. */
+  private openShop(): void {
+    const s = this.state;
+    const cmd = this.d.commands;
+    this.d.screens.showShop(s, {
+      buy: (upgrade, material) => cmd.dispatch({ type: 'buyUpgrade', playerId: LOCAL_PLAYER_ID, upgrade, material }),
+      next: () => {
+        startNextDay(s);
+        saveGame(s);
+        this.d.containers.markDirty();
+        this.startPlaying();
+      },
     });
   }
 

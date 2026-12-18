@@ -35,7 +35,8 @@ export const WORLD = {
    * The truck leaves the roundabout westwards along `swingZ`, then reverses through a quarter turn onto the pad.
    */
   dropPads: {
-    pads: [{ x: -9, z: 6 }, { x: -12.5, z: 6 }],
+    /** The third pad is an upgrade (GDD § 8.4). */
+    pads: [{ x: -9, z: 6 }, { x: -12.5, z: 6 }, { x: -16, z: 6 }],
     swingZ: 24,
     /** Radius of the forward swing out of the roundabout and of the reversing quarter turn. */
     swingR: 4, reverseR: 5,
@@ -59,11 +60,26 @@ export const WORLD = {
     noBuild: [
       { x0: -5.5, z0: -7, x1: 5.5, z1: 30 },
       { x0: -7.5, z0: 12, x1: 7.5, z1: 30 },
-      { x0: -22, z0: 3, x1: -5.5, z1: 26.5 },
+      { x0: -25, z0: 3, x1: -5.5, z1: 26.5 },
       { x0: -21.5, z0: -8, x1: -12, z1: 2.6 },
       { x0: 6.5, z0: 13, x1: 13.5, z1: 19.5 },
     ],
     validColor: 0x5fd35a, invalidColor: 0xff5b4b,
+  },
+
+  /**
+   * Shelter (GDD § 8.4, bought): a roof on 4 posts over a sorting area. Only the posts are solid; bins can stand
+   * under it. Size along local X (w) and Z (d).
+   */
+  shelter: {
+    w: 10, d: 8, height: 4.3, post: 0.3, roofThickness: 0.25,
+    postColor: 0x6e7378, roofColor: 0x8a929b,
+  },
+
+  /** Billboard by the road (GDD § 8.4, bought), facing the yard. */
+  billboard: {
+    x: 15, z: 34, w: 7, h: 3.2, bottom: 2.6,
+    postColor: 0x4a4f55, panelColor: 0x2a3d55,
   },
 
   /** Landfill pit, on the left. Rectangle is the hole in the ground. */

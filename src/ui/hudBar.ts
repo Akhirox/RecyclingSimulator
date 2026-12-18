@@ -1,10 +1,11 @@
 import { fr } from '../i18n/fr';
 import type { GameState } from '../state/gameState';
 import { formatClock } from '../systems/day';
-import { ENVIRONMENT, ARRIVALS } from '../data/economy';
+import { ENVIRONMENT } from '../data/economy';
 import { waitingCount } from '../systems/requests';
 import { payoutFactor } from '../systems/dropoffs';
 import { levelOf, nextTier } from '../systems/reputation';
+import { zoneLimitKg } from '../systems/shop';
 import { objectivesHtml } from './progressView';
 
 /** Top HUD: day, clock, money, impact and landfill gauges (GDD § 7, § 12), toasts and the interaction prompt. */
@@ -40,7 +41,7 @@ export class HudBar {
     const impact = s.impact;
     const fill = s.landfill.usedKg / s.landfill.capacityKg;
     const waiting = waitingCount(s);
-    const zone = Math.min(1, zoneKg / ARRIVALS.zoneSaturationKg);
+    const zone = Math.min(1, zoneKg / zoneLimitKg(s));
     const drops = s.dropoffs.filter((d) => d.status === 'onPad' || (d.status === 'pickup' && d.emptiedAtMin === null)).map((d) => {
       const left = d.deadlineMin - s.clockMin, n = d.padIndex + 1;
       if (left > 0) return `<span class="cell drop ${left < 20 ? 'warn' : ''}">${fr.dropoff.hud(n, Math.ceil(left))}</span>`;

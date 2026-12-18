@@ -54,43 +54,9 @@ export class ContainerSystem {
     private readonly carry: CarrySystem,
     private readonly state: GameState,
     private readonly events: EventBus<GameEvents>,
-    binField: BinField,
+    private readonly binField: BinField,
   ) {
-    const b = WORLD.bins;
-    const t = b.wallThickness;
-    state.bins.forEach((binState) => {
-      const group = binField.get(binState.id).group;
-      const zone: Zone = {
-        id: binState.id,
-        center: new THREE.Vector3(),
-        yaw: 0,
-        half: new THREE.Vector3(b.length / 2 - t, b.height / 2, b.width / 2 - t),
-        follow: group,
-      };
-
-      const color = MATERIALS[binState.accepts].color;
-      const layerGeo = new THREE.BoxGeometry(b.length - 2 * t - 0.02, 1, b.width - 2 * t - 0.02).translate(0, 0.5, 0);
-      const layers = new Map<MaterialId, THREE.Mesh>();
-      for (const m of MATERIAL_IDS) {
-        const mesh = new THREE.Mesh(layerGeo, debrisMaterial(m));
-        mesh.receiveShadow = true;
-        mesh.visible = false;
-        group.add(mesh);
-        layers.set(m, mesh);
-      }
-
-      // Scale display on the front (local −X) wall of the bin.
-      const display = new ScaleDisplay(1.5, 0.75, hex(color));
-      display.mesh.position.set(-b.length / 2 - 0.02, 0.72, 0);
-      display.mesh.rotation.y = -Math.PI / 2;
-      group.add(display.mesh);
-
-      this.bins.push({
-        zone, state: binState, layers, display,
-        // After a reload, the accepted material goes at the bottom.
-        order: [binState.accepts, ...MATERIAL_IDS.filter((m) => m !== binState.accepts)].filter((m) => binState.contents[m] > 0),
-      });
-    });
+    for (const binState of state.bins) this.addBin(binState);
 
     const p = WORLD.landfill;
     this.landfillZone = {
@@ -103,6 +69,42 @@ export class ContainerSystem {
     this.landfillDisplay.mesh.position.set(p.x + p.w / 2 + 0.66, 1.0, p.z + p.d / 2 + 0.6);
     this.landfillDisplay.mesh.rotation.y = Math.PI / 2;
     scene.add(this.landfillDisplay.mesh);
+  }
+
+  private addBin(binState: BinState): void {
+    const b = WORLD.bins;
+    const t = b.wallThickness;
+    const group = this.binField.get(binState.id).group;
+    const zone: Zone = {
+      id: binState.id,
+      center: new THREE.Vector3(),
+      yaw: 0,
+      half: new THREE.Vector3(b.length / 2 - t, b.height / 2, b.width / 2 - t),
+      follow: group,
+    };
+
+    const color = MATERIALS[binState.accepts].color;
+    const layerGeo = new THREE.BoxGeometry(b.length - 2 * t - 0.02, 1, b.width - 2 * t - 0.02).translate(0, 0.5, 0);
+    const layers = new Map<MaterialId, THREE.Mesh>();
+    for (const m of MATERIAL_IDS) {
+      const mesh = new THREE.Mesh(layerGeo, debrisMaterial(m));
+      mesh.receiveShadow = true;
+      mesh.visible = false;
+      group.add(mesh);
+      layers.set(m, mesh);
+    }
+
+    // Scale display on the front (local −X) wall of the bin.
+    const display = new ScaleDisplay(1.5, 0.75, hex(color));
+    display.mesh.position.set(-b.length / 2 - 0.02, 0.72, 0);
+    display.mesh.rotation.y = -Math.PI / 2;
+    group.add(display.mesh);
+
+    this.bins.push({
+      zone, state: binState, layers, display,
+      // After a reload, the accepted material goes at the bottom.
+      order: [binState.accepts, ...MATERIAL_IDS.filter((m) => m !== binState.accepts)].filter((m) => binState.contents[m] > 0),
+    });
   }
 
   /** Fixed rate: count items that stayed long enough inside a container. */
@@ -185,6 +187,9 @@ export class ContainerSystem {
   /** Call after the bins' state objects were replaced (new game, load, new day). */
   resync(): void {
     this.warnedFull.clear();
+    // Bins bought or gone (new game): views follow the state (BinField must be synced first).
+    for (const v of [...this.bins]) if (!this.state.bins.some((b) => b.id === v.zone.id)) this.bins.splice(this.bins.indexOf(v), 1);
+    for (const b of this.state.bins) if (!this.bins.some((v) => v.zone.id === b.id)) this.addBin(b);
     for (const v of this.bins) {
       v.state = this.state.bins.find((b) => b.id === v.zone.id)!;
       v.order = [v.state.accepts, ...MATERIAL_IDS.filter((m) => m !== v.state.accepts)].filter((m) => v.state.contents[m] > 0);

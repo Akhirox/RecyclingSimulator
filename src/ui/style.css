@@ -166,3 +166,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-f
 .rep .next { font-size: 13px; opacity: 0.85; margin-top: 3px; }
 .rep .detail { font-size: 12px; opacity: 0.65; }
 .report .block td, .report .block td:last-child { padding-top: 8px; padding-bottom: 8px; text-align: left; white-space: normal; }
+
+/* Evening shop */
+.shop-row { display: grid; grid-template-columns: 1fr 230px; gap: 12px; align-items: center; padding: 10px 12px; background: #232d37; border-radius: 6px; margin-bottom: 6px; }
+.shop-row .detail { font-size: 13px; opacity: 0.75; margin-top: 2px; }
+.shop-row .chore { font-style: italic; opacity: 0.55; }
+.shop-row .buy { text-align: right; }
+.shop-row .buy .acts { display: flex; gap: 6px; justify-content: flex-end; margin-top: 4px; }
+.shop-row.done { opacity: 0.6; }

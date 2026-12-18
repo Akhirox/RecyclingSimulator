@@ -2,6 +2,24 @@
 
 ## [Non publié] — v0.1 en cours
 
+### v0.2 · Boutique du soir
+- Après le bilan, une **boutique** s'ouvre avant le jour suivant. Chaque amélioration du GDD § 8.4 y est proposée avec son effet, la corvée qu'elle supprime et son prix :
+  - **Tablette** (450 €) : la touche Tab ouvre l'écran du bureau de n'importe où.
+  - **Bennes agrandies** (2 niveaux, 350 € puis 700 €) : +50 % de capacité par niveau, pour toutes les bennes.
+  - **Benne supplémentaire** (2 au maximum, 600 € puis 900 €) : on choisit acier, alu ou cuivre ; elle est posée dans la cour à la première place libre et se déplace avec F.
+  - **Zone de déchargement agrandie** (400 €) : les véhicules déchargent jusqu'à 700 kg dans la zone au lieu de 400 kg.
+  - **Diable** (300 €) : à 40 kg portés, on garde 78 % de sa vitesse au lieu de 45 %.
+  - **Panneau publicitaire** (500 €) : +20 % de clients. Il apparaît au bord de la route, visible depuis la cour.
+  - **Emplacement de dépose P3** (700 €) : un 3e porte-benne peut déposer sa benne en même temps.
+  - **Préau** (800 €) : un toit sur 4 poteaux, posé près des bennes. Il se déplace avec F comme les bennes. Les bennes peuvent être dessous, mais pas sur ses poteaux. Pas encore d'effet de jeu : la pluie arrivera en v0.3.
+- Les achats sont sauvegardés aussitôt. Une partie reprise le soir rouvre la boutique.
+- Sauvegarde version 8. Les sauvegardes en versions 6 et 7 sont reprises, sans amélioration.
+
+### Décisions (boutique)
+- La boutique n'est ouverte que le soir, entre le bilan et le jour suivant. Pas de condition de réputation pour l'instant : seul l'argent limite les achats.
+- La « benne tri plus tard » du GDD n'est pas proposée. La benne supplémentaire est une seconde benne d'un matériau existant.
+- Le préau est purement visuel tant que la pluie n'existe pas. Il reste proposé parce que le testeur voulait pouvoir l'acheter.
+
 ### v0.1.1 · R4 — Progression, et rond-point
 - **Rond-point** juste après le portail, avec un îlot gazonné, une bordure et un arbre. Les véhicules roulent maintenant à droite (entrée côté droit, sortie côté gauche) et tournent dans le sens anti-horaire. Les demi-tours serrés de 2 m sont supprimés.
   - Pour décharger, le véhicule fait le tour jusqu'au côté ouest, s'arrête, puis recule en S jusqu'à la zone jaune. Il repart en avant par le rond-point.

@@ -239,7 +239,7 @@ Ce sont des micro-buts qui varient les journées et orientent le joueur sans l'e
 
 **Taux de recyclage = masse arrivée dans la bonne benne de recyclage / masse totale traitée** (bennes et décharge confondues), à la fois pour la journée et en cumul. Il est affiché au bilan et sert aux objectifs, puis aux contrats de fond.
 
-### 8.4 Premières améliorations (boutique du soir, itération suivante)
+### 8.4 Premières améliorations (boutique du soir, livrée en v0.2)
 
 | Amélioration | Effet | Corvée supprimée |
 |---|---|---|
@@ -384,7 +384,7 @@ Chaque étape doit rester jouable et testable.
 ### v0.2 — Progression et élimination
 - Boutique du soir et premières machines : chariot, benne supplémentaire, aimant + convoyeur
 - ~~Bennes déplaçables~~ (livré en v0.1.1)
-- Boutique du soir avec les premières améliorations (§ 8.4)
+- ~~Boutique du soir avec les premières améliorations (§ 8.4)~~ (livrée : tablette, bennes agrandies, benne supplémentaire, zone agrandie, diable, panneau publicitaire, préau, emplacement P3)
 - Contrats de fond sur plusieurs jours : taux de recyclage pour la mairie, livraisons pour une fonderie (§ 4.4)
 - Camion de collecte qui vient vider une benne vendue
 - Incinérateur, particules et filtres
