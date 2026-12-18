@@ -1,0 +1,93 @@
+import type { GameState, BinState, MaterialMass } from '../state/gameState';
+import type { MaterialId } from '../data/materials';
+import { CONTAINERS } from '../data/bins';
+
+/** Pure container logic: deposits, purity, sale value (GDD § 5.3, § 6.1). */
+
+export const LANDFILL_ID = 'landfill';
+
+export interface DepositResult {
+  containerId: string;
+  material: MaterialId;
+  kg: number;
+  /** True if the material belongs in this container (waste → landfill, metal → matching bin). */
+  correct: boolean;
+}
+
+export function totalMass(m: MaterialMass): number {
+  return m.steel + m.aluminium + m.copper + m.waste;
+}
+
+/** Records an item of `kg` of `material` entering a container. Mutates `state`. */
+export function deposit(state: GameState, containerId: string, material: MaterialId, kg: number): DepositResult {
+  let correct: boolean;
+  if (containerId === LANDFILL_ID) {
+    state.landfill.usedKg += kg;
+    state.landfill.today[material] += kg;
+    correct = material === 'waste';
+  } else {
+    const bin = state.bins.find((b) => b.id === containerId);
+    if (!bin) throw new Error(`Unknown container ${containerId}`);
+    bin.contents[material] += kg;
+    correct = material === bin.accepts;
+  }
+  // Recycling rate (GDD § 8.3): only the right recycling bin counts as recycled.
+  const recycled = correct && containerId !== LANDFILL_ID ? kg : 0;
+  for (const t of [state.recycling, state.ledger.recycling]) {
+    t.totalKg += kg;
+    t.recycledKg += recycled;
+    if (!correct) t.errors++;
+  }
+  return { containerId, material, kg, correct };
+}
+
+export interface BinSale {
+  totalKg: number;
+  correctKg: number;
+  incorrectKg: number;
+  /** Share of correct mass, 0..1 (1 when empty). */
+  purity: number;
+  multiplier: number;
+  pricePerKg: number;
+  value: number;
+}
+
+/** Sale value of a bin with the purity penalty: correct mass × price × max(0, 1 − 2 × incorrect share). */
+export function binSale(bin: BinState, prices: MaterialMass): BinSale {
+  const totalKg = totalMass(bin.contents);
+  const correctKg = bin.contents[bin.accepts];
+  const incorrectKg = totalKg - correctKg;
+  const incorrectShare = totalKg > 0 ? incorrectKg / totalKg : 0;
+  const multiplier = Math.max(0, 1 - CONTAINERS.purityPenaltyFactor * incorrectShare);
+  const pricePerKg = prices[bin.accepts];
+  return {
+    totalKg,
+    correctKg,
+    incorrectKg,
+    purity: 1 - incorrectShare,
+    multiplier,
+    pricePerKg,
+    value: correctKg * pricePerKg * multiplier,
+  };
+}
+
+/** Free room in a bin (kg). */
+export function binFreeKg(bin: BinState): number {
+  return Math.max(0, bin.capacityKg - totalMass(bin.contents));
+}
+
+/** Whether an item of `kg` can enter this container now (full bins and a full landfill refuse). */
+export function canDeposit(state: GameState, containerId: string, kg: number): boolean {
+  if (containerId === LANDFILL_ID) return landfillRemainingKg(state) > 0;
+  const bin = state.bins.find((b) => b.id === containerId);
+  return !!bin && binFreeKg(bin) >= kg;
+}
+
+/** Cost of what was buried today (€, positive). */
+export function landfillCostToday(state: GameState): number {
+  return totalMass(state.landfill.today) * CONTAINERS.landfillCostPerKg;
+}
+
+export function landfillRemainingKg(state: GameState): number {
+  return Math.max(0, state.landfill.capacityKg - state.landfill.usedKg);
+}

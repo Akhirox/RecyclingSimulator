@@ -1,0 +1,56 @@
+import { fr } from '../i18n/fr';
+import { MATERIALS } from '../data/materials';
+import type { ItemDef } from '../data/items';
+import { canCarry } from '../systems/carry';
+
+/** Label under the crosshair: name, mass, material, outlined with the material color (GDD § 9). */
+export class Reticle {
+  private readonly el: HTMLDivElement;
+  private readonly crosshair: HTMLElement;
+  private lastKey = '';
+  private readonly gauge: HTMLDivElement;
+  private readonly gaugeFill: HTMLDivElement;
+
+  constructor(root: HTMLElement) {
+    this.crosshair = root.querySelector('.crosshair')!;
+    this.gauge = document.createElement('div');
+    this.gauge.className = 'throw-gauge hidden';
+    this.gauge.innerHTML = '<div class="fill"></div>';
+    this.gaugeFill = this.gauge.querySelector('.fill')!;
+    root.appendChild(this.gauge);
+    this.el = document.createElement('div');
+    this.el.className = 'reticle hidden';
+    root.appendChild(this.el);
+  }
+
+  /** Throw power gauge, shown while the right button is held. */
+  updateGauge(charge: number | null): void {
+    this.gauge.classList.toggle('hidden', charge === null);
+    if (charge === null) return;
+    this.gaugeFill.style.width = `${Math.round(charge * 100)}%`;
+    this.gaugeFill.classList.toggle('full', charge >= 1);
+  }
+
+  update(aimed: ItemDef | null, held: ItemDef | null, playing: boolean): void {
+    const def = held ?? aimed;
+    const key = `${playing}|${def?.id ?? ''}|${held ? 'h' : 'a'}`;
+    if (key === this.lastKey) return;
+    this.lastKey = key;
+
+    this.crosshair.classList.toggle('aiming', !!aimed && !held);
+    this.crosshair.classList.toggle('holding', !!held);
+    if (!def || !playing) {
+      this.el.classList.add('hidden');
+      return;
+    }
+    const color = `#${MATERIALS[def.material].color.toString(16).padStart(6, '0')}`;
+    const heavy = !canCarry(def.massKg);
+    const hint = held ? fr.carry.heldHint : heavy ? fr.carry.tooHeavy : fr.carry.grabHint;
+    this.el.style.borderColor = color;
+    this.el.innerHTML =
+      `<div class="name">${fr.items[def.id]}</div>` +
+      `<div class="meta"><span class="swatch" style="background:${color}"></span>${fr.materials[def.material]} · ${fr.kg(def.massKg)}</div>` +
+      `<div class="hint${heavy && !held ? ' warn' : ''}">${hint}</div>`;
+    this.el.classList.remove('hidden');
+  }
+}

@@ -1,0 +1,109 @@
+import * as THREE from 'three';
+import type RAPIER from '@dimforge/rapier3d-compat';
+import type { PhysicsWorld } from '../physics/physicsWorld';
+import type { GameState, BinState } from '../state/gameState';
+import { WORLD } from '../data/world';
+import { MATERIALS } from '../data/materials';
+import { flatMaterial, signMaterial, contrastText } from '../render/materials';
+import { fr } from '../i18n/fr';
+
+export interface BinView {
+  id: string;
+  /** Root of the bin: position = center on the ground, rotation.y = rot × 90°. Displays and piles are children. */
+  group: THREE.Group;
+  body: RAPIER.RigidBody;
+}
+
+/**
+ * The movable sorting bins (GDD § 3.4): one fixed rigid body per bin (floor, 4 walls, back panel),
+ * moved as a whole when the player places it elsewhere.
+ */
+export class BinField {
+  readonly views: BinView[] = [];
+  private readonly byCollider = new Map<number, string>();
+
+  constructor(scene: THREE.Scene, private readonly physics: PhysicsWorld, state: GameState) {
+    for (const b of state.bins) this.views.push(this.build(scene, b));
+  }
+
+  get(id: string): BinView {
+    return this.views.find((v) => v.id === id)!;
+  }
+
+  fromCollider(handle: number): string | null {
+    return this.byCollider.get(handle) ?? null;
+  }
+
+  /** Moves the visual only (preview while placing). */
+  previewPose(id: string, x: number, z: number, rot: number): void {
+    const g = this.get(id).group;
+    g.position.set(x, 0, z);
+    g.rotation.y = (rot * Math.PI) / 2;
+  }
+
+  /** Moves the visual and the colliders. */
+  setPose(id: string, x: number, z: number, rot: number): void {
+    this.previewPose(id, x, z, rot);
+    const v = this.get(id);
+    const q = v.group.quaternion;
+    v.body.setTranslation({ x, y: 0, z }, true);
+    v.body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true);
+  }
+
+  setCollidersEnabled(id: string, on: boolean): void {
+    const body = this.get(id).body;
+    for (let i = 0; i < body.numColliders(); i++) body.collider(i).setEnabled(on);
+  }
+
+  /** After a new game or a load: put every bin where the state says. */
+  syncFromState(state: GameState): void {
+    for (const b of state.bins) {
+      this.setPose(b.id, b.x, b.z, b.rot);
+      this.setCollidersEnabled(b.id, true);
+    }
+  }
+
+  private build(scene: THREE.Scene, s: BinState): BinView {
+    const b = WORLD.bins;
+    const R = this.physics.rapier;
+    const t = b.wallThickness, L = b.length, W = b.width, H = b.height;
+    const color = MATERIALS[s.accepts].color;
+    const group = new THREE.Group();
+    group.name = s.id;
+    scene.add(group);
+    const body = this.physics.world.createRigidBody(R.RigidBodyDesc.fixed());
+
+    const part = (x: number, y: number, z: number, w: number, h: number, d: number, c: number) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), flatMaterial(c));
+      m.position.set(x, y, z);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      group.add(m);
+      const col = this.physics.world.createCollider(
+        R.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(x, y, z).setFriction(0.8), body,
+      );
+      this.byCollider.set(col.handle, s.id);
+    };
+    part(0, t / 2, 0, L, t, W, b.bodyColor);
+    part(-L / 2 + t / 2, H / 2, 0, t, H, W, color);
+    part(L / 2 - t / 2, H / 2, 0, t, H, W, color);
+    part(0, H / 2, -W / 2 + t / 2, L, H, t, color);
+    part(0, H / 2, W / 2 - t / 2, L, H, t, color);
+    // Backstop panel behind the bin, with the sign on its yard-side face.
+    const p = b.backPanel;
+    part(L / 2 + p.thickness / 2, p.height / 2, 0, p.thickness, p.height, W, p.color);
+    const sg = b.sign;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(sg.width, sg.height), signMaterial(fr.binSigns[s.accepts], color, contrastText(color)));
+    sign.position.set(L / 2 - 0.01, sg.bottom + sg.height / 2, 0);
+    sign.rotation.y = -Math.PI / 2;
+    group.add(sign);
+
+    const view = { id: s.id, group, body };
+    group.position.set(s.x, 0, s.z);
+    group.rotation.y = (s.rot * Math.PI) / 2;
+    const q = group.quaternion;
+    body.setTranslation({ x: s.x, y: 0, z: s.z }, false);
+    body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, false);
+    return view;
+  }
+}

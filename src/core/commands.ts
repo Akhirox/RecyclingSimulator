@@ -1,0 +1,37 @@
+/**
+ * Single entry point for player actions (GDD § 11). In solo, commands are executed locally;
+ * for the future coop, clients will send them to the host, which is authoritative.
+ */
+export type Command =
+  | { type: 'grab'; playerId: number; itemId: number }
+  | { type: 'release'; playerId: number }
+  | { type: 'throw'; playerId: number; charge: number }
+  | { type: 'rotateHeld'; playerId: number; steps: number }
+  | { type: 'sellBin'; playerId: number; binId: string }
+  | { type: 'moveBin'; playerId: number; binId: string; x: number; z: number; rot: number }
+  | { type: 'acceptRequest'; playerId: number; requestId: string }
+  | { type: 'refuseRequest'; playerId: number; requestId: string }
+  | { type: 'endDay'; playerId: number };
+
+export type CommandType = Command['type'];
+type Handler<T extends CommandType> = (cmd: Extract<Command, { type: T }>) => void;
+
+export class CommandBus {
+  private handlers = new Map<CommandType, (cmd: Command) => void>();
+
+  register<T extends CommandType>(type: T, handler: Handler<T>): void {
+    this.handlers.set(type, handler as unknown as (cmd: Command) => void);
+  }
+
+  dispatch(cmd: Command): void {
+    const h = this.handlers.get(cmd.type);
+    if (!h) {
+      console.warn(`No handler for command ${cmd.type}`);
+      return;
+    }
+    h(cmd);
+  }
+}
+
+/** Local player id (solo). */
+export const LOCAL_PLAYER_ID = 0;

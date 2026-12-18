@@ -1,0 +1,271 @@
+import type { GameState } from '../state/gameState';
+import { createInitialState } from '../state/gameState';
+import { saveGame, loadGame, clearSave } from '../state/storage';
+import type { ItemManager } from '../entities/items';
+import type { ContainerSystem } from '../entities/containers';
+import type { Traffic } from '../entities/traffic';
+import type { BinField } from '../entities/bins';
+import type { DropContainers } from '../entities/dropContainers';
+import type { Item } from '../entities/items';
+import { formatClock } from '../systems/day';
+import { dropoffFor, containerDropped, checkPickup, driverLeaves, completePickup, payoutFactor } from '../systems/dropoffs';
+import { dropPile } from '../entities/spawn';
+import { WORLD } from '../data/world';
+import type { Screens } from '../ui/screens';
+import type { HudBar } from '../ui/hudBar';
+import type { CommandBus } from './commands';
+import { LOCAL_PLAYER_ID } from './commands';
+import { sellBin } from '../systems/market';
+import { beginDay, advanceClock, canEndDay, closeDay, startNextDay } from '../systems/day';
+import {
+  spawnArrival, expireRequests, nextToUnload, startUnloading, finishUnloading,
+  acceptRequest, refuseRequest, sendAwayWaiting,
+} from '../systems/requests';
+import { fr } from '../i18n/fr';
+import { checkObjectives } from '../systems/objectives';
+import { levelOf } from '../systems/reputation';
+import { TIERS } from '../data/progression';
+import { objectiveLabel, unlocksText } from '../ui/progressView';
+
+export interface SessionDeps {
+  items: ItemManager;
+  containers: ContainerSystem;
+  traffic: Traffic;
+  bins: BinField;
+  drops: DropContainers;
+  /** The item the player is holding (not counted as "inside" a container). */
+  heldItem(): Item | null;
+  /** Mass (kg) of the items lying in the unloading zone. */
+  zoneKg(): number;
+  screens: Screens;
+  hudBar: HudBar;
+  commands: CommandBus;
+  /** Requests pointer lock (must be called from a user gesture). */
+  play(): void;
+  /** Drops whatever the player carries. */
+  dropHeld(): void;
+}
+
+/**
+ * Orchestrates the day (GDD § 3): the center opens directly, vehicles deliver, the player sorts and sells
+ * when they want, then the evening report and the save. The GameState object is mutated in place.
+ */
+export class Session {
+  /** Drop-offs whose waiting driver was announced (one toast each). */
+  private readonly announced = new Set<string>();
+  /** Reputation level last seen (to announce a new tier). */
+  private level = 1;
+
+  constructor(readonly state: GameState, private readonly d: SessionDeps) {
+    d.commands.register('sellBin', (cmd) => {
+      const rec = sellBin(this.state, cmd.binId);
+      if (rec) this.d.containers.markDirty();
+      if (this.d.screens.isOpen) this.openOffice();
+    });
+    d.commands.register('acceptRequest', (cmd) => {
+      acceptRequest(this.state, cmd.requestId);
+      if (this.d.screens.isOpen) this.openOffice();
+    });
+    d.commands.register('refuseRequest', (cmd) => {
+      if (refuseRequest(this.state, cmd.requestId)) this.d.traffic.sendAway(cmd.requestId);
+      if (this.d.screens.isOpen) this.openOffice();
+    });
+    d.commands.register('endDay', () => this.endDay(false));
+  }
+
+  /** Title screen. */
+  boot(): void {
+    const save = loadGame();
+    this.d.screens.showTitle(
+      save && save.phase !== 'over' ? save.day + (save.phase === 'evening' ? 1 : 0) : null,
+      () => this.newGame(),
+      () => this.continueGame(),
+    );
+  }
+
+  newGame(): void {
+    clearSave();
+    this.replaceState(createInitialState());
+    beginDay(this.state);
+    this.d.traffic.clear();
+    this.d.drops.clear();
+    this.d.items.clear();
+    this.d.bins.syncFromState(this.state);
+    this.d.containers.resync();
+    this.startPlaying();
+  }
+
+  continueGame(): void {
+    const save = loadGame();
+    if (!save) return this.newGame();
+    this.replaceState(save);
+    this.d.traffic.clear();
+    this.d.drops.clear();
+    this.d.items.clear();
+    this.d.bins.syncFromState(this.state);
+    this.d.items.restore(this.state.looseItems);
+    if (this.state.phase === 'evening') {
+      startNextDay(this.state);
+      saveGame(this.state);
+    } else {
+      // Saves are only written in the evening; anything else restarts the same day.
+      beginDay(this.state);
+    }
+    this.d.containers.resync();
+    this.startPlaying();
+  }
+
+  /** Fixed rate, only while playing. */
+  fixedUpdate(dt: number): void {
+    const s = this.state;
+    if (s.phase !== 'work') return;
+    const arrival = spawnArrival(s);
+    if (arrival) {
+      this.d.traffic.arrive(arrival.id, arrival.vehicle);
+      this.d.hudBar.toast(fr.toast.clientArrived(fr.vehicles[arrival.vehicle], fr.categories[arrival.category], fr.offers.approxKg(arrival.nominalKg)));
+    }
+    for (const r of expireRequests(s)) {
+      this.d.traffic.sendAway(r.id);
+      this.d.hudBar.toast(fr.toast.clientLeft(fr.vehicles[r.vehicle]));
+    }
+    const next = nextToUnload(s, this.d.zoneKg(), this.d.traffic.yardBusy);
+    if (next) {
+      const items = startUnloading(s, next.id);
+      const id = next.id;
+      if (next.kind === 'dropoff') {
+        const pad = dropoffFor(s, id)!.padIndex;
+        this.d.traffic.enterDropoff(id, pad, () => {
+          const d = containerDropped(s, id);
+          if (!d) return;
+          this.d.drops.place(d.padIndex, items);
+          this.d.hudBar.toast(fr.toast.dropped(d.padIndex + 1, formatClock(d.deadlineMin)));
+        }, () => finishUnloading(s, id));
+      } else {
+        this.d.traffic.enter(id, items, () => finishUnloading(s, id));
+      }
+    }
+    this.updateDropoffs();
+    this.updateProgress();
+    this.d.traffic.update(dt);
+    if (advanceClock(s, dt)) {
+      this.d.hudBar.toast(fr.toast.endOfDay);
+      this.endDay(true);
+    }
+  }
+
+  /** Drop-off containers: send the driver when emptied or due, let him wait, pay when he leaves. */
+  private updateDropoffs(): void {
+    const s = this.state;
+    const held = this.d.heldItem();
+    for (const d of s.dropoffs) {
+      if (d.status !== 'onPad' && d.status !== 'pickup') continue;
+      const empty = this.d.drops.itemsInside(d.padIndex, held).length === 0;
+      const pid = `${d.requestId}-pickup`;
+      if (checkPickup(s, d, empty)) this.d.traffic.pickup(pid, d.padIndex);
+      if (d.status !== 'pickup' || !this.d.traffic.isWaitingAtPad(pid)) continue;
+      if (!empty && !this.announced.has(pid)) {
+        this.announced.add(pid);
+        this.d.hudBar.toast(fr.toast.driverWaiting(d.padIndex + 1));
+      }
+      if (!driverLeaves(s, d, empty)) continue;
+      const factor = empty ? payoutFactor(d, d.emptiedAtMin ?? s.clockMin) : 0;
+      const pay = completePickup(s, d, empty);
+      this.d.drops.remove(d.padIndex, held);
+      this.d.traffic.load(pid);
+      const n = d.padIndex + 1;
+      this.d.hudBar.toast(pay <= 0 ? fr.toast.returnedFull(n)
+        : factor < 1 ? fr.toast.returnedLate(n, fr.eur(pay), Math.round((1 - factor) * 100))
+          : fr.toast.returned(n, fr.eur(pay)));
+    }
+  }
+
+  /** Objectives reached during the day, new reputation tier. */
+  private updateProgress(): void {
+    const s = this.state;
+    for (const o of checkObjectives(s).done) this.d.hudBar.toast(fr.progress.objectiveDone(objectiveLabel(o), fr.eur0(o.reward)));
+    const lv = levelOf(s.reputation);
+    if (lv > this.level) this.d.hudBar.toast(fr.progress.levelUp(lv, unlocksText(TIERS[lv - 1], TIERS[lv - 2])));
+    this.level = lv;
+  }
+
+  /** Closing: every container still here is settled (paid if empty, by its lateness; nothing if not). */
+  private settleDropoffs(): void {
+    const s = this.state;
+    const held = this.d.heldItem();
+    for (const d of s.dropoffs) {
+      if (d.status === 'done') continue;
+      const empty = this.d.drops.has(d.padIndex) && this.d.drops.itemsInside(d.padIndex, held).length === 0;
+      checkPickup(s, d, empty);
+      completePickup(s, d, empty);
+    }
+    this.d.drops.clear();
+    this.announced.clear();
+  }
+
+  /** Debug: the next client arrives now. */
+  debugClient(): void {
+    if (this.state.phase === 'work') this.state.nextArrivalMin = this.state.clockMin;
+  }
+
+  /** Office computer: clients, sales and closing. Time is paused while it is open. */
+  openOffice(): void {
+    if (this.state.phase !== 'work') return;
+    const cmd = this.d.commands;
+    this.d.screens.showOffice(this.state, this.d.zoneKg(), {
+      accept: (requestId) => cmd.dispatch({ type: 'acceptRequest', playerId: LOCAL_PLAYER_ID, requestId }),
+      refuse: (requestId) => cmd.dispatch({ type: 'refuseRequest', playerId: LOCAL_PLAYER_ID, requestId }),
+      sell: (binId) => cmd.dispatch({ type: 'sellBin', playerId: LOCAL_PLAYER_ID, binId }),
+      endDay: () => cmd.dispatch({ type: 'endDay', playerId: LOCAL_PLAYER_ID }),
+      resume: () => { this.d.screens.hide(); this.d.play(); },
+    });
+  }
+
+  /**
+   * Ends the day. `force` (18 h, debug): vehicles in the yard drop their load at once and accepted clients
+   * still queued unload instantly (they have paid). Unanswered clients are sent away.
+   */
+  endDay(force: boolean): void {
+    const s = this.state;
+    if (s.phase !== 'work') return;
+    if (force) {
+      this.d.traffic.flush();
+      for (const r of s.requests.filter((x) => x.status === 'accepted')) {
+        dropPile(this.d.items, startUnloading(s, r.id), WORLD.unloadingZone);
+        finishUnloading(s, r.id);
+      }
+    } else if (!canEndDay(s)) {
+      return;
+    }
+    sendAwayWaiting(s);
+    this.d.dropHeld();
+    this.settleDropoffs();
+    this.d.traffic.clear();
+    this.d.dropHeld();
+    s.looseItems = this.d.items.snapshot();
+    const report = closeDay(s);
+    this.d.containers.markDirty();
+    if (report.gameOver) clearSave();
+    else saveGame(s);
+    this.d.screens.showReport(s, report, s.looseItems.length, () => {
+      if (report.gameOver) {
+        this.d.screens.showGameOver(report.gameOver, report.day, () => this.newGame());
+        return;
+      }
+      startNextDay(s);
+      saveGame(s);
+      this.d.containers.markDirty();
+      this.startPlaying();
+    });
+  }
+
+  private startPlaying(): void {
+    this.level = levelOf(this.state.reputation);
+    this.d.screens.hide();
+    this.d.play();
+  }
+
+  private replaceState(next: GameState): void {
+    for (const k of Object.keys(this.state)) delete (this.state as unknown as Record<string, unknown>)[k];
+    Object.assign(this.state, next);
+  }
+}

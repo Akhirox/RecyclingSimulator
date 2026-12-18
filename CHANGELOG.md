@@ -1,0 +1,194 @@
+# Changelog
+
+## [Non publié] — v0.1 en cours
+
+### v0.1.1 · R4 — Progression, et rond-point
+- **Rond-point** juste après le portail, avec un îlot gazonné, une bordure et un arbre. Les véhicules roulent maintenant à droite (entrée côté droit, sortie côté gauche) et tournent dans le sens anti-horaire. Les demi-tours serrés de 2 m sont supprimés.
+  - Pour décharger, le véhicule fait le tour jusqu'au côté ouest, s'arrête, puis recule en S jusqu'à la zone jaune. Il repart en avant par le rond-point.
+  - Le porte-benne sort du rond-point vers l'ouest, recule en quart de tour sur son emplacement, puis repart par le rond-point.
+  - Un client refusé fait simplement le tour du rond-point.
+  - Les véhicules ralentissent avant chaque arrêt et marquent une courte pause pour passer la marche arrière.
+- Les emplacements des bennes déposées sont décalés vers l'ouest (P1 en x = −9, P2 en x = −12,5) et le bureau d'un mètre vers l'est. Les zones interdites à la construction suivent.
+- **Réputation** (0 à 100, 5 niveaux à 0, 15, 35, 60 et 85) :
+  - elle monte de +1 par client servi, +3 par benne déposée rendue à l'heure, +2 par objectif réussi ;
+  - elle baisse de −1 par client parti sans réponse, de −1 à −3 selon le retard d'une benne déposée (−3 si elle repart pleine), et de −3 chaque soir où l'impact dépasse 50.
+- **Ce que débloquent les niveaux** :
+  - niveau 1 : voitures, remorques, porte-bennes (rares), tout-venant, encombrants, ferraille ;
+  - niveau 2 : fourgonnette et démolition ;
+  - niveau 3 : camion-benne et câbles ;
+  - à chaque niveau : plus de clients, plus de porte-bennes et de meilleures primes.
+- Affichage de la réputation :
+  - barre du haut : « ★ niveau · points » et une jauge vers le niveau suivant ;
+  - bureau : barre de progression et ce que débloque le niveau suivant ;
+  - notification à chaque nouveau niveau.
+- **3 objectifs du jour**, tirés chaque matin et adaptés au niveau :
+  - servir N clients ;
+  - vendre X kg d'un matériau ;
+  - aucune erreur de tri ;
+  - taux de recyclage ≥ X % ;
+  - rendre N bennes déposées à l'heure ;
+  - encaisser X € de droits d'entrée ;
+  - trier X kg.
+  
+  Ils s'affichent en haut à droite, avec une barre, et au bureau. Un objectif réussi donne une prime (40 € × facteur du niveau) et +2 de réputation, avec une notification.
+- **Taux de recyclage** : masse arrivée dans la bonne benne de recyclage divisée par la masse totale triée (bennes et décharge). Il est calculé pour la journée et depuis le début.
+- **Bilan** : primes d'objectifs, taux de recyclage (jour et cumul), section « Progression » avec la barre de réputation, le gain ou la perte du jour, ce que débloque le niveau suivant, et les objectifs réussis ou manqués.
+- Debug (F3) : bouton « +10 réputation ».
+- Sauvegarde version 7. Les sauvegardes en version 6 sont reprises (réputation à 0).
+
+### Décisions (R4)
+- On commence à 0 de réputation, au niveau 1. Fourgonnette et démolition arrivent au niveau 2, camion-benne et câbles au niveau 3. Les niveaux 4 et 5 n'apportent que du rythme et des primes, en attendant la boutique et les contrats (v0.2).
+- « Aucune erreur de tri » et « taux de recyclage » sont jugés à la fermeture, et seulement si au moins 150 kg ont été triés, pour qu'on ne puisse pas les réussir sans rien faire. Les autres objectifs sont validés dès que la cible est atteinte.
+- Le taux de recyclage compte les déchets ultimes mis en décharge comme triés mais pas recyclés : accepter beaucoup de tout-venant fait baisser le taux, ce qui donne un vrai arbitrage pour cet objectif. Les seuils commencent à 40 % (et non 70 % comme dans l'exemple du GDD).
+- Une erreur de tri est un objet mis dans le mauvais conteneur, décharge comprise (du métal enfoui).
+- Le jeu est mis en ligne sous forme d'artefact Claude privé, pour le tester sur un autre PC.
+
+### v0.1.1 · R3 — Bennes déposées, aménagement de la cour
+- **Porte-benne** (nouveau véhicule orange) : il pose sa benne verte sur un emplacement marqué (P1 ou P2, à gauche du chemin, près de la décharge), puis repart. La benne est physique et pleine d'objets à sortir à la main. Son écran affiche l'heure limite, le temps restant, le nombre d'objets à sortir et le paiement prévu.
+- Le client paie un droit d'entrée majoré (0,30 €/kg) quand le chauffeur reprend sa benne. Dès que la benne est vide, le chauffeur arrive et paie plein tarif. À l'heure limite (1 h 30 après la dépose), il vient quand même et attend : le paiement baisse proportionnellement au retard, jusqu'à 0 € quand le retard atteint le délai accordé. Il repart alors avec sa benne et ce qu'elle contient encore.
+- Au bureau, une demande de porte-benne affiche « Le client paie X € à la reprise » et le délai. Le bouton Accepter est grisé s'il n'y a pas d'emplacement libre. Une section « Bennes déposées » suit chaque benne posée. La barre du haut affiche un minuteur par benne (jaune puis rouge en retard), et des notifications annoncent la dépose, le chauffeur qui attend et le paiement. Le bilan compte les bennes rendues, en retard et reprises sans paiement.
+- **Bureau modélisé** : une cabane avec une porte, une fenêtre, une lampe, un bureau, une chaise et un PC. Son écran affiche en direct l'heure, la caisse et les clients en attente. Cliquer dessus (ou E) ouvre l'interface en grand.
+- **Préau retiré** : il deviendra un achat (GDD § 8.4).
+- **Bennes déplaçables** : regarder une benne et appuyer sur F. Elle suit le regard sur une grille de 0,5 m, la molette la tourne et un clic la pose sur une empreinte verte. Le clic droit ou F annule. Chaque benne a son propre panneau de fond avec son enseigne, et des bennes accolées font mur. Les zones réservées (chemin des véhicules, zone jaune, emplacements des bennes déposées, décharge, bureau) sont interdites. La disposition est sauvegardée.
+- Sauvegarde version 6.
+
+### Décisions (R3)
+- Le paiement d'une benne déposée dépend du moment où elle est vidée, pas de l'arrivée du chauffeur : le trajet du camion ne pénalise pas le joueur.
+- Pas de porte-benne après 16 h, et l'heure limite ne dépasse jamais 17 h 45. À la fermeture, une benne vide est payée selon son retard, une benne pleine ne l'est pas.
+- Les objets qui débordent de la benne à la dépose comptent comme sortis.
+- La réputation liée au retard est arrivée avec R4.
+
+### v0.1.1 · R2 — La route et les clients en continu
+- Des clients arrivent toute la journée par la route (environ un toutes les 40 à 70 minutes de jeu, deux fois moins entre 12 h et 13 h 30, plus personne après 17 h). Il y a 4 types de véhicules, en low-poly : voiture, voiture avec remorque, fourgonnette et camion-benne, qui est rare. Chacun apporte certaines catégories de chargement.
+- Les véhicules font la queue au portail (3 au maximum, au-delà le client passe son chemin). Le client accepté entre, fait demi-tour devant le hangar, recule jusqu'à la zone jaune et vide son chargement : la benne bascule pour la remorque et le camion, le coffre s'ouvre pour la voiture et la fourgonnette. Ensuite il repart par la voie de sortie. Un client refusé fait demi-tour.
+- Bureau, section « Clients au portail » : catégorie, masse annoncée, véhicule, « Vous payez X € » ou « Le client paie X € », jauge de patience (60 min de jeu), boutons Accepter et Refuser. L'argent change de mains à l'acceptation, et un lot à acheter exige d'avoir les fonds.
+- Un seul véhicule décharge à la fois, et seulement si la zone de déchargement contient moins de 400 kg : il faut trier pour faire de la place.
+- La barre du haut affiche le nombre de clients au portail (clignotant) et une jauge de remplissage de la zone de déchargement (« Zone saturée »). Une notification annonce chaque arrivée et chaque départ par impatience.
+- Bilan : clients servis, refusés, partis sans réponse, et ceux qui n'ont pas pu se garer.
+- Les bennes se touchent et le mur de fond est collé contre elles : plus de vide où les objets lancés se perdaient.
+- Debug (F3) : bouton « Faire venir un client ».
+
+### Décisions (R2)
+- Le temps est en pause pendant que l'écran du bureau est ouvert (comme pour tous les écrans), ce qui laisse lire les demandes. À revoir si ça enlève trop de pression ; la tablette (§ 8.4) rendra l'aller-retour optionnel.
+- Un client accepté attend son tour sans limite de patience. À 18 h, les clients acceptés qui n'ont pas encore déchargé vident leur chargement d'un coup, car ils ont déjà payé ; ceux qui attendaient une réponse repartent sans pénalité.
+- En attendant la réputation (R4), toutes les catégories sont disponibles dès le jour 1, démolition et câbles compris (fourgonnette, camion-benne).
+- Les véhicules n'ont pas de collision : ils ne poussent ni le joueur ni les objets.
+
+### v0.1.1 · R1 — Marché qui sature et vente libre
+- La journée démarre directement (plus d'écran d'offres le matin). En attendant la route (R2), 3 livraisons arrivent à 8 h 10, 10 h 30 et 13 h 30, avec une catégorie tirée au hasard (tout-venant, encombrants, ferraille). Un toast annonce chaque livraison et son montant.
+- Catégories de chargement du GDD § 4.2 (`data/economy.ts`) : les lots de ferraille et de câbles s'achètent ; pour le tout-venant, les encombrants et la démolition, le client paie un droit d'entrée.
+- Marché (§ 5.4) : dérive quotidienne bornée à ±15 % et saturation `exp(−pression/sensibilité)`. Une vente est payée au prix moyen sur le lot (intégrale), donc découper une vente ne rapporte rien de plus. La pression est divisée par 2 chaque nuit.
+- Ordinateur du bureau (E) : cours avec tendance, jauge de saturation, stock et capacité, pureté, « Vous recevrez ≈ X € », bouton « Vendre la benne », livraisons du jour et « Fermer le centre ».
+- Capacité des bennes (acier 1 200 kg, alu 500 kg, cuivre 250 kg) : une benne pleine refuse l'objet (texte flottant « Benne pleine »), et la balance affiche le pourcentage de remplissage, puis « PLEINE ». Les bennes ne sont plus vidées le soir.
+- Bilan : droits d'entrée, achats, ventes avec leur heure, décharge, charges fixes (60 €), stock invendu estimé.
+- Version de sauvegarde 3 : les anciennes sauvegardes sont ignorées.
+
+### Décisions (R1)
+- Droits d'entrée et prix d'achat sont réglés à l'arrivée du véhicule (en R2, ce sera à l'acceptation de la demande).
+- Un objet refusé par une benne pleine reste sur le tas : il n'est ni compté ni envoyé ailleurs.
+
+### Conception — refonte de la boucle (retour testeur, GDD v0.1.1)
+- Le GDD est mis à jour (§ 3, § 4, § 5.3, § 5.4, § 8, feuille de route v0.1.1) ; le code sera adapté par étapes, de R1 à R4.
+- Plus de choix d'offres le matin : les véhicules arrivent en continu par la route, et chaque demande s'accepte ou se refuse sur l'ordinateur, avec une patience.
+- Vente libre à tout moment, avec un marché qui sature quand on vend beaucoup d'un même matériau (anti « one trick »).
+- Contrats express chronométrés sur le temps de traitement ; contrats de fond (taux de recyclage, livraisons) prévus en v0.2.
+- Progression : réputation à paliers, objectifs du jour, taux de recyclage, charges fixes, capacité des bennes.
+
+### Étape 4 — Boucle offres → journée → bilan (+ retours testeur de l'étape 3)
+**Retours testeur**
+- Mur de renvoi derrière les bennes (5,5 m de haut) : les lancers de loin rebondissent dedans.
+- Jauge de puissance du lancer : maintenir le clic droit pour charger (1,1 s jusqu'au maximum), relâcher pour lancer.
+  Une pression brève fait un lancer doux (25 %). Puissance max relevée (19 m/s pour les objets légers).
+- Remplissage des bennes : une couche texturée par matériau (texture procédurale : poutrelles et tôles, canettes, bobines, sacs et pneus),
+  empilées dans l'ordre d'arrivée — une erreur de tri apparaît comme une bande d'une autre matière.
+- Offres d'achat à durée limitée et contrats : ajoutés à la feuille de route v0.2 (ils modifient le modèle de vente du GDD).
+
+**Boucle de jeu**
+- Écran titre « Continuer (jour N) » / « Nouvelle partie ».
+- Matin : 3 offres (en général 2 lots + 1 débarras), cours du jour avec variation par rapport à la base, 2 offres max ;
+  les lots se paient à l'acceptation (annulables le matin), les débarras sont payés à la livraison.
+- `data/economy.ts` : 3 types de lots (ferraille mixte, démolition, électrique) + débarras, avec tables de tirage ; marché, journée, environnement, fin de partie.
+- Tirage des lots : masse réelle ±15 %, poids de la table secoués par lot (« chance ») : de la mauvaise à la très bonne affaire ;
+  prix = valeur attendue × U(0,75 ; 1,05). Test : gain moyen positif (2 à 35 %) avec ≥ 5 % de mauvaises et de très bonnes affaires.
+- Marché : marche aléatoire bornée ±15 % autour du prix de base, pas de ±6 %/jour.
+- Hasard reproductible (PRNG à graine dans le `GameState`).
+- Camion : entre par un portail dans la clôture sud, recule jusqu'à la zone, bascule sa benne, déverse le lot objet par objet, repart. File d'attente si deux livraisons.
+- Horloge 8 h → 18 h en 8 min réelles (en pause quand le jeu est en pause ou qu'un écran est ouvert).
+- Bureau : touche E devant l'écran → livraisons du jour, contenu estimé des bennes, « Terminer la journée » (une fois les livraisons terminées).
+- Bilan du soir : solde du matin, achats, paiements, ventes par benne (masse, pureté, prix), décharge (dont métal perdu), amende, solde du soir, impact.
+- Impact : +0,008/kg de déchet enfoui, +0,025/kg de métal enfoui, −1 par jour ; amende de 25 €/point au-delà de 50 ; fermeture à 100.
+- Faillite sous −500 € en fin de journée ; écran de fin avec « Recommencer ».
+- Sauvegarde localStorage à la fin de chaque journée, objets non triés compris (position et orientation).
+- HUD : jour, heure, argent, jauge d'impact (repère à 50), remplissage de la décharge ; notifications (camion, paiement, 18 h).
+- Debug F3 : « Faire apparaître un lot » tire un vrai lot de ferraille mixte de 300 kg ; « Finir la journée » force la fin (livre les camions restants).
+
+**Physique**
+- Les objets ronds (bidons, bobines, jantes, pneus, roues, sacs) ont un amortissement de rotation plus fort : Rapier n'a pas de résistance
+  au roulement, ils roulaient sans fin et empêchaient le tas de se mettre en veille.
+- Colliders des pièces fines épaissis à 6 cm minimum, marge de contact 5 mm, 8 itérations de solveur : les tas se stabilisent
+  et s'endorment (≈ 1 corps actif sur 100 une fois les camions passés).
+
+### Étape 3 — Bennes et comptage
+- Correctif : après un lancer, impossible d'attraper pendant 0,4 s (`CARRY.regrabCooldownS`), pour ne pas rattraper l'objet si le clic gauche est resté enfoncé.
+- Détection : un objet (non porté) dont le centre reste 0,35 s dans une benne ou dans la fosse est compté dans le `GameState`,
+  retiré de la physique et du monde. Le test se fait dans le repère local de la benne (prêt pour des bennes déplaçables).
+- `systems/containers.ts` (pur, testé) : dépôt, pureté et valeur de vente (`masse correcte × prix × max(0, 1 − 2 × part incorrecte)`),
+  coût et capacité restante de la décharge.
+- `GameState` : contenu des bennes par matériau, décharge (total enfoui + enfoui aujourd'hui par matériau), prix du jour par matériau.
+- **Balances** (retour testeur) : un écran sur chaque benne affiche le poids, la valeur estimée au prix du jour et la pureté (vert / jaune / rouge) ;
+  un écran à la décharge affiche l'enfoui du jour, son coût et la capacité restante.
+- Tas visuel dans chaque benne qui monte avec la masse.
+- Texte flottant « +6 kg cuivre » (vert), « +4 kg acier — mauvaise benne » (rouge), « +6 kg cuivre — perdu » à la décharge (rouge), déchet à la décharge (brun).
+- Sons procéduraux (WebAudio) au dépôt : « clang » métallique selon le matériau, bruit sourd pour les déchets ; plus fort si l'objet est lourd.
+- Tests : pureté (dont l'exemple du GDD : 10 % d'erreurs → −20 %), dépôts, décharge.
+
+### Étape 2 — Attraper / porter / lancer
+- `data/items.ts` : les 12 objets de la v0.1 (GDD § 5.2), chacun décrit comme un assemblage de primitives
+  (boîtes, cylindres, tores, « blobs ») qui sert à la fois au maillage et aux colliders ; masse répartie au volume.
+- Code couleur des matériaux sur les objets (avec nuances par pièce ; pneus, sacs poubelle et planches ont leur propre teinte dans la famille « déchet »).
+- Porter : clic gauche maintenu. L'objet suit un point devant la caméra par un ressort amorti sur sa vitesse,
+  limité par une force maximale (1 100 N) : un objet lourd suit plus lentement et ralentit le joueur (jusqu'à −55 % à 40 kg).
+  L'orientation suit le regard ; la molette le fait tourner par pas de 15°. Au-delà de 40 kg : « Trop lourd ».
+- Lancer : clic droit pendant le port. Impulsion fixe, vitesse plafonnée : les objets légers vont plus loin.
+- L'objet porté est lâché s'il reste coincé à plus de 1,4 m du point de prise.
+- L'objet porté ne collisionne pas avec le joueur (pas de tremblement, pas de « monter sur ce qu'on porte »).
+- Réticule : nom, matériau, masse, contour à la couleur du matériau, rappel des commandes.
+- Bus de commandes (`core/commands.ts`) : `grab`, `release`, `throw`, `rotateHeld` passent par un point d'entrée unique (préparation coop).
+- Debug F3 : nombre d'objets, objet porté ; « Faire apparaître un lot » lâche 15 objets au hasard (provisoire jusqu'à l'étape 4).
+- Les caisses de test de l'étape 1 sont remplacées par un exemplaire de chaque objet dans la zone de déchargement.
+- Tests : cohérence des données d'objets, règles de port (masse max, ralentissement, vitesse de lancer).
+
+### Étape 1 — Scène + contrôleur FPS
+- Projet Vite + TypeScript (strict) + three.js + Rapier (`@dimforge/rapier3d-compat`) + Vitest.
+- Boucle de jeu à pas fixe 60 Hz (accumulateur), rendu découplé, caméra interpolée entre deux pas physiques.
+- Scène low-poly `flatShading` : cour bétonnée clôturée, hangar ouvert, zone de déchargement marquée au sol,
+  3 bennes (ferreux, alu, cuivre) avec panneaux colorés, fosse de décharge avec garde-corps, bureau avec écran.
+- Contrôleur FPS : pointer lock, ZQSD/WASD via `KeyboardEvent.code`, sprint (Maj), saut (Espace) avec tampon
+  de saut et « coyote time », collisions via le contrôleur de personnage cinématique de Rapier (marches, pentes),
+  le joueur pousse les objets dynamiques.
+- Écran « Cliquer pour jouer » / pause (Échap), réticule.
+- Panneau de debug F3 : FPS, corps actifs/total, argent, position, au sol, bouton +1 000 €.
+- `GameState` pur et sérialisable en JSON (+ tests Vitest).
+- 8 caisses de test temporaires dans la zone de déchargement (remplacées par les vrais objets à l'étape 2).
+
+### Décisions
+- Le GDD a été déplacé de la racine vers `docs/GDD.md`, comme l'indique CLAUDE.md.
+- La fosse de décharge est entourée d'un garde-corps de 1,25 m : le joueur ne peut pas y tomber (pas de moyen d'en ressortir),
+  mais peut lancer des objets par-dessus.
+- La cour est clôturée (60 × 60 m) pour que le joueur ne tombe pas du monde.
+- Molette = rotation autour de l'axe vertical uniquement (le plus utile pour faire entrer les objets longs dans les bennes).
+- Maintenir le clic gauche en balayant attrape le premier objet visé (pas besoin de recliquer).
+- Les colliders des sacs sont des boîtes légèrement plus petites que le visuel (aspect « mou ») ; ceux des pneus et roues sont des cylindres.
+- Le déchet ultime n'a plus de « prix négatif » dans `data/materials.ts` : son coût d'enfouissement est `CONTAINERS.landfillCostPerKg` (0,08 €/kg), appliqué à tout ce qui est enfoui, métaux compris.
+- Les bennes n'ont pas de capacité en v0.1 (le tas visuel plafonne au bord à 1 500 kg).
+- Le coût de la décharge et l'impact environnemental seront appliqués au bilan du soir (étape 4) ; pour l'instant ils sont seulement comptés.
+- Les sons sont dans `render/sfx.ts` (couche de présentation), sans nouveau dossier.
+- Bennes déplaçables : ajouté à la feuille de route v0.2 (retour testeur).
+- Vente : on garde la vente du soir au prix du jour (GDD v0.1). Les offres à minuteur et les contrats sont pour la v0.2.
+- Une seule texture « procédurale » par matériau (canvas, pas d'asset externe) : entorse volontaire au « pas de textures » du GDD § 10, demandée par le testeur.
+- « Terminer la journée » n'est possible qu'une fois toutes les livraisons du jour arrivées ; à 18 h, la fin est forcée et les camions restants livrent immédiatement.
+- Si la décharge est pleine, les objets restent dans la fosse sans être comptés.
+- Le camion est purement visuel (il traverse le joueur).
+- Une fois la journée commencée, la partie n'est pas sauvegardée avant le soir : quitter en cours de journée fait reprendre au matin du même jour.
+- Le déchet ultime a un prix de 0 dans le marché : il n'est jamais vendu.
+- Le bundle fait ~4,9 Mo car `rapier3d-compat` embarque le WASM en base64 ; acceptable en v0.1.

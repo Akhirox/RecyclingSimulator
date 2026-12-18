@@ -1,0 +1,409 @@
+# Game Design Document — Simulateur de centre de recyclage
+
+*Titre provisoire. Version du document : 0.1 — décembre 2026.*
+
+---
+
+## 1. Pitch
+
+Tu ouvres ton propre centre de recyclage. Chaque jour, des camions arrivent :
+
+- certains clients **te paient** pour que tu les débarrasses de déchets sans valeur, que tu dois éliminer proprement ;
+- des ferrailleurs **te vendent** des lots de ferraille au contenu incertain, que tu tries, valorises et revends.
+
+Tu commences seul, à trier à la main en première personne. Puis tu investis dans des machines (aimants, convoyeurs, broyeurs, presses) et des employés jusqu'à automatiser ton usine. Tout ça sans transformer ton terrain en catastrophe écologique.
+
+**Genre** : simulation / gestion, première personne, ton **arcade mais crédible**. Pas éducatif, mais les ordres de grandeur sont respectés : le cuivre vaut cher, l'acier peu.
+**Plateforme** : navigateur (three.js), puis possiblement Steam via un emballage Electron ou Tauri.
+**Mode** : solo. La **coop** est prévue plus tard, l'architecture doit la permettre.
+
+## 2. Piliers de design
+
+1. **Le toucher** : attraper, porter et lancer des objets physiques doit être satisfaisant. Le bruit de la ferraille qui tombe dans la benne est une récompense.
+2. **Le pari** : un lot acheté est une pochette surprise. On peut tomber sur une bobine de cuivre comme sur un tas de rouille sans valeur.
+3. **La contrainte** : l'espace, le temps, la capacité de la décharge et l'environnement sont limités. On ne peut pas tout accepter.
+4. **La progression** : du tri à la main à l'usine automatisée. Chaque machine doit supprimer une corvée qu'on a vraiment ressentie.
+
+## 3. Boucle de jeu
+
+*Section refondue en décembre 2026 après le premier test : plus de choix d'offres le matin. La journée démarre tout de suite, les clients arrivent en continu et le joueur vend quand il veut.*
+
+### 3.1 Les trois boucles imbriquées
+
+| Échelle | Boucle | Ce qui accroche le joueur |
+|---|---|---|
+| **Minute** | Un véhicule arrive, on accepte, il déverse, on trie, on lance dans la benne. | Le geste (attraper, lancer loin, le « clang »), le « +6 kg cuivre », la surprise du contenu. |
+| **Journée** | Gérer le flux : répondre aux demandes avant que les clients repartent, garder la zone de déchargement dégagée, vider les bennes déposées avant le retour du chauffeur, vendre au bon moment. | Plusieurs minuteurs en parallèle, des arbitrages (accepter ce gros camion de tout-venant alors que la zone déborde ?). |
+| **Semaine** | Faire monter la **réputation** pour débloquer de plus gros clients et de nouveaux types de déchets, financer les améliorations, tenir l'impact et le taux de recyclage. | Le bilan du soir montre les barres de progression (« encore 40 points de réputation pour les camions-bennes »). On a envie de faire « encore une journée ». |
+
+### 3.2 Déroulé d'une journée
+
+1. **8 h : ouverture.** Pas de menu : la journée démarre directement. Le HUD affiche l'heure, l'argent, l'impact, la réputation et le nombre de demandes en attente.
+2. **8 h → 17 h : les arrivées.** Des véhicules arrivent par la route et s'arrêtent au portail. Chacun crée une **demande** sur l'ordinateur du bureau (§ 4). Le joueur accepte ou refuse. Un client sans réponse repart au bout d'un moment (sa patience).
+3. **Le tri, en continu.** Les véhicules acceptés entrent, déversent dans la zone de déchargement, puis repartent. Les porte-bennes, eux, déposent leur benne et reviendront la chercher (§ 4.3). Le joueur trie vers les bennes et la décharge.
+4. **La vente, quand on veut.** Depuis l'ordinateur, le joueur vend le contenu d'une benne au cours du moment (§ 5.4). Vendre beaucoup d'un même matériau fait baisser son prix : il faut diversifier et choisir son moment.
+5. **18 h : fermeture.** Plus aucune arrivée après 17 h. À 18 h, la journée se termine (ou plus tôt avec « Fermer le centre » au bureau, une fois la zone vide de véhicules).
+6. **Le bilan du soir** : recettes de la journée (ventes, droits d'entrée, bennes déposées), dépenses (achats de ferraille, décharge, charges fixes, amende), solde, impact, taux de recyclage, réputation gagnée ou perdue, objectifs du jour, barres de progression. Ensuite la sauvegarde automatique et, *(étape suivante)*, la boutique d'améliorations.
+
+Les bennes ne sont **pas** vidées automatiquement le soir : ce qui n'est pas vendu reste dedans. Les objets non triés restent au sol.
+La journée dure environ **8 minutes réelles** (valeur réglable).
+
+### 3.3 Coûts fixes
+
+Le centre a des **charges quotidiennes** (électricité, assurance, location du terrain) : 60 € par jour au départ, débitées au bilan. Elles créent une pression douce : une journée sans rien faire fait perdre de l'argent.
+
+### 3.4 Aménager sa cour
+
+Le joueur organise son espace comme il veut : il regarde une benne de tri, appuie sur **F**, puis la benne suit son regard sur une grille de 0,5 m. La molette la tourne d'un quart de tour, et un clic la pose si son empreinte au sol est verte. Le clic droit ou F annule.
+- Chaque benne porte son propre **panneau de fond** avec l'enseigne. Des bennes accolées forment donc un mur sur lequel rebondissent les lancers.
+- On ne peut rien poser sur les zones réservées : chemin des véhicules, zone de déchargement, emplacements des bennes déposées, abords de la décharge et du bureau. La **décharge ne bouge pas**.
+- Le **préau** n'existe plus au départ : c'est une construction à acheter (§ 8.4).
+- Le **bureau** est une cabane où l'on entre. L'écran du PC affiche en direct l'heure, la caisse et les clients qui attendent ; cliquer dessus (ou E) ouvre l'interface en grand.
+
+## 4. Les clients et leurs demandes
+
+### 4.1 La route et les véhicules
+
+Une route longe la clôture sud. Des véhicules y passent et certains s'arrêtent au portail pour décharger. Juste après le portail, un **rond-point** permet aux véhicules de faire demi-tour : ils roulent à droite, en font le tour, puis reculent jusqu'à la zone de déchargement ou jusqu'à leur emplacement de dépose. La taille du véhicule annonce la taille du chargement :
+
+| Véhicule | Charge typique | Disponible à partir de |
+|---|---|---|
+| Voiture (coffre) | 30 – 90 kg | réputation 1 |
+| Voiture avec remorque | 100 – 300 kg | réputation 1 |
+| Fourgonnette | 200 – 500 kg | réputation 2 |
+| Camion-benne | 500 – 1 200 kg | réputation 3 |
+| Camion porte-benne (benne déposée, § 4.3) | 150 – 400 kg | réputation 1 (rare), plus fréquent ensuite |
+
+Jusqu'à **3 véhicules** peuvent attendre en file au portail. Si la file est pleine, les nouveaux passent leur chemin.
+
+### 4.2 Les demandes (sur l'ordinateur)
+
+Chaque véhicule au portail crée une demande. Son contenu est décrit de façon **vague**, par une catégorie et une masse approximative :
+
+| Catégorie | Contenu réel (tirage) | Qui paie ? | Disponible à partir de |
+|---|---|---|---|
+| **Tout-venant** | Surtout des déchets ultimes, un peu de métal | Le client paie un droit d'entrée | réputation 1 |
+| **Encombrants** | Pneus, planches, bidons, jantes | Le client paie un droit d'entrée | réputation 1 |
+| **Ferraille** | Acier surtout, un peu d'alu, parfois du cuivre | Le joueur achète le lot | réputation 1 |
+| **Démolition** | Poutrelles, profilés, bois, tuyaux | Le client paie un petit droit d'entrée | réputation 2 |
+| **Câbles et électrique** | Cuivre, alu, déchets | Le joueur achète le lot (cher) | réputation 3 |
+
+- **Droit d'entrée** (le client paie) : environ 0,20 €/kg annoncé, × un facteur aléatoire. Il est encaissé à l'acceptation.
+- **Achat** (le joueur paie) : valeur attendue × un facteur entre 0,75 et 1,05, comme avant. L'espérance de gain reste légèrement positive pour qui trie bien. Il est payé à l'acceptation.
+- Le contenu réel reste une **pochette surprise** (pilier 2) : même tirage qu'avant, avec la masse ±15 % et une « chance » par lot.
+- **Patience** : une demande sans réponse expire au bout de 60 minutes de jeu (environ 50 s réelles). Le véhicule repart et le joueur perd un peu de réputation.
+- **Refuser** n'a pas de pénalité : c'est un choix légitime (zone saturée, décharge presque pleine).
+- **Zone de déchargement saturée** : un véhicule accepté ne déverse que si la zone contient moins de 400 kg d'objets. Sinon il attend dans la cour, et sa patience continue de baisser. Il faut trier pour faire de la place.
+
+### 4.3 Les bennes déposées (porte-benne) : le traitement chronométré
+
+*Idée du testeur : elle justifie physiquement l'urgence.*
+
+Certains clients viennent en **camion porte-benne**. Ils **déposent leur benne pleine** sur un emplacement marqué de la cour, puis repartent. Le chauffeur reviendra chercher sa benne **vide**.
+- Le joueur doit **vider la benne à la main** : sortir les objets un par un et les trier, soit directement vers les bennes de tri, soit au sol pour plus tard.
+- Le client paie un **droit d'entrée majoré** (environ 0,30 €/kg au lieu de 0,20 €/kg), mais seulement au moment où le chauffeur récupère sa benne.
+- **Délai annoncé** sur la demande, par exemple « benne récupérée à 11 h 30 » (environ 1 h 30 de jeu après la dépose). Le minuteur est visible sur la benne (un écran comme les balances) et dans le HUD.
+- **Pénalité progressive** : à l'heure dite, si la benne n'est pas vide, le chauffeur attend et le paiement fond **linéairement** avec le retard. Il atteint **0 €** quand le retard égale le délai initial (avec 1 h 30 de délai, plus rien à 3 h de retard). Le chauffeur reprend alors sa benne telle quelle : le joueur perd aussi les objets encore dedans (pas de bénéfice). La réputation baisse en proportion du retard.
+- Benne vidée **avant** l'heure : le chauffeur vient la chercher tout de suite, paie plein tarif, et la réputation monte (+3).
+- L'emplacement de dépose est limité (2 bennes au départ) : une benne non vidée bloque la prochaine dépose.
+
+Pourquoi ça marche : c'est un rush court et lisible. Il récompense la vitesse et la qualité du geste (pilier 1), et il crée des arbitrages (« je vide la benne du client ou je trie d'abord le tas de ferraille que j'ai payé ? »).
+
+### 4.4 Contrats de fond (plus tard)
+
+À partir de la réputation 3 *(hors première itération)* : des contrats sur plusieurs jours, du type « Mairie : garantir un taux de recyclage ≥ 70 % sur 5 jours » ou « Fonderie : livrer 300 kg de cuivre avant vendredi, à +20 % du cours ». Ils orientent la semaine et donnent des objectifs à moyen terme.
+
+### 4.5 Le rythme de la journée
+
+- Les arrivées suivent un tirage aléatoire, avec des **vagues** : pic en milieu de matinée et en début d'après-midi, creux vers midi (le temps de trier et de vendre).
+- Fréquence de départ : un véhicule toutes les 40 à 70 minutes de jeu environ. Elle augmente avec la réputation.
+- Après 17 h, plus aucune arrivée : la dernière heure sert à finir le tri et à vendre.
+
+## 5. Matériaux et objets
+
+### 5.1 Matériaux (v0.1)
+
+| Matériau | Benne | Prix de revente de base | Couleur |
+|---|---|---|---|
+| Acier / fer | Benne ferreux | 0,20 €/kg | gris bleuté |
+| Aluminium | Benne alu | 1,00 €/kg | argent clair |
+| Cuivre | Benne cuivre | 6,00 €/kg | orange cuivré |
+| Déchet ultime | Décharge | **coût** de 0,08 €/kg | brun / noir |
+
+*Hors v0.1* : laiton, inox, plomb, plastiques, bois, toxiques (jaune), électronique.
+
+**Marché** : voir § 5.4 (cours qui fluctue et qui baisse quand on vend beaucoup).
+
+### 5.2 Objets (v0.1, environ 12)
+
+Chaque objet est défini par : un identifiant, un nom affiché, un matériau, une masse (kg), une forme (assemblage de primitives) et une taille.
+
+| Objet | Matériau | Masse |
+|---|---|---|
+| Poutrelle courte | acier | 25 kg |
+| Tôle froissée | acier | 8 kg |
+| Bidon métallique vide | acier | 4 kg |
+| Roue de vélo | acier | 2 kg |
+| Jante | alu | 9 kg |
+| Sac de canettes | alu | 5 kg |
+| Profilé de fenêtre | alu | 3 kg |
+| Bobine de câble | cuivre | 6 kg |
+| Tuyau de cuivre | cuivre | 3 kg |
+| Sac poubelle | ultime | 6 kg |
+| Pneu | ultime | 10 kg |
+| Planche cassée | ultime | 4 kg |
+
+*Hors v0.1* : **objets composites** à démonter (moteur électrique = acier + cuivre, radiateur = alu + cuivre…), qui rapportent plus une fois démontés.
+
+### 5.3 Pureté des bennes
+
+Une benne contenant des objets du mauvais matériau est **déclassée** :
+
+```
+part_incorrecte = masse des objets incorrects / masse totale de la benne
+multiplicateur  = max(0, 1 - 2 × part_incorrecte)
+vente           = masse des objets corrects × prix du jour × multiplicateur
+```
+
+Exemple : 10 % d'erreurs entraînent −20 % sur la vente. Bien trier compte donc vraiment.
+
+**Capacité des bennes** : chaque benne a une capacité (acier 1 200 kg, alu 500 kg, cuivre 250 kg au départ). Une benne pleine n'accepte plus rien : l'objet reste posé sur le tas. Il faut vendre pour vider, ce qui donne au joueur une raison d'aller au bureau, et c'est une future amélioration à acheter (bennes plus grandes, benne supplémentaire).
+
+### 5.4 Le marché et la vente
+
+- **Cours de base** : celui du tableau § 5.1.
+- **Dérive quotidienne** : chaque nuit, le cours dérive de ±6 % au maximum, borné à ±15 % autour de la base (marche aléatoire).
+- **Saturation (anti « one trick »)** : chaque matériau a une **pression de vente** *S*, égale aux kilos vendus récemment. Le cours réel vaut `cours = base × dérive × exp(−S / sensibilité)`.
+  - Sensibilités de départ : acier 4 000 kg, alu 1 200 kg, cuivre 300 kg. Vendre une benne pleine de cuivre (250 kg) d'un coup fait tomber son cours à environ 43 % (−57 %). La pression étant divisée par 2 chaque nuit, il remonte à environ 66 % le lendemain, puis à 81 % le surlendemain.
+  - Une grosse vente est payée au cours moyen sur le lot (l'intégrale, calculée exactement). L'écran affiche donc « Vous recevrez ≈ Y € » avant de confirmer.
+  - La pression **se résorbe** : elle est divisée par 2 chaque nuit.
+- **Vente** : depuis l'ordinateur du bureau, à tout moment de la journée, en un clic par benne. Le prix final tient compte de la pureté (§ 5.3). La benne est vidée *(hors première itération : un camion de collecte vient la chercher)*.
+- L'écran de vente montre, pour chaque matériau, le cours actuel, sa tendance (flèche) et une jauge de saturation.
+
+Effet recherché : il vaut mieux vendre un peu de tout régulièrement que tout miser sur le cuivre. Les lots « Câbles » restent rentables, mais il faut étaler les ventes.
+
+## 6. Élimination des déchets
+
+### 6.1 Décharge (enfouissement) — v0.1
+
+- C'est une fosse à côté du centre. On y jette les déchets ultimes.
+- **Coût** : 0,08 €/kg, facturé au bilan.
+- **Capacité finie** (par ex. 20 tonnes au départ). Elle se remplit pour de bon. Une jauge est visible.
+- Chaque kg enfoui fait monter l'**impact environnemental** (§ 7).
+- Les métaux jetés à la décharge sont perdus et comptent aussi dans l'impact.
+
+### 6.2 Incinérateur — hors v0.1
+
+- Il réduit fortement le volume et peut produire un peu d'énergie (réduction des coûts).
+- Il émet des **particules** : une jauge de qualité de l'air. En cas de dépassement du seuil, il y a amende puis inspection.
+- Les **filtres** réduisent les émissions mais s'usent. Il faut les remplacer (consommable payant).
+
+### 6.3 Déchets toxiques — hors v0.1
+
+- Batteries, bidons de solvant… Ils doivent aller dans un conteneur spécial, avec un coût de traitement élevé.
+- Les jeter à la décharge ou à l'incinérateur entraîne une forte amende et une grosse hausse de l'impact.
+- Une batterie lithium écrasée ou brûlée peut provoquer un départ de feu (événement).
+
+## 7. Impact environnemental
+
+- Une jauge **« Impact »** de 0 à 100 est visible dans le HUD et au bilan.
+- Elle monte avec l'enfouissement, les erreurs de tri vers la décharge et, plus tard, les particules et les toxiques mal traités.
+- Elle redescend lentement chaque jour sans excès. *(hors v0.1)* Des améliorations la réduisent (filtres, compost, végétalisation).
+- **Seuils** :
+  - au-delà de 50 : amende quotidienne croissante ;
+  - *(hors v0.1)* au-delà de 75 : inspection, avec risque de fermeture temporaire ;
+  - 100 : fermeture administrative, c'est la **fin de partie**.
+
+## 8. Progression
+
+La progression a deux moteurs : la **réputation**, qui ouvre l'accès à de plus gros clients, et l'**argent**, qui achète des améliorations. Chaque amélioration doit supprimer une corvée vraiment ressentie (pilier 4).
+
+### 8.1 Réputation (0 à 100, en 5 paliers)
+
+- **Elle monte** avec chaque demande traitée (+1), chaque benne déposée vidée à temps (+3) et chaque objectif du jour réussi (+2).
+- **Elle baisse** quand un client repart sans réponse (−1), avec le retard sur une benne déposée (jusqu'à −3) et chaque soir où l'impact dépasse 50 (−3).
+- **Paliers** : 0, 15, 35, 60, 85. Chaque palier débloque des véhicules plus gros, de nouvelles catégories, plus d'arrivées et de meilleures primes. Le bilan affiche la barre vers le palier suivant et ce qu'il débloquera.
+
+### 8.2 Objectifs du jour
+
+Chaque matin, 3 objectifs tirés au hasard s'affichent sur le HUD et au bureau. Chacun rapporte une petite prime et de la réputation. Exemples :
+- traiter 5 demandes ;
+- vendre 50 kg de cuivre ;
+- aucune erreur de tri de la journée ;
+- taux de recyclage du jour ≥ 70 % ;
+- rendre 2 bennes déposées à l'heure.
+
+Ce sont des micro-buts qui varient les journées et orientent le joueur sans l'enfermer.
+
+### 8.3 Taux de recyclage
+
+**Taux de recyclage = masse arrivée dans la bonne benne de recyclage / masse totale traitée** (bennes et décharge confondues), à la fois pour la journée et en cumul. Il est affiché au bilan et sert aux objectifs, puis aux contrats de fond.
+
+### 8.4 Premières améliorations (boutique du soir, itération suivante)
+
+| Amélioration | Effet | Corvée supprimée |
+|---|---|---|
+| Tablette | Gérer les demandes et les ventes de n'importe où (touche Tab) | Les allers-retours au bureau |
+| Bennes agrandies (par niveaux) | +50 % de capacité | Vendre trop souvent |
+| Benne supplémentaire (à placer) | Une deuxième benne pour un matériau, ou une benne « tri plus tard » | Le manque de place |
+| Zone de déchargement agrandie | Seuil de saturation à 700 kg | Les clients qui attendent |
+| Diable / chariot | Porter les objets lourds plus vite | La lenteur avec la poutrelle |
+| Panneau publicitaire | +20 % d'arrivées | Les journées creuses |
+| Préau (à placer) | Un toit au-dessus d'une zone de tri, puis la pluie en v0.3 | Trier sous la pluie |
+| Emplacement de dépose supplémentaire | 3e porte-benne en même temps | Refuser des bennes faute de place |
+
+### 8.5 Machines (plus tard)
+
+
+Les machines sont débloquées avec l'argent, éventuellement aussi selon un niveau de centre :
+
+| Palier | Machine / amélioration | Effet |
+|---|---|---|
+| 1 | Diable / chariot | Porter les objets lourds plus vite |
+| 1 | Benne supplémentaire, agrandissement de la décharge | Capacité |
+| 2 | **Aimant suspendu** (sur convoyeur) | Sépare automatiquement les ferreux |
+| 2 | Tapis convoyeur | Achemine les objets vers les machines |
+| 3 | Séparateur à courants de Foucault | Éjecte l'alu et le cuivre (non-ferreux) |
+| 3 | Établi de démontage | Démonter les objets composites |
+| 3 | Incinérateur + filtres | Élimination alternative (§ 6.2) |
+| 4 | Broyeur | Réduit les gros objets, meilleur tri |
+| 4 | **Presse à balles** | Les balles se vendent +15 % et prennent moins de place |
+| 5 | Tri optique automatique | Tri automatisé complet |
+| — | **Employés** (trieur, cariste) | Trient ou déplacent automatiquement, avec un salaire quotidien |
+
+Principe : chaque machine automatise une étape que le joueur a d'abord faite à la main.
+
+## 9. Contrôles
+
+| Action | Touche |
+|---|---|
+| Se déplacer | ZQSD (AZERTY) / WASD (QWERTY), via `KeyboardEvent.code` |
+| Regarder | Souris (pointer lock) |
+| Sprint | Maj |
+| Sauter | Espace |
+| Attraper / porter | Clic gauche maintenu |
+| Lancer | Clic droit pendant qu'on porte un objet |
+| Faire tourner l'objet porté | Molette |
+| Interagir (bureau, boutons) | E |
+| Debug | F3 |
+| Pause | Échap |
+
+**Le ressenti du port d'objet est crucial.** L'objet suit un point devant la caméra au moyen d'un ressort amorti (joint ou force), pas d'une téléportation. Plus un objet est lourd, plus il est lent à suivre et plus le joueur ralentit. Les objets de plus de 40 kg ne peuvent pas être portés (*hors v0.1* : il faudra un chariot ou une machine).
+
+Un réticule au centre de l'écran affiche le nom de l'objet visé, sa masse et son matériau (une couleur de contour selon le matériau).
+
+## 10. Direction artistique
+
+- **Low-poly, couleurs unies, `flatShading`.** Pas de textures en v0.1.
+- Code couleur strict par matériau, partagé par les objets et les bennes (§ 5.1). Chaque benne porte un grand panneau coloré.
+- Une lumière directionnelle chaude, une lumière d'ambiance et des ombres simples.
+- Le terrain : une cour bétonnée, des bennes que l'on place où l'on veut, des emplacements pour les bennes déposées, une zone de déchargement marquée au sol, la fosse de décharge, le bureau (cabane de chantier avec écran).
+- Retours visuels et sonores : un petit « pop » de texte quand un objet entre dans une benne (« +6 kg cuivre »), des sons d'impact métalliques et sourds. *(Les sons sont générés ou libres de droits ; la WebAudio API suffit en v0.1.)*
+
+## 11. Architecture technique (rappel)
+
+- L'état de jeu (`GameState`) est **pur et sérialisable**. Le monde physique en est une **projection**.
+- Les **systèmes** (économie, offres, journée, environnement) sont des fonctions pures, testées avec Vitest.
+- Pour la **coop future**, prévoir un modèle « l'hôte fait autorité » : les actions du joueur sont envoyées comme des **commandes** (`grab`, `throw`, `acceptOffer`…) qui passent par un point d'entrée unique. Pas de réseau en v0.1, mais tout passe déjà par ce point d'entrée.
+- **Performance** : budget de 400 corps actifs, mise en veille des objets immobiles. Un objet déposé dans une benne est **retiré de la physique** et comptabilisé (la benne affiche un tas visuel qui grandit).
+- **Sauvegarde** : localStorage, à la fin de chaque journée.
+- **Déploiement** : build statique (`dist/`), testable sur itch.io ou GitHub Pages.
+
+## 12. Feuille de route
+
+### v0.1 — « Est-ce que trier est fun ? » (livrée, boucle remplacée par la v0.1.1)
+
+**Monde et joueur**
+- [x] Projet Vite + TypeScript + three.js + Rapier, `npm run dev` fonctionnel
+- [x] Scène : sol, hangar, zone de déchargement, 3 bennes (acier, alu, cuivre), fosse de décharge, bureau
+- [x] Contrôleur FPS (pointer lock, déplacement, sprint, saut, collisions)
+- [x] Attraper / porter / lancer / tourner un objet, avec ressort amorti et effet de la masse
+- [x] Réticule avec nom, masse et matériau de l'objet visé
+
+**Contenu**
+- [x] `data/` : 4 matériaux, 12 objets, 3 types de lots, 1 type de cargaison payante
+- [x] Objets générés à partir de primitives, avec le code couleur
+
+**Boucle**
+- [x] ~~Écran du matin : 3 offres, prix du marché du jour, accepter 2 offres maximum~~ (remplacé par les demandes en continu, v0.1.1)
+- [x] Arrivée du camion (animation simple) qui déverse son contenu dans la zone de déchargement
+- [x] Bennes et décharge : volumes de détection, comptage par matériau, texte « +X kg »
+- [x] Balance sur chaque benne : écran avec poids, valeur estimée au prix du jour et pureté ; écran de la décharge (enfoui aujourd'hui, coût, capacité restante)
+- [x] Horloge de la journée (8 h → 18 h, environ 8 min) et bouton « Terminer la journée » au bureau
+- [x] Bilan du soir : ventes par benne avec pureté, coût de la décharge, achats, paiements reçus, amende environnementale, solde
+- [x] Jauge d'impact environnemental et capacité de la décharge dans le HUD
+- [x] Objets non triés conservés au jour suivant
+- [x] Faillite si le solde est inférieur à −500 € en fin de journée, fermeture si l'impact atteint 100, avec écran de fin et bouton « Recommencer »
+
+**Technique**
+- [x] Sauvegarde et chargement localStorage (écran titre : « Continuer » / « Nouvelle partie »)
+- [x] Panneau de debug F3
+- [x] Tests Vitest : pureté, bilan, génération des offres, tirage des lots, marché
+- [ ] 60 FPS sur un portable milieu de gamme avec 300 objets au sol
+- [x] Build statique déployable
+
+**Valeurs de départ** : 1 000 € en caisse, décharge de 20 t, impact à 0.
+
+**Définition de « terminé »** : un testeur peut jouer 5 journées d'affilée sans bug bloquant, comprend seul quoi faire, et voit son solde évoluer selon la qualité de son tri et de ses choix d'offres.
+
+### v0.1.1 — Refonte de la boucle (objectif actuel)
+
+Chaque étape doit rester jouable et testable.
+
+**R1 — Marché et vente libre**
+- [x] La journée démarre directement, sans écran d'offres (livraisons provisoires à heures fixes en attendant R2)
+- [x] Marché avec dérive quotidienne et saturation par les ventes (§ 5.4), avec tests
+- [x] Écran « Vente » au bureau : cours, tendance, saturation, « Vous recevrez ≈ Y € », vente par benne
+- [x] Capacité des bennes (« PLEINE » sur la balance), bennes non vidées le soir
+- [x] Charges fixes quotidiennes, bilan mis à jour
+
+**R2 — La route et les demandes en continu**
+- [x] Route devant le portail (voie d'entrée + voie de sortie), véhicules low-poly (voiture, voiture + remorque, fourgonnette, camion-benne)
+- [x] File au portail (3 au maximum), arrivées aléatoires avec un creux à midi, plus d'arrivées après 17 h
+- [x] Demandes sur l'ordinateur : catégorie vague, masse approximative, prix ou droit d'entrée, patience
+- [x] Accepter → le véhicule entre, attend si la zone est saturée (> 400 kg), déverse, repart ; refuser → il repart
+- [x] Notification et compteur de demandes en attente dans le HUD (+ jauge de la zone de déchargement)
+
+**R3 — Bennes déposées (porte-benne)**
+- [x] Camion porte-benne qui dépose et reprend une benne physique sur un emplacement marqué (2 au maximum)
+- [x] Minuteur sur la benne et dans le HUD, paiement à la récupération, pénalité linéaire jusqu'à 0 €
+- [x] Réputation selon le retard (avec R4)
+
+**Aménagement (retour testeur, livré avec R3)**
+- [x] Bureau modélisé (cabane, bureau, PC dont l'écran s'ouvre en grand au clic)
+- [x] Préau retiré (deviendra un achat)
+- [x] Bennes déplaçables et orientables (F), décharge fixe
+
+**R4 — Progression**
+- [x] Réputation à paliers qui débloquent véhicules, catégories et fréquence d'arrivée
+- [x] 3 objectifs du jour
+- [x] Taux de recyclage (jour et cumul)
+- [x] Bilan du soir avec les barres de progression
+- [x] Rond-point à l'entrée de la cour : demi-tours propres, circulation à droite (retour testeur)
+
+### v0.2 — Progression et élimination
+- Boutique du soir et premières machines : chariot, benne supplémentaire, aimant + convoyeur
+- ~~Bennes déplaçables~~ (livré en v0.1.1)
+- Boutique du soir avec les premières améliorations (§ 8.4)
+- Contrats de fond sur plusieurs jours : taux de recyclage pour la mairie, livraisons pour une fonderie (§ 4.4)
+- Camion de collecte qui vient vider une benne vendue
+- Incinérateur, particules et filtres
+- Déchets toxiques et conteneur spécial
+- Objets composites et établi de démontage
+- Sons et retours visuels plus riches
+
+### v0.3 — Gestion
+- Employés (trieur, cariste) avec salaires
+- Séparateur à courants de Foucault, broyeur, presse à balles
+- Réputation des vendeurs, outils d'inspection, négociation
+- Événements (inspection, incendie de batterie, client pressé)
+
+### v0.4+ — Automatisation et coop
+- Tri optique, usine entièrement automatisée
+- Agrandissement du terrain
+- **Coop en ligne** (hôte qui fait autorité, WebRTC ou WebSocket)
+- Emballage pour Steam (Electron / Tauri)
+
+## 13. Hors périmètre de la v0.1
+
+Machines, employés, incinérateur, toxiques, objets composites, négociation, réputation des vendeurs, coop, sons élaborés, assets 3D externes, menus d'options avancés.

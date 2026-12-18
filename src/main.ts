@@ -1,0 +1,176 @@
+import * as THREE from 'three';
+import { Renderer } from './render/renderer';
+import { PhysicsWorld } from './physics/physicsWorld';
+import { Input } from './core/input';
+import { GameLoop } from './core/loop';
+import { CommandBus, LOCAL_PLAYER_ID } from './core/commands';
+import { EventBus, type GameEvents } from './core/events';
+import { Session } from './core/session';
+import { FpsController } from './player/fpsController';
+import { CarrySystem } from './player/carry';
+import { buildYard } from './entities/yard';
+import { ItemManager } from './entities/items';
+import { ContainerSystem } from './entities/containers';
+import { Traffic } from './entities/traffic';
+import { OfficePc } from './entities/officePc';
+import { BinField } from './entities/bins';
+import { LayoutTool } from './player/layoutTool';
+import { DropContainers } from './entities/dropContainers';
+import { dropPile } from './entities/spawn';
+import { Hud } from './ui/hud';
+import { HudBar } from './ui/hudBar';
+import { Reticle } from './ui/reticle';
+import { Popups } from './ui/popups';
+import { Screens } from './ui/screens';
+import { DebugPanel } from './ui/debugPanel';
+import { Sfx } from './render/sfx';
+import { createInitialState } from './state/gameState';
+import { LANDFILL_ID } from './systems/containers';
+import { drawLot } from './systems/lots';
+import { WORLD } from './data/world';
+import { fr } from './i18n/fr';
+import { REPUTATION } from './data/progression';
+
+async function bootstrap(): Promise<void> {
+  const app = document.getElementById('app')!;
+  const uiRoot = document.getElementById('ui')!;
+
+  const state = createInitialState();
+  const physics = await PhysicsWorld.create();
+  const renderer = new Renderer(app);
+  const input = new Input(renderer.canvas);
+  const commands = new CommandBus();
+  const events = new EventBus<GameEvents>();
+  const sfx = new Sfx();
+
+  buildYard(renderer.scene, physics);
+  const items = new ItemManager(renderer.scene, physics);
+  const player = new FpsController(physics, input);
+  const carry = new CarrySystem(physics, items, player, input, commands);
+  const binField = new BinField(renderer.scene, physics, state);
+  const containers = new ContainerSystem(renderer.scene, items, carry, state, events, binField);
+  const layout = new LayoutTool(renderer.scene, physics, input, player, binField, state, commands);
+  const traffic = new Traffic(renderer.scene, items);
+  const drops = new DropContainers(renderer.scene, physics, items);
+  // Mass lying in the unloading zone (with a small margin): a vehicle won't unload on a saturated zone.
+  const uz = WORLD.unloadingZone;
+  const zoneKg = () => {
+    let kg = 0;
+    for (const it of items.all()) {
+      const p = it.body.translation();
+      if (Math.abs(p.x - uz.x) <= uz.w / 2 + 0.5 && Math.abs(p.z - uz.z) <= uz.d / 2 + 0.5 && p.y < 3) kg += it.def.massKg;
+    }
+    return kg;
+  };
+
+  const play = () => { sfx.unlock(); input.requestLock(); };
+  const hud = new Hud(uiRoot, play);
+  const hudBar = new HudBar(uiRoot);
+  const reticle = new Reticle(uiRoot);
+  const popups = new Popups(uiRoot);
+  const screens = new Screens(uiRoot);
+
+  const session = new Session(state, {
+    items, containers, traffic, bins: binField, drops, heldItem: () => carry.heldItem, zoneKg, screens, hudBar, commands, play,
+    dropHeld: () => commands.dispatch({ type: 'release', playerId: LOCAL_PLAYER_ID }),
+  });
+
+  // "+X kg" feedback and sound when an item is counted.
+  events.on('itemDeposited', (e) => {
+    const kg = fr.kg(e.kg);
+    const mat = fr.materialsLower[e.material];
+    let text = fr.popup.deposit(kg, mat);
+    if (!e.correct) text += ` — ${e.containerId === LANDFILL_ID ? fr.popup.lost : fr.popup.wrongBin}`;
+    const kind = !e.correct ? 'bad' : e.containerId === LANDFILL_ID ? 'neutral' : 'good';
+    popups.spawn(e.position, text, kind);
+    sfx.deposit(e.material, e.kg);
+  });
+  events.on('containerFull', (e) => popups.spawn(e.position, e.containerId === LANDFILL_ID ? fr.toast.landfillFull : fr.toast.binFull, 'bad'));
+
+  const debug = new DebugPanel(uiRoot, {
+    addMoney: () => { state.money += 1000; },
+    addReputation: () => { state.reputation = Math.min(REPUTATION.max, state.reputation + 10); },
+    spawnLot: () => dropPile(items, drawLot('ferraille', 300, state), WORLD.unloadingZone),
+    spawnClient: () => session.debugClient(),
+    endDay: () => session.endDay(true),
+  });
+
+  // Office computer: look at the screen, click or press E.
+  const pc = new OfficePc(renderer.scene);
+  const eye = new THREE.Vector3(), look = new THREE.Vector3();
+  const nearOffice = () => {
+    player.eyePosition(eye);
+    player.lookDirection(look);
+    return pc.isAimed(eye, look);
+  };
+
+  let fps = 60;
+  const playing = () => input.isLocked && !screens.isOpen;
+  const loop = new GameLoop({
+    fixedUpdate(dt) {
+      if (!playing()) return;
+      player.fixedUpdate(dt);
+      carry.fixedUpdate(dt);
+      physics.step();
+      containers.fixedUpdate(dt);
+      session.fixedUpdate(dt);
+    },
+    render(frameDt, alpha) {
+      if (input.wasPressed('F3')) debug.toggle();
+      const isPlaying = playing();
+      if (isPlaying) player.frameUpdate(frameDt);
+      else player.frameUpdate(0);
+      physics.syncMeshes();
+      player.applyToCamera(renderer.camera, alpha);
+      if (isPlaying) layout.frameUpdate(state.phase === 'work' && !carry.heldItem);
+      else layout.cancel();
+      if (isPlaying && !layout.isActive) carry.frameUpdate(renderer.camera, frameDt);
+
+      const canUseOffice = isPlaying && state.phase === 'work' && !layout.isActive && nearOffice();
+      hudBar.setPrompt(
+        layout.isActive ? fr.layout.moving
+          : canUseOffice ? fr.office.prompt
+            : layout.aimed && !carry.aimed ? fr.layout.pick : null,
+      );
+      if (canUseOffice && (input.wasPressed('KeyE') || (input.wasButtonPressed(0) && !carry.heldItem))) session.openOffice();
+      pc.update(state, frameDt);
+      drops.update(state, carry.heldItem, frameDt);
+
+      containers.frameUpdate();
+      popups.update(renderer.camera, frameDt);
+      hud.update(input.isLocked, screens.isOpen);
+      hudBar.setVisible(state.phase === 'work' && !screens.isOpen);
+      hudBar.update(state, zoneKg());
+      reticle.updateGauge(isPlaying ? carry.throwChargeLevel : null);
+      reticle.update(carry.aimed?.def ?? null, carry.heldItem?.def ?? null, isPlaying);
+      renderer.render();
+
+      if (frameDt > 0) fps += (1 / frameDt - fps) * 0.05;
+      debug.update({
+        fps,
+        activeBodies: physics.activeCount,
+        totalBodies: physics.dynamicCount,
+        items: items.count,
+        held: carry.heldItem ? fr.items[carry.heldItem.def.id] : '—',
+        money: state.money,
+        position: player.position,
+        grounded: player.grounded,
+      });
+      input.endFrame();
+    },
+  });
+
+  session.boot();
+  loop.start();
+
+  if (import.meta.env.DEV) {
+    (window as unknown as { __game: unknown }).__game = {
+      state, physics, player, input, renderer, items, carry, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops,
+    };
+  }
+}
+
+bootstrap().catch((err) => {
+  console.error(err);
+  document.body.insertAdjacentHTML('beforeend', `<pre style="color:#f66;padding:20px">${String(err)}</pre>`);
+});
