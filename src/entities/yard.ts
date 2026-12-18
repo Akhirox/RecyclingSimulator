@@ -122,6 +122,15 @@ function buildRoads(root: THREE.Object3D, physics: PhysicsWorld): void {
     strip(root, line, -o.length / 2, o.z + s * (o.width / 2 - 0.3), o.length / 2, o.z + s * (o.width / 2 - 0.3), lw, -0.004, 2);
   }
   for (let x = -o.length / 2; x < o.length / 2; x += 4) strip(root, line, x, o.z, x + 2, o.z, 0.14, -0.004, 2);
+  // Edge lines follow the bends of the site loop and the turns from/to the public road.
+  for (const rr of [R - e, R + e]) {
+    bend(root, line, g.entryX - R, r.z + R, rr, 0, lw, 0.012);
+    bend(root, line, g.exitX + R, r.z + R, rr, Math.PI / 2, lw, 0.012);
+  }
+  for (const rr of [T - e, T + e]) {
+    bend(root, line, g.entryX + T, H, rr, Math.PI, lw, -0.002);
+    bend(root, line, g.exitX - T, H, rr, -Math.PI / 2, lw, -0.002);
+  }
   const arrow = decalMaterial('arrow');
   const arrowAt = (x: number, z: number, dx: number, dz: number) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.8), arrow);
@@ -140,19 +149,19 @@ function buildRoads(root: THREE.Object3D, physics: PhysicsWorld): void {
   deco(root, wb.x, 0.035, r.z, wb.length, 0.05, wb.width, surface('paint', { color: 0x6b7077, metalness: 0.6, roughness: 0.45 }), false);
   for (let k = 1; k < 4; k++) deco(root, wb.x - wb.length / 2 + (k * wb.length) / 4, 0.062, r.z, 0.06, 0.01, wb.width, surface('paint', { color: 0x3d4147 }), false);
   for (const s of [-1, 1]) deco(root, wb.x + s * (wb.length / 2 + 0.1), 0.03, r.z, 0.3, 0.04, wb.width, surface('hazard'), false);
-  const dispX = wb.x - 1, dispZ = r.z + w / 2 + 1.0;
+  // Display past the west end of the deck, facing the trucks as they drive off it (towards +X), clear of the office.
+  const dispX = wb.x - wb.length / 2 - 1.2, dispZ = r.z + w / 2 + 0.9;
   deco(root, dispX, 1.1, dispZ, 0.12, 2.2, 0.12, surface('paint', { color: 0x5b6067 }));
-  deco(root, dispX, 2.3, dispZ, 1.3, 0.55, 0.18, surface('paint', { color: 0x2a2c30 }));
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.4), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xff5a1f, emissiveIntensity: 1.2, map: signMaterial('0 000 kg', 0x111111, '#ff7a3a').map }));
-  screen.position.set(dispX, 2.3, dispZ - 0.095);
-  screen.rotation.y = Math.PI;
+  deco(root, dispX, 2.3, dispZ, 0.18, 0.55, 1.3, surface('paint', { color: 0x2a2c30 }));
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.4), new THREE.MeshBasicMaterial({ map: signMaterial('0 000 kg', 0x111111, '#ff7a3a').map }));
+  screen.position.set(dispX + 0.095, 2.3, dispZ);
+  screen.rotation.y = Math.PI / 2;
   root.add(screen);
   solid(physics, dispX, 1.1, dispZ, 0.2, 2.2, 0.2);
 
-  // Signs at the gates (facing the public road) and a one-way sign at the corner.
+  // Signs at the gates, facing the public road.
   signPost(root, physics, g.entryX + w / 2 + 1.6, H + 2.2, fr.site.entry, 0x1f7a4a, 2.4, 0.7, 1.8, 1);
   signPost(root, physics, g.exitX - w / 2 - 1.6, H + 2.2, fr.site.exit, 0xb03a2e, 2.4, 0.7, 1.8, 1);
-  signPost(root, physics, g.entryX - w / 2 - 1.0, r.z + R + 2.5, fr.site.oneWay, 0x2a5d9f, 1.8, 0.55, 1.6, -1);
   // Site name over the entry: a gantry.
   const gx = g.entryX, span = w + 1.6, gh = 4.6;
   for (const s of [-1, 1]) deco(root, gx + (s * span) / 2, gh / 2, H + 0.8, 0.22, gh, 0.22, surface('paint', { color: 0x2f6f9a, metalness: 0.4 }));
@@ -166,28 +175,9 @@ function buildRoads(root: THREE.Object3D, physics: PhysicsWorld): void {
   root.add(nameBack);
 }
 
-/** Ground = 4 concrete slabs around the landfill hole, plus the pit floor. */
+/** The landfill pit floor. The yard's ground itself (with the pit and the bins' holes) is built by YardGround. */
 function buildGround(root: THREE.Object3D, physics: PhysicsWorld): void {
-  const H = WORLD.ground.halfSize;
-  const T = WORLD.ground.thickness;
   const p = WORLD.landfill;
-  const x0 = p.x - p.w / 2, x1 = p.x + p.w / 2;
-  const z0 = p.z - p.d / 2, z1 = p.z + p.d / 2;
-  const slab = (ax: number, bx: number, az: number, bz: number) => {
-    const m = addStaticBox(root, physics, {
-      x: (ax + bx) / 2, y: -T / 2, z: (az + bz) / 2,
-      w: bx - ax, h: T, d: bz - az, color: 0xd2cbc0, castShadow: false, surface: 'concrete',
-    });
-    // Align the texture's slab joints on the world grid.
-    const uv = m.geometry.attributes.uv as THREE.BufferAttribute;
-    for (let i = 8; i < 12; i++) uv.setXY(i, uv.getX(i) + ax, uv.getY(i) - bz);
-    uv.needsUpdate = true;
-  };
-  slab(-H, x0, -H, H);
-  slab(x1, H, -H, H);
-  slab(x0, x1, -H, z0);
-  slab(x0, x1, z1, H);
-
   // Pit floor.
   addStaticBox(root, physics, {
     x: p.x, y: -p.depth - 0.25, z: p.z, w: p.w, h: 0.5, d: p.d, color: 0xffffff, castShadow: false, surface: 'dirt',
@@ -307,13 +297,15 @@ function buildOffice(root: THREE.Object3D, physics: PhysicsWorld): void {
 
   // Window and door frames, window sill and mullion.
   const fr0 = 0.09, fd = t + 0.06;
-  const frame = (cx: number, cy: number, w: number, h: number) => {
+  // Frames sit slightly inside the opening so their faces never coincide with the wall's cut faces (no z-fighting).
+  const frame = (cx: number, cy: number, w0: number, h0: number) => {
+    const w = w0 - 0.03, h = h0 - 0.03;
     deco(root, cx, cy + h / 2 + fr0 / 2, fz, w + 2 * fr0, fr0, fd, timber);
     deco(root, cx - w / 2 - fr0 / 2, cy, fz, fr0, h, fd, timber);
     deco(root, cx + w / 2 + fr0 / 2, cy, fz, fr0, h, fd, timber);
   };
   frame((wx0 + wx1) / 2, (wb + wt) / 2, o.window.width, o.window.height);
-  deco(root, (wx0 + wx1) / 2, wb - 0.04, fz - 0.06, o.window.width + 0.3, 0.08, t + 0.2, timber);
+  deco(root, (wx0 + wx1) / 2, wb - 0.025, fz - 0.06, o.window.width + 0.3, 0.08, t + 0.21, timber);
   deco(root, (wx0 + wx1) / 2, (wb + wt) / 2, fz, 0.05, o.window.height, 0.05, timber);
   frame((dx0 + dx1) / 2, o.door.height / 2, o.door.width, o.door.height);
   // Open door leaf against the front wall, outside.

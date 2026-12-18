@@ -62,6 +62,19 @@ function profile(pts: [number, number][] | THREE.Shape, width: number, mat: THRE
   return mesh(geo, mat);
 }
 
+/** Flat pane (windscreen) from (z0, y0) to (z1, y1), `width` wide, set just outside the sloped body face. */
+function pane(parent: THREE.Object3D, z0: number, y0: number, z1: number, y1: number, width: number, mat: THREE.Material, out = 0.025): THREE.Mesh {
+  const dz = z1 - z0, dy = y1 - y0, len = Math.hypot(dz, dy);
+  // Outward normal (towards +Z / up) of the segment.
+  let nz = dy / len, ny = -dz / len;
+  if (nz < 0) { nz = -nz; ny = -ny; }
+  const m = mesh(boxGeo(width, 0.02, len), mat, false);
+  m.rotation.x = -Math.atan2(dy, dz);
+  m.position.set(0, (y0 + y1) / 2 + ny * out, (z0 + z1) / 2 + nz * out);
+  parent.add(m);
+  return m;
+}
+
 /**
  * Body outline with wheel arches: bottom edge at `y0` from z1 (front) back to z0 (rear), arches over `wheelsZ`,
  * then `top` from the rear bottom corner round to the front bottom corner.
@@ -162,7 +175,7 @@ function car(parent: THREE.Object3D, cz: number, withHatch: boolean): THREE.Grou
   ]);
   g.add(profile(shape, W, paint, 0.1));
   // Glazing: windscreen (inset), side windows, B pillar.
-  g.add(profile([[0.88, 1.0], [0.32, 1.41], [-1.0, 1.41], [-1.1, 1.0]], W - 0.18, glass(), 0.03));
+  pane(g, 0.9, 1.02, 0.36, 1.42, W - 0.22, glass(), 0.11);
   g.add(profile([[0.78, 1.03], [0.3, 1.37], [-0.98, 1.37], [-1.06, 1.03]], W + 0.02, glass(), 0));
   put(g, box(W + 0.04, 0.36, 0.08, paint), 0, 1.2, -0.38);
   for (const s of [-1, 1]) {
@@ -202,8 +215,8 @@ function truckFront(root: THREE.Object3D, L: number, W: number, cabColor: number
   for (const x of [-0.45, 0.45]) put(root, box(0.18, 0.3, L - 0.2, d), x, 0.75, 0);
   for (const z of [-L / 2 + 0.6, 0, L / 2 - 2.6]) put(root, box(1.0, 0.12, 0.12, d), 0, 0.72, z);
   // Cab, windscreen, door windows and seams.
-  root.add(profile([[zr, 0.95], [zr, 2.95], [zf - 0.45, 2.95], [zf - 0.12, 2.35], [zf, 1.95], [zf + 0.03, 0.95]], W, paint, 0.12));
-  root.add(profile([[zf - 0.16, 2.38], [zf - 0.42, 2.86], [zf - 0.6, 2.86], [zf - 0.6, 2.38]], W - 0.24, glass(), 0.02));
+  root.add(profile([[zr, 0.95], [zr, 2.95], [zf - 0.3, 2.95], [zf - 0.08, 2.8], [zf, 1.72], [zf + 0.03, 0.95]], W, paint, 0.12));
+  pane(root, zf - 0.005, 1.8, zf - 0.075, 2.74, W - 0.3, glass(), 0.13);
   for (const s of [-1, 1]) {
     put(root, box(0.02, 0.62, 0.9, glass()), s * (W / 2 + 0.005), 2.42, zf - 0.85);
     put(root, box(0.02, 0.05, 0.4, chrome()), s * (W / 2 + 0.01), 1.85, zf - 1.15);
@@ -279,7 +292,7 @@ export function buildVehicle(kind: VehicleKind): VehicleModel {
         [-L / 2 - 0.02, 2.3], [-L / 2 + 0.1, 2.42], [1.0, 2.42], [1.35, 2.3], [1.85, 1.38], [2.55, 1.18], [2.72, 0.95], [2.72, 0.5],
       ]);
       root.add(profile(shape, W, paint, 0.1));
-      root.add(profile([[1.82, 1.42], [1.33, 2.27], [1.05, 2.3], [1.05, 1.42]], W - 0.2, glass(), 0.03));
+      pane(root, 1.82, 1.42, 1.36, 2.26, W - 0.24, glass(), 0.11);
       for (const s of [-1, 1]) {
         put(root, box(0.02, 0.62, 0.62, glass()), s * (W / 2 + 0.005), 1.78, 1.2);
         put(root, box(0.01, 1.7, 0.02, dark()), s * (W / 2 + 0.005), 1.35, 0.8);

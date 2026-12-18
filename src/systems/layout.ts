@@ -12,13 +12,13 @@ export function snap(v: number): number {
 }
 
 /**
- * Ground footprint of a bin (its body plus its back panel on the local +X side), for a rotation of
+ * Ground footprint of a bin (its body plus the concrete kerb around its pit), for a rotation of
  * `rot` quarter turns around +Y (three.js convention: local +X → world −Z for one quarter turn).
  */
 export function binFootprint(x: number, z: number, rot: number): Rect {
   const b = WORLD.bins;
-  const lx0 = -b.length / 2, lx1 = b.length / 2 + b.backPanel.thickness;
-  const lz0 = -b.width / 2, lz1 = b.width / 2;
+  const lx0 = -b.length / 2 - b.kerb, lx1 = b.length / 2 + b.kerb;
+  const lz0 = -b.width / 2 - b.kerb, lz1 = b.width / 2 + b.kerb;
   const th = (rot * Math.PI) / 2;
   const c = Math.round(Math.cos(th)), s = Math.round(Math.sin(th));
   const xs: number[] = [], zs: number[] = [];

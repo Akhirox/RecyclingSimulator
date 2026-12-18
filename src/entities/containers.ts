@@ -20,6 +20,8 @@ interface Zone {
   yaw: number;
   half: THREE.Vector3;
   follow?: THREE.Object3D;
+  /** Height of the zone's bottom relative to the followed object (semi-buried bins: below the ground). */
+  bottom?: number;
 }
 
 interface BinView {
@@ -81,6 +83,7 @@ export class ContainerSystem {
       yaw: 0,
       half: new THREE.Vector3(b.length / 2 - t, b.height / 2, b.width / 2 - t),
       follow: group,
+      bottom: binBottom(),
     };
 
     const color = MATERIALS[binState.accepts].color;
@@ -95,8 +98,8 @@ export class ContainerSystem {
     }
 
     // Scale display on the front (local −X) wall of the bin.
-    const display = new ScaleDisplay(1.5, 0.75, hex(color));
-    display.mesh.position.set(-b.length / 2 - 0.02, 0.72, 0);
+    const display = new ScaleDisplay(1.4, 0.7, hex(color));
+    display.mesh.position.set(-b.length / 2 - 0.02, b.rimHeight - 0.37, 0);
     display.mesh.rotation.y = -Math.PI / 2;
     group.add(display.mesh);
 
@@ -154,7 +157,7 @@ export class ContainerSystem {
       const maxH = b.height - b.wallThickness - 0.05;
       const fill = Math.min(sale.totalKg / v.state.capacityKg, 1);
       const totalH = fill * maxH;
-      let y = b.wallThickness;
+      let y = binBottom() + b.wallThickness;
       for (const m of MATERIAL_IDS) v.layers.get(m)!.visible = false;
       for (const m of v.order) {
         const h = sale.totalKg > 0 ? (totalH * v.state.contents[m]) / sale.totalKg : 0;
@@ -212,10 +215,15 @@ export class ContainerSystem {
 
 function inZone(zone: Zone, x: number, y: number, z: number): boolean {
   if (zone.follow) {
-    zone.center.set(zone.follow.position.x, zone.half.y, zone.follow.position.z);
+    zone.center.set(zone.follow.position.x, zone.follow.position.y + (zone.bottom ?? 0) + zone.half.y, zone.follow.position.z);
     zone.yaw = zone.follow.rotation.y;
   }
   _local.set(x, y, z).sub(zone.center);
   if (zone.yaw !== 0) _local.applyAxisAngle(THREE.Object3D.DEFAULT_UP, -zone.yaw);
   return Math.abs(_local.x) <= zone.half.x && Math.abs(_local.y) <= zone.half.y && Math.abs(_local.z) <= zone.half.z;
+}
+
+/** Floor of a semi-buried bin, relative to the ground. */
+function binBottom(): number {
+  return WORLD.bins.rimHeight - WORLD.bins.height;
 }

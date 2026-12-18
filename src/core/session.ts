@@ -227,6 +227,7 @@ export class Session {
       sell: (binId) => cmd.dispatch({ type: 'sellBin', playerId: LOCAL_PLAYER_ID, binId }),
       endDay: () => cmd.dispatch({ type: 'endDay', playerId: LOCAL_PLAYER_ID }),
       resume: () => { this.d.screens.hide(); this.d.play(); },
+      shop: () => this.openShop(),
     });
   }
 
@@ -265,13 +266,14 @@ export class Session {
     });
   }
 
-  /** Evening shop, then the next day. */
+  /** Shop: in the evening, then the next day; during the day, from the office (back to the office). */
   private openShop(): void {
     const s = this.state;
     const cmd = this.d.commands;
     this.d.screens.showShop(s, {
       buy: (upgrade, material) => cmd.dispatch({ type: 'buyUpgrade', playerId: LOCAL_PLAYER_ID, upgrade, material }),
       next: () => {
+        if (s.phase === 'work') return this.openOffice();
         startNextDay(s);
         saveGame(s);
         this.d.containers.markDirty();

@@ -2,6 +2,22 @@
 
 ## [Non publié] — v0.1 en cours
 
+### Retours du testeur (bennes, boutique, finitions)
+- **Bennes semi-enterrées** : chaque benne est dans une fosse bordée de béton, avec son rebord à 0,8 m du sol. Le mur de parpaings et le grand panneau disparaissent : le matériau est peint sur les flancs de la benne. La balance est sur la face avant.
+- Le **sol de la cour** est désormais découpé autour des fosses (et de la décharge). Il se reconstruit quand on déplace une benne, et la fosse suit la benne pendant qu'on la place.
+- Une **barrière invisible** au-dessus du rebord arrête le joueur (sauter dans une fosse le coincerait), mais pas les objets lancés.
+- **Boutique accessible toute la journée** : bouton « Boutique » sur l'ordinateur du bureau et sur la tablette. Elle reste proposée le soir après le bilan.
+- **Pare-brise** couleur vitre sur tous les véhicules (ils étaient cachés dans l'arrondi de la carrosserie). Le camion a un vrai grand pare-brise.
+- **Lignes de rive** continues dans les virages du site et dans les virages d'entrée et de sortie.
+- **Encadrements** du bureau sans scintillement : les montants ne touchent plus les tranches des murs.
+- L'**afficheur du pont-bascule** passe à la sortie du pont et ne cache plus le bureau. Il affiche son texte.
+- Panneau SENS UNIQUE retiré.
+
+### Décisions (bennes, boutique)
+- Les bennes enterrées ont une bordure en béton qui fait partie de leur emprise. Les bennes de départ sont donc espacées de 3 m (au lieu de 2,6 m).
+- Le sol des fosses n'existe que sous les bennes. La fosse ne se voit qu'au moment de déplacer une benne.
+- Un achat fait en journée prend effet tout de suite. Une benne supplémentaire est posée sur une place libre de la cour, même si des objets y traînent.
+
 ### Nouveau plan du site, véhicules, déchets et équilibrage
 - **Circuit à sens unique** à la place du rond-point : les clients attendent sur le bas-côté de la route, entrent par le portail ENTRÉE (est), passent sur le pont-bascule devant le bureau, longent la cour, reculent à quai, puis ressortent par le portail SORTIE (ouest). Plus aucun demi-tour sur place. Panneaux ENTRÉE / SORTIE / SENS UNIQUE, portique « Centre de recyclage », flèches au sol, barrières levées.
 - **Zone sud** : le bureau est au bord de la voie, avec une pelouse, des arbres, une table de pique-nique, un banc et le parking du personnel.

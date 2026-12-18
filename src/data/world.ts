@@ -19,14 +19,20 @@ export const WORLD = {
    */
   bins: {
     length: 4.2, width: 2.6, height: 1.5, wallThickness: 0.1,
-    backPanel: { thickness: 0.3, height: 3.6, color: 0x8b8f86 },
-    sign: { width: 2.3, height: 1.1, bottom: 2.0 },
+    /** Semi-buried: the bin sits in a pit, its rim `rimHeight` above the ground (like in a real recycling centre). */
+    rimHeight: 0.8,
+    /** Concrete kerb around the pit (part of the footprint). */
+    kerb: 0.2,
+    /** Height of the invisible player-only wall above the rim. */
+    playerBarrier: 1.6,
+    /** Material name painted on both long sides. */
+    label: { width: 1.9, height: 0.42 },
     bodyColor: 0x3d4a3f,
     /** Starting layout, one per bin of BIN_DEFS: center (x, z) and rotation in quarter turns. */
     defaultLayout: [
-      { x: 15, z: -9, rot: 0 },
-      { x: 15, z: -6.4, rot: 0 },
-      { x: 15, z: -3.8, rot: 0 },
+      { x: 15, z: -9.5, rot: 0 },
+      { x: 15, z: -6.5, rot: 0 },
+      { x: 15, z: -3.5, rot: 0 },
     ],
   },
 

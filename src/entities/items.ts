@@ -5,6 +5,7 @@ import { ITEMS, type ItemDef, type ItemId, type ItemPart, type PartShape } from 
 import { MATERIALS } from '../data/materials';
 import { SPAWN } from '../data/carry';
 import { PHYSICS } from '../data/physics';
+import { ITEM_GROUPS } from '../physics/groups';
 import { boxGeo, scaleUV, surface, type SurfaceKind } from '../render/textures';
 import type { LooseItem } from '../state/gameState';
 
@@ -68,7 +69,8 @@ export class ItemManager {
         .setMass((def.massKg * c.volume) / tpl.totalVolume)
         .setFriction(SPAWN.friction)
         .setRestitution(SPAWN.restitution)
-        .setContactSkin(PHYSICS.contactSkin);
+        .setContactSkin(PHYSICS.contactSkin)
+        .setCollisionGroups(ITEM_GROUPS);
       const col = this.physics.world.createCollider(desc, body);
       this.byCollider.set(col.handle, item);
     }

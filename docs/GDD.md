@@ -55,7 +55,7 @@ Le centre a des **charges quotidiennes** (électricité, assurance, location du 
 ### 3.4 Aménager sa cour
 
 Le joueur organise son espace comme il veut : il regarde une benne de tri, appuie sur **F**, puis la benne suit son regard sur une grille de 0,5 m. La molette la tourne d'un quart de tour, et un clic la pose si son empreinte au sol est verte. Le clic droit ou F annule.
-- Chaque benne porte son propre **panneau de fond** avec l'enseigne. Des bennes accolées forment donc un mur sur lequel rebondissent les lancers.
+- Les bennes sont **semi-enterrées**, comme dans une vraie déchetterie : la benne est dans une fosse bordée de béton, et son rebord arrive à 0,8 m du sol. Le matériau est peint sur ses deux grands côtés, sans panneau. Une barrière invisible empêche le joueur de sauter dedans (il ne pourrait pas en ressortir), mais les objets la traversent. La fosse suit la benne quand on la déplace.
 - On ne peut rien poser sur les zones réservées : chemin des véhicules, zone de déchargement, emplacements des bennes déposées, abords de la décharge et du bureau. La **décharge ne bouge pas**.
 - Le **préau** n'existe plus au départ : c'est une construction à acheter (§ 8.4).
 - Le **bureau** est une cabane où l'on entre. L'écran du PC affiche en direct l'heure, la caisse et les clients qui attendent ; cliquer dessus (ou E) ouvre l'interface en grand.
@@ -216,6 +216,7 @@ Effet recherché : il vaut mieux vendre un peu de tout régulièrement que tout 
 - Batteries, bidons de solvant… Ils doivent aller dans un conteneur spécial, avec un coût de traitement élevé.
 - Les jeter à la décharge ou à l'incinérateur entraîne une forte amende et une grosse hausse de l'impact.
 - Une batterie lithium écrasée ou brûlée peut provoquer un départ de feu (événement).
+- *(Idée du testeur)* **Bennes spéciales à acheter** pour les déchets liquides et toxiques. Exemple : des clients apportent des **bidons d'huile usagée**, qu'il faut **vider à la main dans une cuve**. Le contenu coule avec une **mini-physique de liquide** (filet qui tombe, niveau qui monte dans la cuve). Un bidon renversé à côté fait une flaque qui pollue.
 
 ## 7. Impact environnemental
 
@@ -252,7 +253,9 @@ Ce sont des micro-buts qui varient les journées et orientent le joueur sans l'e
 
 **Taux de recyclage = masse arrivée dans la bonne benne de recyclage / masse totale traitée** (bennes et décharge confondues), à la fois pour la journée et en cumul. Il est affiché au bilan et sert aux objectifs, puis aux contrats de fond.
 
-### 8.4 Premières améliorations (boutique du soir, livrée en v0.2)
+### 8.4 Premières améliorations (boutique, livrée en v0.2)
+
+La boutique s'ouvre le soir après le bilan, et aussi **à tout moment de la journée** depuis l'ordinateur du bureau ou la tablette (bouton « Boutique »).
 
 | Amélioration | Effet | Corvée supprimée |
 |---|---|---|
@@ -313,7 +316,7 @@ Un réticule au centre de l'écran affiche le nom de l'objet visé, sa masse et 
 - Véhicules : carrosseries aux profils arrondis avec passages de roue, vitrages, feux, rétroviseurs ; camions avec calandre chromée, gyrophares, réservoirs, pot d'échappement ; bras de levage et vérins du porte-benne.
 - Objets : détails sans coût physique (lattes d'un radiateur, cercles d'un fût, rayons, flasques en bois d'une bobine) ; surfaces dédiées (tissu, plastique, bois, caoutchouc, carton).
 - Décor : clôture en planches, gazon, haies et arbres autour, collines au loin, lampadaires, coins encombrés (conteneur maritime, palettes, fûts, cuve), traces de pneus au sol.
-- Code couleur strict par matériau, partagé par les objets et les bennes (§ 5.1). Chaque benne porte un grand panneau coloré.
+- Code couleur strict par matériau, partagé par les objets et les bennes (§ 5.1). Chaque benne est peinte de sa couleur, avec le nom du matériau sur ses flancs.
 - Une lumière directionnelle chaude, une lumière d'ambiance et des ombres simples.
 - Le terrain : une cour bétonnée, des bennes que l'on place où l'on veut, des emplacements pour les bennes déposées, une zone de déchargement marquée au sol, la fosse de décharge, le bureau (cabane de chantier avec écran).
 - Retours visuels et sonores : un petit « pop » de texte quand un objet entre dans une benne (« +6 kg cuivre »), des sons d'impact métalliques et sourds. *(Les sons sont générés ou libres de droits ; la WebAudio API suffit en v0.1.)*
@@ -406,7 +409,7 @@ Chaque étape doit rester jouable et testable.
 - Contrats de fond sur plusieurs jours : taux de recyclage pour la mairie, livraisons pour une fonderie (§ 4.4)
 - Camion de collecte qui vient vider une benne vendue
 - Incinérateur, particules et filtres
-- Déchets toxiques et conteneur spécial
+- Déchets toxiques et conteneur spécial ; bennes spéciales à acheter, dont une cuve à huile avec mini-physique de liquide (bidons à vider, § 6.3)
 - Objets composites et établi de démontage
 - Sons et retours visuels plus riches
 

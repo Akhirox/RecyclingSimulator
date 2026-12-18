@@ -6,7 +6,7 @@ import type { Input } from '../core/input';
 import { type CommandBus, LOCAL_PLAYER_ID } from '../core/commands';
 import { CARRY } from '../data/carry';
 import { PHYSICS } from '../data/physics';
-import { DEFAULT_GROUPS, HELD_GROUPS } from '../physics/groups';
+import { ITEM_GROUPS, AIM_GROUPS, HELD_GROUPS } from '../physics/groups';
 import { canCarry, carrySpeedFactor, maxCarryAccel, maxCarryAngularAccel, throwSpeed, throwCharge } from '../systems/carry';
 
 interface Held {
@@ -184,7 +184,7 @@ export class CarrySystem {
     this.held = null;
     this.chargeTime = null;
     this.player.speedFactor = 1;
-    if (this.items.get(h.item.id)) this.setGroups(h.item, DEFAULT_GROUPS);
+    if (this.items.get(h.item.id)) this.setGroups(h.item, ITEM_GROUPS);
   }
 
   private setGroups(item: Item, g: number): void {
@@ -198,7 +198,7 @@ export class CarrySystem {
     const ray = new R.Ray({ x: o.x, y: o.y, z: o.z }, { x: _dir.x, y: _dir.y, z: _dir.z });
     const heldBody = this.held?.item.body;
     const hit = this.physics.world.castRay(
-      ray, CARRY.reach, true, undefined, undefined, this.player.playerCollider, heldBody,
+      ray, CARRY.reach, true, undefined, AIM_GROUPS, this.player.playerCollider, heldBody,
     );
     if (!hit) return null;
     return this.items.fromCollider(hit.collider.handle) ?? null;

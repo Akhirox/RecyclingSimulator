@@ -23,6 +23,7 @@ export interface OfficeHandlers {
   sell(binId: string): void;
   endDay(): void;
   resume(): void;
+  shop(): void;
 }
 
 /** Full-screen HTML screens (title, offers, office, report, game over). Only one is open at a time. */
@@ -144,12 +145,14 @@ export class Screens {
       ${can ? '' : `<p class="err">${fr.office.unloading}</p>`}
       <div class="footer">
         <button data-act="resume">${fr.office.resume}</button>
+        <button data-act="shop">${fr.office.shop}</button>
         <button data-act="end" ${can ? '' : 'disabled'}>${fr.office.endDay}</button>
       </div>`);
     this.on('[data-sell]', (b) => h.sell(b.dataset.sell!));
     this.on('[data-accept]', (b) => h.accept(b.dataset.accept!));
     this.on('[data-refuse]', (b) => h.refuse(b.dataset.refuse!));
     this.on('[data-act=resume]', h.resume);
+    this.on('[data-act=shop]', h.shop);
     this.on('[data-act=end]', h.endDay);
   }
 
@@ -188,8 +191,9 @@ export class Screens {
     this.on('[data-act=next]', onNext);
   }
 
-  /** Evening shop (GDD § 8.4), between the report and the next day. */
+  /** Shop (GDD § 8.4): in the evening between the report and the next day, or from the office during the day. */
   showShop(state: GameState, h: { buy(id: UpgradeId, material?: MaterialId): void; next(): void }): void {
+    const day = state.phase === 'work';
     const t = fr.shop;
     const rows = UPGRADES.map((u) => {
       const lv = upgradeLevel(state, u.id), max = u.prices.length;
@@ -207,11 +211,11 @@ export class Screens {
         <div class="buy">${action}</div></div>`;
     }).join('');
     this.show(`
-      <h2>${t.title(state.day + 1)}</h2>
+      <h2>${day ? t.dayTitle : t.title(state.day + 1)}</h2>
       <div class="cash">${t.cash} : <b>${eur(state.money)}</b></div>
       <p class="help">${t.intro}</p>
       ${rows}
-      <div class="footer"><span></span><button class="primary" data-act="next">${t.next}</button></div>`);
+      <div class="footer"><span></span><button class="primary" data-act="next">${day ? t.back : t.next}</button></div>`);
     this.on('[data-buy]', (b) => h.buy(b.dataset.buy as UpgradeId, b.dataset.mat as MaterialId | undefined));
     this.on('[data-act=next]', h.next);
   }

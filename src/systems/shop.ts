@@ -25,7 +25,7 @@ export function nextPrice(state: GameState, id: UpgradeId): number | null {
 
 export function canBuy(state: GameState, id: UpgradeId): boolean {
   const p = nextPrice(state, id);
-  return p !== null && state.money >= p && state.phase === 'evening';
+  return p !== null && state.money >= p && (state.phase === 'evening' || state.phase === 'work');
 }
 
 /**

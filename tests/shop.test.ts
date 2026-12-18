@@ -23,7 +23,7 @@ const evening = (money = 10_000): GameState => {
 const price = (id: string, lv = 0) => UPGRADES.find((u) => u.id === id)!.prices[lv];
 
 describe('evening shop (GDD § 8.4)', () => {
-  it('only in the evening, with the cash, up to the last level', () => {
+  it('with the cash, up to the last level, day or evening', () => {
     const s = evening(price('tablet') - 1);
     expect(canBuy(s, 'tablet')).toBe(false);
     s.money += 1;
@@ -35,7 +35,7 @@ describe('evening shop (GDD § 8.4)', () => {
     const w = createInitialState(1);
     w.money = 9999;
     beginDay(w);
-    expect(buyUpgrade(w, 'zone')).toBe(false); // during the day
+    expect(buyUpgrade(w, 'zone')).toBe(true); // during the day too
   });
 
   it('bigger bins: +50 % per level, extra bins included', () => {
