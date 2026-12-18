@@ -27,19 +27,19 @@ describe('yard layout (movable bins)', () => {
     const [a, bb] = s.bins;
     expect(canPlaceBin(s, a.id, bb.x, bb.z, 0)).toBe(false); // on another bin
     expect(canPlaceBin(s, a.id, 0, -2, 0)).toBe(false); // unloading zone
-    expect(canPlaceBin(s, a.id, -17, -3, 0)).toBe(false); // landfill
-    expect(canPlaceBin(s, a.id, 9, 17, 0)).toBe(false); // office
+    expect(canPlaceBin(s, a.id, -17, -10, 0)).toBe(false); // landfill
+    expect(canPlaceBin(s, a.id, 12, 20, 0)).toBe(false); // office / site road
     expect(canPlaceBin(s, a.id, 29, 0, 0)).toBe(false); // outside
     expect(canPlaceBin(s, a.id, 15, -3.8 + WORLD.bins.width, 0)).toBe(true); // touching the last bin
-    expect(canPlaceBin(s, a.id, 20, 20, 2)).toBe(true);
+    expect(canPlaceBin(s, a.id, 20, 5, 2)).toBe(true);
   });
 
   it('moveBin keeps the contents and normalizes the rotation', () => {
     const s = createInitialState(1);
     const b = s.bins[2];
     b.contents.copper = 42;
-    expect(moveBin(s, b.id, 20, 20, -1)).toBe(true);
-    expect(b).toMatchObject({ x: 20, z: 20, rot: 3 });
+    expect(moveBin(s, b.id, 20, -5, -1)).toBe(true);
+    expect(b).toMatchObject({ x: 20, z: -5, rot: 3 });
     expect(b.contents.copper).toBe(42);
     expect(moveBin(s, b.id, 0, 0, 0)).toBe(false);
     expect(b.x).toBe(20);

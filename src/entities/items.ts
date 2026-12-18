@@ -126,13 +126,22 @@ export class ItemManager {
     const object = new THREE.Group();
     const colliders: Template['colliders'] = [];
     let totalVolume = 0;
-    for (const part of def.parts) {
+    for (const part of def.visual ?? []) {
       const mesh = partMesh(part, base, def);
+      mesh.position.set(...(part.pos ?? [0, 0, 0]));
+      mesh.quaternion.setFromEuler(eulerDeg(part.rotDeg));
+      mesh.castShadow = false;
       object.add(mesh);
+    }
+    for (const part of def.parts) {
       const pos = new THREE.Vector3(...(part.pos ?? [0, 0, 0]));
       const rot = new THREE.Quaternion().setFromEuler(eulerDeg(part.rotDeg));
-      mesh.position.copy(pos);
-      mesh.quaternion.copy(rot);
+      if (!part.hidden) {
+        const mesh = partMesh(part, base, def);
+        object.add(mesh);
+        mesh.position.copy(pos);
+        mesh.quaternion.copy(rot);
+      }
       const volume = shapeVolume(part.shape);
       totalVolume += volume;
       colliders.push({ shape: part.shape, pos, rot, volume });
@@ -155,7 +164,7 @@ function itemSurface(def: ItemDef): SurfaceKind {
 }
 
 function partMesh(part: ItemPart, base: THREE.Color, def: ItemDef): THREE.Mesh {
-  const color = base.clone().multiplyScalar(part.shade ?? 1);
+  const color = (part.color !== undefined ? new THREE.Color(part.color) : base.clone()).multiplyScalar(part.shade ?? 1);
   const hex = color.getHex();
   const s = part.shape;
   let geo: THREE.BufferGeometry;
@@ -175,16 +184,29 @@ function partMesh(part: ItemPart, base: THREE.Color, def: ItemDef): THREE.Mesh {
       geo = lumpy(new THREE.IcosahedronGeometry(1, 2)).scale(s.rx, s.ry, s.rz);
       break;
   }
-  const f = MATERIALS[def.material].finish;
-  const bag = def.id === 'trashBag' || s.kind === 'blob';
-  const mesh = new THREE.Mesh(geo, surface(itemSurface(def), {
-    color: hex, doubleSide,
-    roughness: bag ? 0.35 : def.color !== undefined ? 0.85 : f.roughness,
-    metalness: def.color !== undefined || bag ? 0 : f.metalness,
-  }));
+  const mesh = new THREE.Mesh(geo, partMaterial(part, def, hex, doubleSide));
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return mesh;
+}
+
+/** Material of a part: its own look if it has one, otherwise the item's material finish. */
+function partMaterial(part: ItemPart, def: ItemDef, hex: number, doubleSide: boolean): THREE.Material {
+  switch (part.look) {
+    case 'rubber': return surface('rubber', { color: part.color ?? 0xffffff, doubleSide });
+    case 'wood': return surface('wood', { color: hex, roughness: 0.8, doubleSide });
+    case 'fabric': return surface('fabric', { color: hex, doubleSide });
+    case 'plastic': return surface('plastic', { color: hex, roughness: 0.45, doubleSide });
+    case 'cardboard': return surface('cardboard', { color: hex, doubleSide });
+    case 'dark': return surface('paint', { color: 0x2a2c30, roughness: 0.6, metalness: 0.2, doubleSide });
+  }
+  const f = MATERIALS[def.material].finish;
+  const bag = def.id === 'trashBag' || part.shape.kind === 'blob';
+  return surface(itemSurface(def), {
+    color: hex, doubleSide,
+    roughness: bag ? 0.35 : def.color !== undefined ? 0.85 : f.roughness,
+    metalness: def.color !== undefined || bag ? 0 : f.metalness,
+  });
 }
 
 /** Folds and bumps on a sphere (bags). */

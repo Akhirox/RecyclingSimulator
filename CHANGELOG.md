@@ -2,6 +2,21 @@
 
 ## [Non publié] — v0.1 en cours
 
+### Nouveau plan du site, véhicules, déchets et équilibrage
+- **Circuit à sens unique** à la place du rond-point : les clients attendent sur le bas-côté de la route, entrent par le portail ENTRÉE (est), passent sur le pont-bascule devant le bureau, longent la cour, reculent à quai, puis ressortent par le portail SORTIE (ouest). Plus aucun demi-tour sur place. Panneaux ENTRÉE / SORTIE / SENS UNIQUE, portique « Centre de recyclage », flèches au sol, barrières levées.
+- **Zone sud** : le bureau est au bord de la voie, avec une pelouse, des arbres, une table de pique-nique, un banc et le parking du personnel.
+- **Véhicules refaits** : carrosseries aux profils arrondis (et non plus des boîtes), passages de roue, vitrages encastrés, portes, poignées, rétroviseurs, feux qui brillent. Les camions ont une calandre chromée, des gyrophares, des marchepieds, des réservoirs et un pot d'échappement. Benne du camion-benne à raidisseurs, bras et vérins du porte-benne, timon de la remorque. Le hayon s'ouvre vers le haut.
+- **13 nouveaux déchets** : radiateur, casserole, caisse à outils, tube d'échafaudage (acier) ; échelle, chaise de jardin (alu) ; ballon d'eau chaude, couronne de fil (cuivre) ; matelas, chaise en plastique, carton, seau, rouleau de moquette (décharge). Ils sont répartis dans les catégories de lots.
+- **Anciens déchets détaillés** : cercles et bouchon du fût, pneu et rayons de la roue de vélo, branches de la jante, canettes qui dépassent du sac, flasques en bois de la bobine, manchons du tuyau, nœud du sac poubelle, clous de la planche. Ces détails ne coûtent rien à la physique.
+- **Nouvelles textures** : tissu et plastique.
+- **Équilibrage** : le délai d'une benne déposée dépend de son poids (60 min + 0,35 min/kg), puis se resserre avec la réputation (×1 au palier 1, ×0,65 au palier 5). La journée réelle passe de 8 à 10 minutes.
+
+### Décisions (plan, véhicules, déchets)
+- La sortie se fait à l'ouest et la file d'attente reste sur la route à l'est : la voie interne ne bloque jamais la route publique. Le site est « occupé » tant qu'un véhicule n'a pas dépassé x = −6 sur la voie interne.
+- La bande au sud de la voie interne (route, pont-bascule, bureau, pelouse) est inconstructible. Les bennes se placent dans la cour.
+- Les pièces `visual` d'un objet sont dessinées sans collision. Les pièces `hidden` sont des collisions sans dessin, par exemple le volume sous l'assise d'une chaise, qui évite des pieds fins instables.
+- Le délai des bennes déposées reste généreux au départ (environ 2 h de jeu pour 200 kg) : un bon joueur doit pouvoir trier proprement au lieu de tout vider au sol.
+
 ### Refonte graphique
 - **Textures procédurales**, dessinées par le code au lancement : herbe, béton en dalles, asphalte, brique, planches, bois, tuiles, métal peint usé et rouillé, parpaings, terre caillouteuse, tôle ondulée, bandes de danger, caoutchouc, carton. Chacune a son relief (normal map). Aucun fichier externe.
 - **Rendu** :

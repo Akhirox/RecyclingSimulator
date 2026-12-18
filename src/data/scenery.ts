@@ -26,6 +26,15 @@ export const SCENERY = {
       { x: -31, z: -15 }, { x: -31, z: 15 }, { x: 31, z: -15 }, { x: 31, z: 15 }, { x: -15, z: -31 }, { x: 15, z: -31 },
     ],
   },
+  /** South of the site road: the staff's lawn and car park. */
+  south: {
+    lawn: { x0: -19.5, z0: 21, x1: -2, z1: 29.6 },
+    trees: [{ x: -16, z: 25.5, scale: 1.1 }, { x: -6.5, z: 27, scale: 0.9, leaf: 0xc9762e }],
+    bushes: [{ x: -18.5, z: 22, scale: 0.55 }, { x: -3, z: 22.2, scale: 0.5 }, { x: -11, z: 29, scale: 0.6 }, { x: -18.7, z: 28.7, scale: 0.6 }],
+    picnic: { x: -11, z: 24.5 },
+    bench: { x: -5, z: 24 },
+    parking: { x0: 0.5, bayW: 2.8, bays: 2, depth: 5, parked: [{ kind: 'van' as const, bay: 0 }, { kind: 'car' as const, bay: 1 }] },
+  },
   hills: [
     { x: -120, z: -150, r: 70, h: 18 },
     { x: 40, z: -170, r: 90, h: 24 },

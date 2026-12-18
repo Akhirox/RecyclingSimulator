@@ -9,6 +9,7 @@ import { boxGeo, planeGeo, planarUV, scaleUV, surface, decalMaterial } from '../
 import { addBushes, addTrees, seeded, type TreeSpot } from '../render/vegetation';
 import { fr } from '../i18n/fr';
 import { buildProps } from './props';
+import { buildVehicle } from './vehicleModels';
 import { mergeStatic } from '../render/mergeStatic';
 
 /** Builds the static yard: ground with the landfill pit, unloading zone, office, fence, and the scenery around. */
@@ -22,7 +23,8 @@ export function buildYard(scene: THREE.Scene, physics: PhysicsWorld): void {
   buildLandfill(root, physics);
   buildOffice(root, physics);
   buildFence(root, physics);
-  buildRoundabout(root, physics);
+  buildRoads(root, physics);
+  buildSouthArea(root, physics);
   buildScenery(root);
   buildGroundDetails(root);
   buildProps(root, physics);
@@ -45,57 +47,123 @@ function deco(root: THREE.Object3D, x: number, y: number, z: number, w: number, 
   return m;
 }
 
-/** Roundabout inside the gate: asphalt ring, edge line, curbed grass island with a tree and bushes. */
-function buildRoundabout(root: THREE.Object3D, physics: PhysicsWorld): void {
-  const r = WORLD.roundabout;
-  const flat = (geo: THREE.BufferGeometry, mat: THREE.Material, y: number) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.rotation.x = -Math.PI / 2;
-    m.position.set(r.x, y, r.z);
-    m.receiveShadow = true;
-    root.add(m);
-    return m;
-  };
-  flat(planarUV(new THREE.CircleGeometry(r.outerR, 64)), surface('asphalt'), 0.004);
-  flat(new THREE.RingGeometry(r.outerR - 0.3, r.outerR - 0.18, 96), surface('paint', { color: r.lineColor }), 0.007);
-  // Asphalt link to the gate.
-  const g = WORLD.gate, H = WORLD.ground.halfSize;
-  const link = new THREE.Mesh(planeGeo(g.width, H - r.z), surface('asphalt'));
-  link.rotation.x = -Math.PI / 2;
-  link.position.set(r.x, 0.003, (r.z + H) / 2);
-  link.receiveShadow = true;
-  root.add(link);
+/** Asphalt strip from (x0, z0) to (x1, z1), `w` wide, at height y, with UVs in meters. */
+function strip(root: THREE.Object3D, mat: THREE.Material, x0: number, z0: number, x1: number, z1: number, w: number, y: number, vScale = 1): THREE.Mesh {
+  const len = Math.hypot(x1 - x0, z1 - z0);
+  const geo = scaleUV(new THREE.PlaneGeometry(w, len), w, len / vScale);
+  const m = new THREE.Mesh(geo, mat);
+  m.rotation.order = 'YXZ';
+  m.rotation.set(-Math.PI / 2, Math.atan2(x1 - x0, z1 - z0), 0);
+  m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
+  m.receiveShadow = true;
+  root.add(m);
+  return m;
+}
 
-  // Island: curb + grass, solid (the player can step on it).
-  const c = r.curb;
-  const curb = new THREE.Mesh(scaleUV(new THREE.CylinderGeometry(r.islandR, r.islandR, c.height, 64, 1, true), 2 * Math.PI * r.islandR, c.height), surface('concrete', { color: 0xf2efe8 }));
-  curb.position.set(r.x, c.height / 2, r.z);
-  curb.receiveShadow = true;
-  root.add(curb);
-  const top = new THREE.Mesh(planarUV(new THREE.CircleGeometry(r.islandR, 64)), surface('grass'));
-  top.rotation.x = -Math.PI / 2;
-  top.position.set(r.x, c.height + 0.002, r.z);
-  top.receiveShadow = true;
-  root.add(top);
-  const rim = new THREE.Mesh(new THREE.RingGeometry(r.islandR - c.width, r.islandR, 64), surface('concrete', { color: 0xf2efe8 }));
-  rim.rotation.x = -Math.PI / 2;
-  rim.position.set(r.x, c.height + 0.004, r.z);
-  root.add(rim);
-  const R = physics.rapier;
-  physics.world.createCollider(R.ColliderDesc.cylinder(c.height / 2, r.islandR).setTranslation(r.x, c.height / 2, r.z));
-  solid(physics, r.x, c.height + 0.8, r.z, 0.35, 1.6, 0.35);
+/**
+ * Quarter-ring of road around center (cx, cz), radius r, from angle a0 (radians, measured as world
+ * (cos a, −sin a)) over π/2, `w` wide.
+ */
+function bend(root: THREE.Object3D, mat: THREE.Material, cx: number, cz: number, r: number, a0: number, w: number, y: number): void {
+  const m = new THREE.Mesh(planarUV(new THREE.RingGeometry(r - w / 2, r + w / 2, 24, 1, a0, Math.PI / 2)), mat);
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(cx, y, cz);
+  m.receiveShadow = true;
+  root.add(m);
+}
 
-  const island = new THREE.Group();
-  island.position.y = c.height;
-  root.add(island);
-  addTrees(island, [{ x: r.x, z: r.z, scale: 0.95, leaf: 0xc9762e }], 7);
-  const rnd = seeded(11);
-  const bushes: TreeSpot[] = [];
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2 + rnd() * 0.3;
-    bushes.push({ x: r.x + Math.cos(a) * 2.2, z: r.z + Math.sin(a) * 2.2, scale: 0.35 + rnd() * 0.2 });
+/** A sign panel on two posts, facing `faceZ` (−1 = towards −Z). */
+function signPost(root: THREE.Object3D, physics: PhysicsWorld, x: number, z: number, text: string, bg: number, w = 2.2, h = 0.7, bottom = 1.6, faceZ = 1): void {
+  const pole = surface('paint', { color: 0x5b6067, metalness: 0.4 });
+  for (const dx of [-w / 2 + 0.15, w / 2 - 0.15]) deco(root, x + dx, (bottom + h) / 2, z, 0.08, bottom + h, 0.08, pole);
+  solid(physics, x, (bottom + h) / 2, z, w, bottom + h, 0.1);
+  deco(root, x, bottom + h / 2, z, w + 0.08, h + 0.08, 0.04, surface('paint', { color: 0x3d4147 }));
+  for (const f of [faceZ, -faceZ]) {
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(w, h), signMaterial(text, bg));
+    panel.position.set(x, bottom + h / 2, z + f * 0.025);
+    panel.rotation.y = f > 0 ? 0 : Math.PI;
+    root.add(panel);
   }
-  addBushes(island, bushes, 12);
+}
+
+/**
+ * Roads: the one-way site loop (east gate → west along the site road → west gate), the public road outside and
+ * the turns between them, the weighbridge, markings and signs.
+ */
+function buildRoads(root: THREE.Object3D, physics: PhysicsWorld): void {
+  const r = WORLD.road, g = WORLD.gates, H = WORLD.ground.halfSize, t = WORLD.traffic;
+  const asphalt = surface('asphalt');
+  const w = r.width, R = r.cornerR, y = 0.005;
+  // Site loop.
+  strip(root, asphalt, g.entryX, H + 0.5, g.entryX, r.z + R, w, y);
+  bend(root, asphalt, g.entryX - R, r.z + R, R, 0, w, y);
+  strip(root, asphalt, g.entryX - R, r.z, g.exitX + R, r.z, w, y);
+  bend(root, asphalt, g.exitX + R, r.z + R, R, Math.PI / 2, w, y);
+  strip(root, asphalt, g.exitX, r.z + R, g.exitX, H + 0.5, w, y);
+  // Public road and the turns from/to the gates.
+  const o = r.outside;
+  strip(root, asphalt, -o.length / 2, o.z, o.length / 2, o.z, o.width, -0.01);
+  const T = t.turnR;
+  for (const [gx, a0, cx] of [[g.entryX, Math.PI, g.entryX + T], [g.exitX, -Math.PI / 2, g.exitX - T]] as const) {
+    strip(root, asphalt, gx, H - 0.5, gx, H + 1, w, -0.005);
+    bend(root, asphalt, cx, H, T, a0, w, -0.008);
+  }
+  // Grass shoulders between the fence and the public road are the scenery's; curbs along the public road.
+  const curb = surface('concrete', { color: 0xeeeae2 });
+  for (const zz of [o.z - o.width / 2 - 0.1, o.z + o.width / 2 + 0.1]) deco(root, 0, 0.04, zz, o.length, 0.1, 0.2, curb, false);
+
+  // Markings: edge lines on the site road, centre dashes and edge lines outside, arrows.
+  const line = decalMaterial('line');
+  const lw = 0.14, e = w / 2 - 0.3;
+  for (const s of [-1, 1]) {
+    strip(root, line, g.entryX - R, r.z + s * e, g.exitX + R, r.z + s * e, lw, 0.012, 2);
+    strip(root, line, g.entryX + s * e, H - 0.3, g.entryX + s * e, r.z + R, lw, 0.012, 2);
+    strip(root, line, g.exitX + s * e, H - 0.3, g.exitX + s * e, r.z + R, lw, 0.012, 2);
+    strip(root, line, -o.length / 2, o.z + s * (o.width / 2 - 0.3), o.length / 2, o.z + s * (o.width / 2 - 0.3), lw, -0.004, 2);
+  }
+  for (let x = -o.length / 2; x < o.length / 2; x += 4) strip(root, line, x, o.z, x + 2, o.z, 0.14, -0.004, 2);
+  const arrow = decalMaterial('arrow');
+  const arrowAt = (x: number, z: number, dx: number, dz: number) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.8), arrow);
+    m.rotation.order = 'YXZ';
+    m.rotation.set(-Math.PI / 2, Math.atan2(-dx, -dz), 0);
+    m.position.set(x, 0.013, z);
+    root.add(m);
+  };
+  arrowAt(g.entryX, 26, 0, -1);
+  for (const x of [8, -9, -15]) arrowAt(x, r.z, -1, 0);
+  arrowAt(g.exitX, 26, 0, 1);
+
+  // Weighbridge: a steel deck flush with the road, concrete frame, ramps, and its display.
+  const wb = WORLD.weighbridge;
+  deco(root, wb.x, 0.012, r.z, wb.length + 0.4, 0.02, wb.width + 0.4, surface('concrete', { color: 0xc9c3b8 }), false);
+  deco(root, wb.x, 0.035, r.z, wb.length, 0.05, wb.width, surface('paint', { color: 0x6b7077, metalness: 0.6, roughness: 0.45 }), false);
+  for (let k = 1; k < 4; k++) deco(root, wb.x - wb.length / 2 + (k * wb.length) / 4, 0.062, r.z, 0.06, 0.01, wb.width, surface('paint', { color: 0x3d4147 }), false);
+  for (const s of [-1, 1]) deco(root, wb.x + s * (wb.length / 2 + 0.1), 0.03, r.z, 0.3, 0.04, wb.width, surface('hazard'), false);
+  const dispX = wb.x - 1, dispZ = r.z + w / 2 + 1.0;
+  deco(root, dispX, 1.1, dispZ, 0.12, 2.2, 0.12, surface('paint', { color: 0x5b6067 }));
+  deco(root, dispX, 2.3, dispZ, 1.3, 0.55, 0.18, surface('paint', { color: 0x2a2c30 }));
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.4), new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xff5a1f, emissiveIntensity: 1.2, map: signMaterial('0 000 kg', 0x111111, '#ff7a3a').map }));
+  screen.position.set(dispX, 2.3, dispZ - 0.095);
+  screen.rotation.y = Math.PI;
+  root.add(screen);
+  solid(physics, dispX, 1.1, dispZ, 0.2, 2.2, 0.2);
+
+  // Signs at the gates (facing the public road) and a one-way sign at the corner.
+  signPost(root, physics, g.entryX + w / 2 + 1.6, H + 2.2, fr.site.entry, 0x1f7a4a, 2.4, 0.7, 1.8, 1);
+  signPost(root, physics, g.exitX - w / 2 - 1.6, H + 2.2, fr.site.exit, 0xb03a2e, 2.4, 0.7, 1.8, 1);
+  signPost(root, physics, g.entryX - w / 2 - 1.0, r.z + R + 2.5, fr.site.oneWay, 0x2a5d9f, 1.8, 0.55, 1.6, -1);
+  // Site name over the entry: a gantry.
+  const gx = g.entryX, span = w + 1.6, gh = 4.6;
+  for (const s of [-1, 1]) deco(root, gx + (s * span) / 2, gh / 2, H + 0.8, 0.22, gh, 0.22, surface('paint', { color: 0x2f6f9a, metalness: 0.4 }));
+  deco(root, gx, gh, H + 0.8, span + 0.3, 0.22, 0.22, surface('paint', { color: 0x2f6f9a, metalness: 0.4 }));
+  const name = new THREE.Mesh(new THREE.PlaneGeometry(span - 0.4, 0.75), signMaterial(fr.site.name, 0x2f6f9a));
+  name.position.set(gx, gh - 0.55, H + 0.92);
+  root.add(name);
+  const nameBack = name.clone();
+  nameBack.position.z = H + 0.68;
+  nameBack.rotation.y = Math.PI;
+  root.add(nameBack);
 }
 
 /** Ground = 4 concrete slabs around the landfill hole, plus the pit floor. */
@@ -317,7 +385,7 @@ function buildOffice(root: THREE.Object3D, physics: PhysicsWorld): void {
   // Shelves along the left wall, with boxes and tools.
   const sh = o.shelf;
   const sx = x0 + t + sh.d / 2;
-  for (const cz of sh.centersZ) {
+  for (const cz of sh.offsetsZ.map((dz) => o.z + dz)) {
     addStaticBox(root, physics, { x: sx, y: sh.h / 2, z: cz, w: sh.d, h: sh.h, d: sh.w, color: 0xffffff, material: wood, collider: true }).visible = false;
     for (const dz of [-sh.w / 2 + 0.04, sh.w / 2 - 0.04]) for (const dx of [-sh.d / 2 + 0.04, sh.d / 2 - 0.04]) deco(root, sx + dx, sh.h / 2, cz + dz, 0.07, sh.h, 0.07, timber);
     const rnd = seeded(Math.round(cz * 100));
@@ -365,14 +433,14 @@ export function officeScreenPose(): { x: number; y: number; z: number } {
   return { x: o.x + o.desk.offsetX, y: o.desk.h + 0.22 + o.screen.h / 2, z: deskZ + 0.1 - 0.01 };
 }
 
-/** Wooden plank fence on a block base, with posts, and the gate. */
+/** Wooden plank fence on a block base, with posts, and the two gates. */
 function buildFence(root: THREE.Object3D, physics: PhysicsWorld): void {
   const H = WORLD.ground.halfSize;
   const f = SCENERY.fence;
   const planks = surface('planks');
   const base = surface('blocks');
   const post = surface('wood', { color: 0x9c6a42 });
-  const g = WORLD.gate;
+  const g = WORLD.gates;
   /** One straight run from a to b (along X if alongX), outward normal sign for posts. */
   const run = (cx: number, cz: number, len: number, alongX: boolean) => {
     const w = alongX ? len : f.thickness, d = alongX ? f.thickness : len;
@@ -396,25 +464,25 @@ function buildFence(root: THREE.Object3D, physics: PhysicsWorld): void {
   run(0, -H, 2 * H, true);
   run(-H, 0, 2 * H, false);
   run(H, 0, 2 * H, false);
-  const seg = H - g.width / 2;
-  run(-H + seg / 2, H, seg, true);
-  run(H - seg / 2, H, seg, true);
-  // Gate: an invisible barrier keeps the player in, vehicles (visual only) pass.
-  solid(physics, 0, f.height / 2, H, g.width, f.height, f.thickness);
-  for (const s of [-1, 1]) deco(root, s * (g.width / 2 + 0.25), 1.3, H, 0.5, 2.6, 0.5, base);
-  deco(root, 0, 1.0, H + 0.3, g.width, 0.12, 0.12, surface('hazard', { color: 0xffd0c8 }));
-  deco(root, g.width / 2 - 0.1, 0.55, H + 0.3, 0.3, 0.9, 0.3, surface('paint', { color: 0xd94a3a }));
-
-  // Road outside, with its centre dashes.
-  const road = new THREE.Mesh(planeGeo(g.width + 2, g.roadLength), surface('asphalt'));
-  road.rotation.x = -Math.PI / 2;
-  road.position.set(0, -0.01, H + g.roadLength / 2);
-  road.receiveShadow = true;
-  root.add(road);
-  const dash = surface('paint', { color: WORLD.roundabout.lineColor });
-  for (let z = H + 2; z < H + g.roadLength; z += 4) deco(root, 0, -0.004, z + 1, 0.15, 0.01, 2, dash, false);
-  // Curbs along the road.
-  for (const s of [-1, 1]) deco(root, s * (g.width / 2 + 1.1), 0.05, H + g.roadLength / 2, 0.2, 0.12, g.roadLength, surface('concrete', { color: 0xeeeae2 }), false);
+  // South fence: three runs around the entry (east) and exit (west) gates.
+  const gw = g.width / 2;
+  run((-H + g.exitX - gw) / 2, H, g.exitX - gw + H, true);
+  run((g.exitX + gw + g.entryX - gw) / 2, H, g.entryX - gw - (g.exitX + gw), true);
+  run((g.entryX + gw + H) / 2, H, H - g.entryX - gw, true);
+  for (const gx of [g.entryX, g.exitX]) {
+    // Invisible barrier keeps the player in; vehicles (visual only) pass. Block pillars and a raised barrier arm.
+    solid(physics, gx, f.height / 2, H, g.width, f.height, f.thickness);
+    for (const s of [-1, 1]) {
+      deco(root, gx + s * (gw + 0.25), 1.3, H, 0.5, 2.6, 0.5, base);
+      solid(physics, gx + s * (gw + 0.25), 1.3, H, 0.5, 2.6, 0.5);
+    }
+    const px = gx + gw - 0.1;
+    deco(root, px, 0.55, H + 0.5, 0.35, 1.1, 0.35, surface('paint', { color: g.barrierColor }));
+    const arm = deco(root, 0, 0, 0, g.width - 0.4, 0.12, 0.12, surface('hazard', { color: 0xffd0c8 }));
+    arm.geometry.translate(-(g.width - 0.4) / 2, 0, 0);
+    arm.position.set(px, 1.05, H + 0.5);
+    arm.rotation.z = -1.3;
+  }
 }
 
 /** Grass all around, hedges along the fence, trees and distant hills. */
@@ -432,7 +500,9 @@ function buildScenery(root: THREE.Object3D): void {
   }
 
   const rnd = seeded(s.seed);
-  const road = (x: number, z: number) => Math.abs(x) < WORLD.gate.width / 2 + 3 && z > H - 2;
+  const o = WORLD.road.outside;
+  const road = (x: number, z: number) => (z > H - 0.5 && z < o.z + o.width / 2 + 2.5)
+    || [WORLD.gates.entryX, WORLD.gates.exitX].some((gx) => Math.abs(x - gx) < WORLD.gates.width / 2 + 3 && z > H - 2 && z < o.z);
   // Hedges hugging the outside of the fence.
   const bushes: TreeSpot[] = [];
   for (let t = -H; t <= H; t += s.hedgeStep) {
@@ -454,7 +524,7 @@ function buildScenery(root: THREE.Object3D): void {
     const cx = Math.cos(a), cz = Math.sin(a);
     const k = ring / Math.max(Math.abs(cx), Math.abs(cz));
     const x = cx * k + (rnd() - 0.5) * 4, z = cz * k + (rnd() - 0.5) * 4;
-    if (road(x, z) || (Math.abs(x) < 12 && z > H)) continue;
+    if (road(x, z)) continue;
     if (trees.some((o) => Math.hypot(o.x - x, o.z - z) < 4)) continue;
     const autumn = rnd() < s.autumnShare;
     trees.push({ x, z, scale: 1 + rnd() * 0.9, leaf: autumn ? (rnd() < 0.5 ? 0xc9762e : 0xd98a36) : undefined });
@@ -475,31 +545,19 @@ function buildGroundDetails(root: THREE.Object3D): void {
   const tracks = decalMaterial('tracks');
   const strip = (x0: number, z0: number, x1: number, z1: number, w = 2.2) => {
     const len = Math.hypot(x1 - x0, z1 - z0);
-    const geo = new THREE.PlaneGeometry(w, len);
-    scaleUV(geo, 1, len / 4);
+    const geo = scaleUV(new THREE.PlaneGeometry(w, len), 1, len / 4);
     const m = new THREE.Mesh(geo, tracks);
     m.rotation.order = 'YXZ';
     m.rotation.set(-Math.PI / 2, Math.atan2(x1 - x0, z1 - z0), 0);
-    m.position.set((x0 + x1) / 2, 0.012, (z0 + z1) / 2);
-    m.receiveShadow = true;
+    m.position.set((x0 + x1) / 2, 0.014, (z0 + z1) / 2);
     root.add(m);
   };
-  const u = WORLD.unloadingZone, tr = WORLD.traffic, r = WORLD.roundabout, H = WORLD.ground.halfSize;
-  strip(0, u.z + u.d / 2, 0, tr.zoneReverseZ + 2);
-  strip(tr.inLaneX, H, tr.inLaneX, r.z + r.outerR - 0.5);
-  strip(tr.outLaneX, H, tr.outLaneX, r.z + r.outerR - 0.5);
-  strip(-r.outerR, WORLD.dropPads.swingZ, -20, WORLD.dropPads.swingZ);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(r.laneR - 1.1, r.laneR + 1.1, 96, 1), tracks);
-  // Ring UVs: u across the lane, v around it.
-  const uv = ring.geometry.attributes.uv as THREE.BufferAttribute;
-  const pos = ring.geometry.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < uv.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i);
-    uv.setXY(i, (Math.hypot(x, y) - (r.laneR - 1.1)) / 2.2, (Math.atan2(y, x) * r.laneR) / 4);
-  }
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.set(r.x, 0.012, r.z);
-  root.add(ring);
+  const u = WORLD.unloadingZone, rd = WORLD.road, g = WORLD.gates, H = WORLD.ground.halfSize;
+  strip(u.x, u.z + u.d / 2, u.x, rd.z - 1);
+  for (const p of WORLD.dropPads.pads) strip(p.x, p.z + 2.5, p.x, rd.z - 1.5);
+  strip(g.entryX - rd.cornerR, rd.z, g.exitX + rd.cornerR, rd.z);
+  strip(g.entryX, H, g.entryX, rd.z + rd.cornerR);
+  strip(g.exitX, H, g.exitX, rd.z + rd.cornerR);
 
   const rnd = seeded(77);
   const stain = decalMaterial('stain');
@@ -514,9 +572,65 @@ function buildGroundDetails(root: THREE.Object3D): void {
   const weeds: TreeSpot[] = [];
   for (let t = -H + 0.5; t < H; t += 0.9 + rnd() * 1.8) {
     for (const [x, z] of [[t, -H + 0.25], [-H + 0.25, t], [H - 0.25, t], [t, H - 0.25]]) {
-      if (rnd() < 0.45 || (Math.abs(x) < WORLD.gate.width / 2 + 0.6 && z > 0)) continue;
+      if (rnd() < 0.45 || (z > 0 && [WORLD.gates.entryX, WORLD.gates.exitX].some((gx) => Math.abs(x - gx) < WORLD.gates.width / 2 + 0.6))) continue;
       weeds.push({ x, z, scale: 0.12 + rnd() * 0.16, leaf: rnd() < 0.5 ? 0x8aa83a : 0x6f9a32 });
     }
   }
   addBushes(root, weeds, 78);
+}
+
+/**
+ * Between the site road and the south fence: a lawn with trees and a picnic table (the staff's break corner),
+ * and the staff car park with two parked vehicles. Office: see buildOffice.
+ */
+function buildSouthArea(root: THREE.Object3D, physics: PhysicsWorld): void {
+  const a = SCENERY.south;
+  const H = WORLD.ground.halfSize;
+  const l = a.lawn;
+  const lawn = new THREE.Mesh(planeGeo(l.x1 - l.x0, l.z1 - l.z0), surface('grass'));
+  lawn.rotation.x = -Math.PI / 2;
+  lawn.position.set((l.x0 + l.x1) / 2, 0.008, (l.z0 + l.z1) / 2);
+  lawn.receiveShadow = true;
+  root.add(lawn);
+  const curb = surface('concrete', { color: 0xeeeae2 });
+  const cw = 0.18;
+  deco(root, (l.x0 + l.x1) / 2, 0.06, l.z0, l.x1 - l.x0 + cw, 0.12, cw, curb, false);
+  deco(root, l.x0, 0.06, (l.z0 + l.z1) / 2, cw, 0.12, l.z1 - l.z0, curb, false);
+  deco(root, l.x1, 0.06, (l.z0 + l.z1) / 2, cw, 0.12, l.z1 - l.z0, curb, false);
+  addTrees(root, a.trees, 91);
+  for (const t of a.trees) solid(physics, t.x, 1.2, t.z, 0.35, 2.4, 0.35);
+  addBushes(root, a.bushes, 92);
+
+  // Picnic table and a bench.
+  const wood = surface('wood', { color: 0xc7925e });
+  const pt = a.picnic;
+  addStaticBox(root, physics, { x: pt.x, y: 0.74, z: pt.z, w: 1.9, h: 0.06, d: 0.8, color: 0xffffff, material: wood });
+  for (const s of [-1, 1]) {
+    addStaticBox(root, physics, { x: pt.x, y: 0.44, z: pt.z + s * 0.68, w: 1.9, h: 0.05, d: 0.28, color: 0xffffff, material: wood });
+    for (const dx of [-0.75, 0.75]) deco(root, pt.x + dx, 0.37, pt.z + s * 0.25, 0.08, 0.74, 0.08, wood);
+  }
+  const b = a.bench;
+  addStaticBox(root, physics, { x: b.x, y: 0.45, z: b.z, w: 1.6, h: 0.05, d: 0.4, color: 0xffffff, material: wood });
+  deco(root, b.x, 0.75, b.z + 0.2, 1.6, 0.35, 0.05, wood);
+  for (const dx of [-0.65, 0.65]) deco(root, b.x + dx, 0.22, b.z, 0.08, 0.44, 0.36, surface('paint', { color: 0x2a2c30 }));
+
+  // Staff car park: painted bays and two parked vehicles.
+  const pk = a.parking;
+  const line = decalMaterial('line');
+  for (let i = 0; i <= pk.bays; i++) {
+    const x = pk.x0 + i * pk.bayW;
+    const m = new THREE.Mesh(scaleUV(new THREE.PlaneGeometry(0.12, pk.depth), 1, 1), line);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, 0.012, H - pk.depth / 2 - 0.3);
+    root.add(m);
+  }
+  pk.parked.forEach((p, i) => {
+    const v = buildVehicle(p.kind);
+    v.root.position.set(pk.x0 + (p.bay + 0.5) * pk.bayW, 0, H - pk.depth / 2 - 0.3);
+    v.root.rotation.y = Math.PI;
+    root.add(v.root);
+    const k = WORLD.traffic.kinds[p.kind];
+    solid(physics, v.root.position.x, 1, v.root.position.z, k.width, 2, k.length);
+    void i;
+  });
 }

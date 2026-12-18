@@ -64,7 +64,7 @@ Le joueur organise son espace comme il veut : il regarde une benne de tri, appui
 
 ### 4.1 La route et les véhicules
 
-Une route longe la clôture sud. Des véhicules y passent et certains s'arrêtent au portail pour décharger. Juste après le portail, un **rond-point** permet aux véhicules de faire demi-tour : ils roulent à droite, en font le tour, puis reculent jusqu'à la zone de déchargement ou jusqu'à leur emplacement de dépose. La taille du véhicule annonce la taille du chargement :
+Une route départementale longe le site au sud. Les clients attendent sur le bas-côté, devant le portail **ENTRÉE** (à l'est). Le site est un **circuit à sens unique**, comme une vraie déchetterie : on entre, on passe sur le **pont-bascule** devant le bureau, on longe la cour par la voie interne, on recule à quai (zone de déchargement ou emplacement de dépose), puis on repart dans le même sens et on ressort par le portail **SORTIE** (à l'ouest). Personne ne fait demi-tour sur place. Au sud de la voie : le bureau, une pelouse avec table de pique-nique et le parking du personnel. La taille du véhicule annonce la taille du chargement :
 
 | Véhicule | Charge typique | Disponible à partir de |
 |---|---|---|
@@ -102,7 +102,7 @@ Chaque véhicule au portail crée une demande. Son contenu est décrit de façon
 Certains clients viennent en **camion porte-benne**. Ils **déposent leur benne pleine** sur un emplacement marqué de la cour, puis repartent. Le chauffeur reviendra chercher sa benne **vide**.
 - Le joueur doit **vider la benne à la main** : sortir les objets un par un et les trier, soit directement vers les bennes de tri, soit au sol pour plus tard.
 - Le client paie un **droit d'entrée majoré** (environ 0,30 €/kg au lieu de 0,20 €/kg), mais seulement au moment où le chauffeur récupère sa benne.
-- **Délai annoncé** sur la demande, par exemple « benne récupérée à 11 h 30 » (environ 1 h 30 de jeu après la dépose). Le minuteur est visible sur la benne (un écran comme les balances) et dans le HUD.
+- **Délai annoncé** sur la demande, par exemple « benne récupérée à 11 h 30 ». Il dépend du poids : 60 min + 0,35 min/kg (≈ 2 h pour 200 kg, ≈ 3 h 20 pour 400 kg), puis il se resserre avec la réputation (×0,9 au palier 2 jusqu'à ×0,65 au palier 5) : la difficulté monte avec le joueur. Le minuteur est visible sur la benne (un écran comme les balances) et dans le HUD.
 - **Pénalité progressive** : à l'heure dite, si la benne n'est pas vide, le chauffeur attend et le paiement fond **linéairement** avec le retard. Il atteint **0 €** quand le retard égale le délai initial (avec 1 h 30 de délai, plus rien à 3 h de retard). Le chauffeur reprend alors sa benne telle quelle : le joueur perd aussi les objets encore dedans (pas de bénéfice). La réputation baisse en proportion du retard.
 - Benne vidée **avant** l'heure : le chauffeur vient la chercher tout de suite, paie plein tarif, et la réputation monte (+3).
 - L'emplacement de dépose est limité (2 bennes au départ) : une benne non vidée bloque la prochaine dépose.
@@ -134,7 +134,7 @@ Pourquoi ça marche : c'est un rush court et lisible. Il récompense la vitesse 
 
 **Marché** : voir § 5.4 (cours qui fluctue et qui baisse quand on vend beaucoup).
 
-### 5.2 Objets (v0.1, environ 12)
+### 5.2 Objets (25 depuis la refonte des déchets)
 
 Chaque objet est défini par : un identifiant, un nom affiché, un matériau, une masse (kg), une forme (assemblage de primitives) et une taille.
 
@@ -152,6 +152,19 @@ Chaque objet est défini par : un identifiant, un nom affiché, un matériau, un
 | Sac poubelle | ultime | 6 kg |
 | Pneu | ultime | 10 kg |
 | Planche cassée | ultime | 4 kg |
+| Radiateur | acier | 18 kg |
+| Casserole | acier | 1,5 kg |
+| Caisse à outils | acier | 7 kg |
+| Tube d'échafaudage | acier | 12 kg |
+| Échelle | alu | 7 kg |
+| Chaise de jardin | alu | 3 kg |
+| Ballon en cuivre | cuivre | 22 kg |
+| Couronne de fil | cuivre | 4 kg |
+| Matelas | ultime | 15 kg |
+| Chaise en plastique | ultime | 2,5 kg |
+| Carton | ultime | 1,2 kg |
+| Seau | ultime | 1 kg |
+| Rouleau de moquette | ultime | 9 kg |
 
 *Hors v0.1* : **objets composites** à démonter (moteur électrique = acier + cuivre, radiateur = alu + cuivre…), qui rapportent plus une fois démontés.
 
@@ -297,6 +310,8 @@ Un réticule au centre de l'écran affiche le nom de l'objet visé, sa masse et 
 - **Style « cartoon réaliste », chaud et saturé** (depuis la refonte graphique) : formes simples mais détaillées, ombrage doux, textures peintes. *(En v0.1 : low-poly, couleurs unies, `flatShading`.)*
 - **Textures procédurales** : dessinées par le code au lancement (herbe, béton, brique, planches, tuiles, métal peint usé, terre, tôle ondulée…), avec relief. Toujours **aucun fichier externe**.
 - Rendu : ciel en dégradé, reflets du ciel sur les métaux, tons « filmiques », ombres nettes qui suivent le joueur, occlusion ambiante (coupée automatiquement si le PC est trop lent), étalonnage léger (saturation, vignette).
+- Véhicules : carrosseries aux profils arrondis avec passages de roue, vitrages, feux, rétroviseurs ; camions avec calandre chromée, gyrophares, réservoirs, pot d'échappement ; bras de levage et vérins du porte-benne.
+- Objets : détails sans coût physique (lattes d'un radiateur, cercles d'un fût, rayons, flasques en bois d'une bobine) ; surfaces dédiées (tissu, plastique, bois, caoutchouc, carton).
 - Décor : clôture en planches, gazon, haies et arbres autour, collines au loin, lampadaires, coins encombrés (conteneur maritime, palettes, fûts, cuve), traces de pneus au sol.
 - Code couleur strict par matériau, partagé par les objets et les bennes (§ 5.1). Chaque benne porte un grand panneau coloré.
 - Une lumière directionnelle chaude, une lumière d'ambiance et des ombres simples.
@@ -382,7 +397,7 @@ Chaque étape doit rester jouable et testable.
 - [x] 3 objectifs du jour
 - [x] Taux de recyclage (jour et cumul)
 - [x] Bilan du soir avec les barres de progression
-- [x] Rond-point à l'entrée de la cour : demi-tours propres, circulation à droite (retour testeur)
+- [x] ~~Rond-point à l'entrée de la cour~~ remplacé par un circuit à sens unique : entrée, pont-bascule, quais, sortie (retour testeur)
 
 ### v0.2 — Progression et élimination
 - Boutique du soir et premières machines : chariot, benne supplémentaire, aimant + convoyeur

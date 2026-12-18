@@ -29,23 +29,23 @@ export interface Category {
 export const CATEGORIES: Record<CategoryId, Category> = {
   toutVenant: {
     id: 'toutVenant', kind: 'fee', feePerKg: 0.2,
-    table: { trashBag: 6, plank: 3, tire: 1, drum: 0.8, canBag: 0.6, bikeWheel: 0.4, crumpledSheet: 0.5, copperPipe: 0.1 },
+    table: { trashBag: 6, plank: 3, tire: 1, drum: 0.8, canBag: 0.6, bikeWheel: 0.4, crumpledSheet: 0.5, copperPipe: 0.1, cardboardBox: 3, bucket: 1.5, plasticChair: 1, cookingPot: 0.8, wireCoil: 0.15 },
   },
   encombrants: {
     id: 'encombrants', kind: 'fee', feePerKg: 0.22,
-    table: { tire: 4, plank: 4, drum: 2, rim: 1, bikeWheel: 1.5, trashBag: 2 },
+    table: { tire: 4, plank: 4, drum: 2, rim: 1, bikeWheel: 1.5, trashBag: 2, mattress: 1.5, carpetRoll: 1.5, gardenChair: 1.2, plasticChair: 1.5, radiator: 0.8, ladder: 0.6, toolbox: 0.5 },
   },
   ferraille: {
     id: 'ferraille', kind: 'buy',
-    table: { beam: 2, crumpledSheet: 5, drum: 5, bikeWheel: 4, rim: 2, canBag: 2, windowProfile: 2, cableReel: 0.6, copperPipe: 1, trashBag: 1.5, tire: 1, plank: 1.5 },
+    table: { beam: 2, crumpledSheet: 5, drum: 5, bikeWheel: 4, rim: 2, canBag: 2, windowProfile: 2, cableReel: 0.6, copperPipe: 1, trashBag: 1.5, tire: 1, plank: 1.5, radiator: 2, cookingPot: 2.5, toolbox: 1.5, scaffoldTube: 1.5, gardenChair: 1, hotWaterTank: 0.3, bucket: 1 },
   },
   demolition: {
     id: 'demolition', kind: 'fee', feePerKg: 0.08,
-    table: { beam: 4, crumpledSheet: 4, windowProfile: 4, copperPipe: 1.5, plank: 6, trashBag: 2, drum: 1 },
+    table: { beam: 4, crumpledSheet: 4, windowProfile: 4, copperPipe: 1.5, plank: 6, trashBag: 2, drum: 1, scaffoldTube: 2.5, radiator: 1.5, ladder: 1, carpetRoll: 1, cardboardBox: 1.5, hotWaterTank: 0.4 },
   },
   cables: {
     id: 'cables', kind: 'buy',
-    table: { cableReel: 3, copperPipe: 2, drum: 1, crumpledSheet: 3, canBag: 1, trashBag: 2.5, windowProfile: 1, tire: 0.5 },
+    table: { cableReel: 3, copperPipe: 2, drum: 1, crumpledSheet: 3, canBag: 1, trashBag: 2.5, windowProfile: 1, tire: 0.5, wireCoil: 2.5, hotWaterTank: 0.6, cardboardBox: 1.5, bucket: 0.8 },
   },
 };
 
@@ -91,8 +91,12 @@ export const VEHICLES: Record<VehicleKind, VehicleDef> = {
 export const DROPOFF = {
   /** Entry fee (€/kg announced), higher than a plain dump; paid when the driver takes the container back. */
   feePerKg: 0.3,
-  /** Time given to empty the container, from the drop (game minutes). */
-  delayMin: 90,
+  /**
+   * Time given to empty the container, from the drop (game minutes): base + per kg announced, × the reputation
+   * tier's dropoffDelayFactor. 300 kg at the start ≈ 165 min (about 2 min 45 real).
+   */
+  delayBaseMin: 60,
+  delayPerKgMin: 0.35,
   /** The deadline is never later than closing time minus this. */
   closingMarginMin: 15,
   /** No hook-lift truck arrives after this time. */
@@ -123,7 +127,7 @@ export const DAY = {
   startMin: 8 * 60,
   endMin: 18 * 60,
   /** Real duration of a day (s). */
-  realDurationS: 8 * 60,
+  realDurationS: 10 * 60,
 };
 
 export const COSTS = {

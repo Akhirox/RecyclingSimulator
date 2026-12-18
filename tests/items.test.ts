@@ -6,8 +6,8 @@ import { canCarry, carrySpeedFactor, throwSpeed, maxCarryAccel } from '../src/sy
 import { shapeVolume } from '../src/entities/items';
 
 describe('item data', () => {
-  it('has the 12 v0.1 items with valid material, mass and parts', () => {
-    expect(ITEM_IDS).toHaveLength(12);
+  it('has the 25 items with valid material, mass and parts', () => {
+    expect(ITEM_IDS).toHaveLength(25);
     for (const id of ITEM_IDS) {
       const d = ITEMS[id];
       expect(d.id).toBe(id);
@@ -16,6 +16,12 @@ describe('item data', () => {
       expect(d.parts.length).toBeGreaterThan(0);
       for (const p of d.parts) expect(shapeVolume(p.shape)).toBeGreaterThan(0);
     }
+  });
+
+  it('every item appears in at least one lot category', async () => {
+    const { CATEGORIES } = await import('../src/data/economy');
+    const used = new Set(Object.values(CATEGORIES).flatMap((c) => Object.keys(c.table)));
+    for (const id of ITEM_IDS) expect(used.has(id)).toBe(true);
   });
 
   it('covers the 4 materials', () => {

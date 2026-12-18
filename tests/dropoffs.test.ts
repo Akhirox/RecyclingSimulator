@@ -3,8 +3,7 @@ import { createInitialState, type GameState } from '../src/state/gameState';
 import { beginDay } from '../src/systems/day';
 import { makeRequest, acceptRequest, canAccept, nextToUnload, startUnloading } from '../src/systems/requests';
 import {
-  freePad, dropoffFor, containerDropped, checkPickup, payoutFactor, driverLeaves, completePickup,
-} from '../src/systems/dropoffs';
+  freePad, dropoffFor, containerDropped, checkPickup, payoutFactor, driverLeaves, completePickup, dropoffDelayMin } from '../src/systems/dropoffs';
 import { DROPOFF, ARRIVALS, DAY } from '../src/data/economy';
 
 const setup = () => {
@@ -55,7 +54,7 @@ describe('dropped containers (GDD § 4.3)', () => {
     acceptRequest(s, r.id);
     startUnloading(s, r.id);
     const d = containerDropped(s, r.id)!;
-    expect(d.deadlineMin).toBe(s.clockMin + DROPOFF.delayMin);
+    expect(d.deadlineMin).toBe(s.clockMin + dropoffDelayMin(s, r.nominalKg));
     s.clockMin += 30;
     expect(checkPickup(s, d, false)).toBe(false);
     expect(checkPickup(s, d, true)).toBe(true);
@@ -72,9 +71,10 @@ describe('dropped containers (GDD § 4.3)', () => {
     const r = dropReq(s);
     acceptRequest(s, r.id);
     const d = containerDropped(s, r.id)!;
+    const delay = d.deadlineMin - d.droppedAtMin;
     expect(payoutFactor(d, d.deadlineMin)).toBe(1);
-    expect(payoutFactor(d, d.deadlineMin + DROPOFF.delayMin / 2)).toBeCloseTo(0.5);
-    expect(payoutFactor(d, d.deadlineMin + DROPOFF.delayMin)).toBe(0);
+    expect(payoutFactor(d, d.deadlineMin + delay / 2)).toBeCloseTo(0.5);
+    expect(payoutFactor(d, d.deadlineMin + delay)).toBe(0);
     // Deadline: the driver comes and waits.
     s.clockMin = d.deadlineMin;
     expect(checkPickup(s, d, false)).toBe(true);
@@ -83,7 +83,7 @@ describe('dropped containers (GDD § 4.3)', () => {
     checkPickup(s, d, true); // the player finishes while he waits
     expect(driverLeaves(s, d, true)).toBe(true);
     const pay = completePickup(s, d, true);
-    expect(pay).toBeCloseTo(r.price * (1 - 30 / DROPOFF.delayMin));
+    expect(pay).toBeCloseTo(r.price * (1 - 30 / delay));
     expect(s.ledger.dropoffs.late).toBe(1);
   });
 
@@ -92,9 +92,10 @@ describe('dropped containers (GDD § 4.3)', () => {
     const r = dropReq(s);
     acceptRequest(s, r.id);
     const d = containerDropped(s, r.id)!;
+    const delay = d.deadlineMin - d.droppedAtMin;
     s.clockMin = d.deadlineMin;
     checkPickup(s, d, false);
-    s.clockMin = d.deadlineMin + DROPOFF.delayMin;
+    s.clockMin = d.deadlineMin + delay;
     expect(driverLeaves(s, d, false)).toBe(true);
     expect(completePickup(s, d, false)).toBe(0);
     expect(s.ledger.dropoffs.lost).toBe(1);

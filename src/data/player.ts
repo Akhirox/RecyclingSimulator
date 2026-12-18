@@ -25,6 +25,6 @@ export const PLAYER = {
   fovDeg: 75,
   /** Impulses applied to dynamic bodies the player walks into. */
   characterMass: 80,
-  spawn: { x: 0, y: 0.1, z: 12 },
+  spawn: { x: 6, y: 0.1, z: 10 },
   spawnYawDeg: 0,
 };

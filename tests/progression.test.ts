@@ -7,7 +7,7 @@ import { arrivalWeights, makeRequest, acceptRequest, startUnloading, finishUnloa
 import { containerDropped, checkPickup, completePickup, dropoffFor } from '../src/systems/dropoffs';
 import { drawObjectives, checkObjectives, objectiveProgress } from '../src/systems/objectives';
 import { REPUTATION, TIERS, OBJECTIVES } from '../src/data/progression';
-import { ARRIVALS, DROPOFF } from '../src/data/economy';
+import { ARRIVALS } from '../src/data/economy';
 
 const setup = (rep = 0): GameState => {
   const s = createInitialState(11);
@@ -59,20 +59,21 @@ describe('reputation tiers (GDD § 8.1)', () => {
     expect(lateDropoffPenalty(1)).toBe(0);
     expect(lateDropoffPenalty(0.95)).toBe(-1);
     expect(lateDropoffPenalty(0)).toBe(-REPUTATION.dropoffLateMax);
-    const run = (emptyAt: number | null) => {
+    const run = (emptyAt: ((delay: number) => number) | null) => {
       const s = setup(20);
       const r = makeRequest(s, 'hookTruck', 'toutVenant', 'h', s.clockMin);
       s.requests.push(r);
       acceptRequest(s, r.id);
       containerDropped(s, r.id);
       const d = dropoffFor(s, r.id)!;
-      s.clockMin += emptyAt ?? DROPOFF.delayMin * 2;
+      const delay = d.deadlineMin - d.droppedAtMin;
+      s.clockMin += emptyAt ? emptyAt(delay) : delay * 2;
       checkPickup(s, d, emptyAt !== null);
       completePickup(s, d, emptyAt !== null);
       return s.reputation - 20;
     };
-    expect(run(30)).toBe(REPUTATION.dropoffOnTime);
-    expect(run(DROPOFF.delayMin * 1.5)).toBe(-2);
+    expect(run(() => 30)).toBe(REPUTATION.dropoffOnTime);
+    expect(run((delay) => delay * 1.5)).toBe(-2);
     expect(run(null)).toBe(-REPUTATION.dropoffLateMax);
   });
 });

@@ -28,15 +28,17 @@ export interface Tier {
   hookWeightFactor: number;
   /** Objective cash rewards × this. */
   rewardFactor: number;
+  /** Time given to empty a dropped container × this (the better known, the more demanding the clients). */
+  dropoffDelayFactor: number;
 }
 
 /** Tiers (GDD § 8.1): bigger vehicles, new loads, more arrivals, better rewards. Index = level − 1. */
 export const TIERS: Tier[] = [
-  { at: 0, vehicles: ['car', 'carTrailer', 'hookTruck'], categories: ['toutVenant', 'encombrants', 'ferraille'], intervalFactor: 1, hookWeightFactor: 0.5, rewardFactor: 1 },
-  { at: 15, vehicles: ['van'], categories: ['demolition'], intervalFactor: 0.92, hookWeightFactor: 1, rewardFactor: 1.25 },
-  { at: 35, vehicles: ['dumpTruck'], categories: ['cables'], intervalFactor: 0.85, hookWeightFactor: 1.3, rewardFactor: 1.5 },
-  { at: 60, vehicles: [], categories: [], intervalFactor: 0.78, hookWeightFactor: 1.5, rewardFactor: 1.75 },
-  { at: 85, vehicles: [], categories: [], intervalFactor: 0.7, hookWeightFactor: 1.6, rewardFactor: 2 },
+  { at: 0, vehicles: ['car', 'carTrailer', 'hookTruck'], categories: ['toutVenant', 'encombrants', 'ferraille'], intervalFactor: 1, hookWeightFactor: 0.5, rewardFactor: 1, dropoffDelayFactor: 1 },
+  { at: 15, vehicles: ['van'], categories: ['demolition'], intervalFactor: 0.92, hookWeightFactor: 1, rewardFactor: 1.25, dropoffDelayFactor: 0.9 },
+  { at: 35, vehicles: ['dumpTruck'], categories: ['cables'], intervalFactor: 0.85, hookWeightFactor: 1.3, rewardFactor: 1.5, dropoffDelayFactor: 0.8 },
+  { at: 60, vehicles: [], categories: [], intervalFactor: 0.78, hookWeightFactor: 1.5, rewardFactor: 1.75, dropoffDelayFactor: 0.72 },
+  { at: 85, vehicles: [], categories: [], intervalFactor: 0.7, hookWeightFactor: 1.6, rewardFactor: 2, dropoffDelayFactor: 0.65 },
 ];
 
 export type ObjectiveKind = 'serve' | 'sell' | 'noErrors' | 'rate' | 'dropoffsOnTime' | 'fees' | 'process';

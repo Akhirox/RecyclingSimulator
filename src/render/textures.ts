@@ -7,7 +7,7 @@ import * as THREE from 'three';
  */
 export type SurfaceKind =
   | 'grass' | 'concrete' | 'asphalt' | 'brick' | 'planks' | 'wood' | 'paint' | 'blocks' | 'dirt'
-  | 'corrugated' | 'hazard' | 'shingles' | 'grain' | 'rubber' | 'cardboard';
+  | 'corrugated' | 'hazard' | 'shingles' | 'grain' | 'rubber' | 'cardboard' | 'fabric' | 'plastic';
 
 interface Painter {
   /** Canvas size (px) and meters covered by one repeat. */
@@ -383,6 +383,27 @@ const PAINTERS: Record<SurfaceKind, Painter> = {
       p.noise(6, 6);
     },
   },
+  fabric: {
+    size: 256, tile: 0.25, normal: 0.8, roughness: 0.95,
+    draw(p) {
+      p.fill('#f2f2f2', 0.5);
+      const r = p.rnd, s = p.size;
+      // Woven threads, then a few stains.
+      for (let x = 0; x < s; x += 4) p.rect(x, 0, 2, s, '#e4e4e4', 0.62);
+      for (let y = 0; y < s; y += 4) p.rect(0, y, s, 2, '#e8e8e8', 0.6);
+      for (let i = 0; i < 6; i++) p.blotch(r() * s, r() * s, 10 + r() * 30, '#cfc6b0', 0.35);
+      p.noise(8, 6);
+    },
+  },
+  plastic: {
+    size: 128, tile: 1, normal: 0.15, roughness: 0.45,
+    draw(p) {
+      p.fill('#f4f4f4', 0.5);
+      const r = p.rnd, s = p.size;
+      for (let i = 0; i < 8; i++) p.blotch(r() * s, r() * s, 8 + r() * 25, '#dedede', 0.4);
+      p.noise(4, 4);
+    },
+  },
 };
 
 interface Maps { map: THREE.CanvasTexture; normalMap: THREE.CanvasTexture; painter: Painter }
@@ -508,7 +529,7 @@ export function grainMaps(): { map: THREE.Texture; normalMap: THREE.Texture } {
   return { map, normalMap };
 }
 
-export type DecalKind = 'tracks' | 'stain';
+export type DecalKind = 'tracks' | 'stain' | 'arrow' | 'line';
 const decals = new Map<DecalKind, THREE.MeshStandardMaterial>();
 
 /** Transparent ground decals: tire tracks (2 wheel lines along V, 2.2 m wide) and oil/water stains. */
@@ -528,6 +549,22 @@ export function decalMaterial(kind: DecalKind): THREE.MeshStandardMaterial {
         if (y % 8 === 0) { ctx.fillStyle = 'rgba(30,28,25,0.25)'; ctx.fillRect(cx - w / 2, y, w, 2); }
       }
     }
+  } else if (kind === 'arrow') {
+    // White painted arrow pointing to +V (canvas top), slightly worn.
+    ctx.fillStyle = 'rgba(240,238,230,0.92)';
+    ctx.beginPath();
+    ctx.moveTo(s * 0.5, s * 0.04); ctx.lineTo(s * 0.84, s * 0.42); ctx.lineTo(s * 0.62, s * 0.42);
+    ctx.lineTo(s * 0.62, s * 0.96); ctx.lineTo(s * 0.38, s * 0.96); ctx.lineTo(s * 0.38, s * 0.42);
+    ctx.lineTo(s * 0.16, s * 0.42); ctx.closePath(); ctx.fill();
+    ctx.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 300; i++) { ctx.fillStyle = `rgba(0,0,0,${rnd() * 0.5})`; ctx.fillRect(rnd() * s, rnd() * s, 2 + rnd() * 5, 2 + rnd() * 5); }
+    ctx.globalCompositeOperation = 'source-over';
+  } else if (kind === 'line') {
+    ctx.fillStyle = 'rgba(240,238,230,0.9)';
+    ctx.fillRect(0, 0, s, s);
+    ctx.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 400; i++) { ctx.fillStyle = `rgba(0,0,0,${rnd() * 0.45})`; ctx.fillRect(rnd() * s, rnd() * s, 2 + rnd() * 6, 2 + rnd() * 6); }
+    ctx.globalCompositeOperation = 'source-over';
   } else {
     for (let i = 0; i < 26; i++) {
       const x = s / 2 + (rnd() - 0.5) * s * 0.55, y = s / 2 + (rnd() - 0.5) * s * 0.55, r = s * (0.04 + rnd() * 0.12);

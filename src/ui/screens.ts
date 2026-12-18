@@ -5,8 +5,7 @@ import type { DayReport } from '../systems/day';
 import { formatClock, canEndDay } from '../systems/day';
 import { previewSale, saturation } from '../systems/market';
 import { canAccept } from '../systems/requests';
-import { dropoffFor, payoutFactor } from '../systems/dropoffs';
-import { DROPOFF } from '../data/economy';
+import { dropoffFor, payoutFactor, dropoffDelayMin } from '../systems/dropoffs';
 import { ARRIVALS } from '../data/economy';
 import { objectivesHtml, reputationHtml, rateText } from './progressView';
 import { zoneLimitKg, nextPrice, upgradeLevel, canBuy, EXTRA_BIN_MATERIALS } from '../systems/shop';
@@ -96,7 +95,7 @@ export class Screens {
     const reqs = state.requests.filter((r) => r.status === 'waiting' || r.status === 'accepted' || r.status === 'unloading');
     const reqRows = reqs.length === 0 ? `<p class="help">${fr.requests.none}</p>` : reqs.map((r) => {
       const money = r.kind === 'buy' ? `<span class="neg">${fr.requests.youPay(eur(r.price))}</span>`
-        : r.kind === 'dropoff' ? `<span class="pos">${fr.dropoff.request(eur(r.price))}</span><div class="detail">${fr.dropoff.delay(DROPOFF.delayMin)}</div>`
+        : r.kind === 'dropoff' ? `<span class="pos">${fr.dropoff.request(eur(r.price))}</span><div class="detail">${fr.dropoff.delay(dropoffDelayMin(state, r.nominalKg))}</div>`
           : `<span class="pos">${fr.requests.clientPays(eur(r.price))}</span>`;
       let right: string, mid = '';
       if (r.status === 'waiting') {
