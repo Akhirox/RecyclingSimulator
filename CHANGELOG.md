@@ -2,6 +2,31 @@
 
 ## [Non publié] — v0.1 en cours
 
+### Refonte graphique
+- **Textures procédurales**, dessinées par le code au lancement : herbe, béton en dalles, asphalte, brique, planches, bois, tuiles, métal peint usé et rouillé, parpaings, terre caillouteuse, tôle ondulée, bandes de danger, caoutchouc, carton. Chacune a son relief (normal map). Aucun fichier externe.
+- **Rendu** :
+  - ciel en dégradé, et reflets de ce ciel sur les métaux ;
+  - tons « filmiques » (ACES) et étalonnage léger : saturation, contraste, vignette ;
+  - soleil chaud dont les ombres suivent le joueur, donc nettes partout ;
+  - occlusion ambiante (GTAO) à mi-résolution.
+- **Décor** :
+  - cour en dalles de béton avec traces de pneus, taches et herbes folles au pied de la clôture ;
+  - clôture en planches sur un soubassement en parpaings, avec poteaux ;
+  - gazon, haies et environ 140 arbres (dont des arbres d'automne) autour du centre, collines au loin, lampadaires ;
+  - deux coins aménagés (conteneur maritime, palettes, fûts, cuve), désormais inconstructibles.
+- **Bureau** : murs en brique, toit à deux pans en tuiles, charpente apparente, encadrements en bois, jardinière. À l'intérieur : plancher, étagères avec cartons, établi, ordinateur beige à écran profond, chaise, tasse.
+- **Bennes** : métal peint usé, rebord, raidisseurs, poteaux d'angle, anneaux de levage ; mur arrière en parpaings.
+- **Véhicules** : carrosserie peinte brillante, vitres sombres, roues avec jantes, phares, feux, pare-chocs, calandre, rétroviseurs.
+- **Objets** : l'acier est peint et usé, l'alu et le cuivre sont du métal brillant. Formes plus rondes, sacs bosselés.
+- **Performance** :
+  - le décor statique est fusionné par matériau (de 920 à 261 appels de dessin) ;
+  - l'occlusion ambiante se coupe toute seule si la moyenne dépasse 22 ms par image ;
+  - un bouton du panneau F3 permet de la couper ou de la rallumer.
+
+### Décisions (graphismes)
+- La règle « low-poly, `flatShading`, pas de textures » de la v0.1 est levée à la demande du testeur. On garde « aucun asset externe » : toutes les textures sont générées par le code.
+- Les valeurs de rendu (lumière, ciel, effets) sont dans `src/data/look.ts`, et celles du décor dans `src/data/scenery.ts`.
+
 ### v0.2 · Boutique du soir
 - Après le bilan, une **boutique** s'ouvre avant le jour suivant. Chaque amélioration du GDD § 8.4 y est proposée avec son effet, la corvée qu'elle supprime et son prix :
   - **Tablette** (450 €) : la touche Tab ouvre l'écran du bureau de n'importe où.

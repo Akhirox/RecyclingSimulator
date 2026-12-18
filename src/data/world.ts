@@ -63,6 +63,9 @@ export const WORLD = {
       { x0: -25, z0: 3, x1: -5.5, z1: 26.5 },
       { x0: -21.5, z0: -8, x1: -12, z1: 2.6 },
       { x0: 6.5, z0: 13, x1: 13.5, z1: 19.5 },
+      // Decor corners (scenery props).
+      { x0: -30, z0: -30, x1: -18.5, z1: -17.5 },
+      { x0: 22.5, z0: -30, x1: 30, z1: -22.5 },
     ],
     validColor: 0x5fd35a, invalidColor: 0xff5b4b,
   },
@@ -159,5 +162,9 @@ export const WORLD = {
     /** Max distance (m) to use the computer (click or E while looking at the screen). */
     interactDistance: 2.4,
     light: { color: 0xfff1d6, intensity: 14, distance: 9 },
+    /** Gable roof, ridge along Z (door side). */
+    roof: { rise: 1.3, overhang: 0.35 },
+    /** Shelf units along the left wall: depth (X), width (Z), height, shelf heights, centers. */
+    shelf: { d: 0.45, w: 1.3, h: 1.9, levels: [0.35, 0.95, 1.55], centersZ: [16.6, 18.1] },
   },
 };

@@ -4,7 +4,8 @@ import type { PhysicsWorld } from '../physics/physicsWorld';
 import type { GameState, BinState } from '../state/gameState';
 import { WORLD } from '../data/world';
 import { MATERIALS } from '../data/materials';
-import { flatMaterial, signMaterial, contrastText } from '../render/materials';
+import { signMaterial, contrastText } from '../render/materials';
+import { boxGeo, surface } from '../render/textures';
 import { fr } from '../i18n/fr';
 
 export interface BinView {
@@ -81,8 +82,8 @@ export class BinField {
     scene.add(group);
     const body = this.physics.world.createRigidBody(R.RigidBodyDesc.fixed());
 
-    const part = (x: number, y: number, z: number, w: number, h: number, d: number, c: number) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), flatMaterial(c));
+    const part = (x: number, y: number, z: number, w: number, h: number, d: number, mat: THREE.Material) => {
+      const m = new THREE.Mesh(boxGeo(w, h, d), mat);
       m.position.set(x, y, z);
       m.castShadow = true;
       m.receiveShadow = true;
@@ -92,17 +93,45 @@ export class BinField {
       );
       this.byCollider.set(col.handle, s.id);
     };
-    part(0, t / 2, 0, L, t, W, b.bodyColor);
-    part(-L / 2 + t / 2, H / 2, 0, t, H, W, color);
-    part(L / 2 - t / 2, H / 2, 0, t, H, W, color);
-    part(0, H / 2, -W / 2 + t / 2, L, H, t, color);
-    part(0, H / 2, W / 2 - t / 2, L, H, t, color);
-    // Backstop panel behind the bin, with the sign on its yard-side face.
+    const paint = surface('paint', { color });
+    const dark = surface('paint', { color: b.bodyColor });
+    part(0, t / 2, 0, L, t, W, dark);
+    part(-L / 2 + t / 2, H / 2, 0, t, H, W, paint);
+    part(L / 2 - t / 2, H / 2, 0, t, H, W, paint);
+    part(0, H / 2, -W / 2 + t / 2, L, H, t, paint);
+    part(0, H / 2, W / 2 - t / 2, L, H, t, paint);
+    // Visual details: top rim, vertical stiffeners, corner posts, lifting lugs (no colliders).
+    const deco = (x: number, y: number, z: number, w: number, h: number, d: number, mat: THREE.Material) => {
+      const m = new THREE.Mesh(boxGeo(w, h, d), mat);
+      m.position.set(x, y, z);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      group.add(m);
+    };
+    const rim = 0.07;
+    deco(0, H + rim / 2, -W / 2 + t / 2, L + 0.06, rim, t + 0.08, paint);
+    deco(0, H + rim / 2, W / 2 - t / 2, L + 0.06, rim, t + 0.08, paint);
+    deco(-L / 2 + t / 2, H + rim / 2, 0, t + 0.08, rim, W, paint);
+    const ribs = Math.round(L / 0.85);
+    for (let i = 1; i < ribs; i++) {
+      const x = -L / 2 + (i * L) / ribs;
+      for (const sz of [-1, 1]) deco(x, H / 2, sz * (W / 2 + 0.03), 0.08, H - 0.05, 0.06, paint);
+    }
+    for (const sz of [-1, 1]) {
+      deco(-L / 2 - 0.02, H / 2, sz * (W / 2 + 0.02), 0.12, H, 0.12, dark);
+      deco(0, 0.12, sz * (W / 2 + 0.03), L, 0.18, 0.07, dark);
+      deco(-L / 2 + 0.3, H - 0.25, sz * (W / 2 + 0.08), 0.18, 0.12, 0.08, dark);
+      deco(L / 2 - 0.5, H - 0.25, sz * (W / 2 + 0.08), 0.18, 0.12, 0.08, dark);
+    }
+    for (const sz of [-1, 1]) deco(-L / 2 - 0.08, 0.6, sz * 0.5, 0.1, 0.25, 0.12, dark);
+    // Backstop wall behind the bin (concrete blocks with a cap), with the sign on its yard-side face.
     const p = b.backPanel;
-    part(L / 2 + p.thickness / 2, p.height / 2, 0, p.thickness, p.height, W, p.color);
+    part(L / 2 + p.thickness / 2, p.height / 2, 0, p.thickness, p.height, W, surface('blocks'));
+    deco(L / 2 + p.thickness / 2, p.height + 0.05, 0, p.thickness + 0.1, 0.1, W + 0.06, surface('concrete', { color: 0xd8d2c6 }));
     const sg = b.sign;
+    deco(L / 2 - 0.02, sg.bottom + sg.height / 2, 0, 0.04, sg.height + 0.12, sg.width + 0.12, surface('paint', { color: 0x3d4147 }));
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(sg.width, sg.height), signMaterial(fr.binSigns[s.accepts], color, contrastText(color)));
-    sign.position.set(L / 2 - 0.01, sg.bottom + sg.height / 2, 0);
+    sign.position.set(L / 2 - 0.045, sg.bottom + sg.height / 2, 0);
     sign.rotation.y = -Math.PI / 2;
     group.add(sign);
 

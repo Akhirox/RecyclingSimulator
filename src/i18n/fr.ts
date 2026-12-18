@@ -301,6 +301,7 @@ export const fr = {
     spawnLot: 'Faire apparaître un lot de ferraille (300 kg)',
     spawnClient: 'Faire venir un client',
     endDay: 'Finir la journée',
+    toggleAo: 'Occlusion ambiante (on/off)',
     notYet: '(étape suivante)',
   },
   yes: 'oui',

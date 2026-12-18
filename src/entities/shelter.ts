@@ -4,6 +4,7 @@ import type { PhysicsWorld } from '../physics/physicsWorld';
 import type { GameState } from '../state/gameState';
 import { WORLD } from '../data/world';
 import { flatMaterial } from '../render/materials';
+import { boxGeo, surface } from '../render/textures';
 
 /**
  * The shelter (GDD § 8.4), once bought: a roof on 4 posts, movable like the bins. Only the posts and the roof
@@ -63,7 +64,7 @@ export class Shelter {
     this.scene.add(group);
     const body = this.physics.world.createRigidBody(R.RigidBodyDesc.fixed());
     const part = (x: number, y: number, z: number, w: number, h: number, d: number, c: number) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), flatMaterial(c));
+      const m = new THREE.Mesh(boxGeo(w, h, d), c === s.roofColor ? surface('corrugated', { color: c }) : surface('paint', { color: c, metalness: 0.4 }));
       m.position.set(x, y, z);
       m.castShadow = true;
       m.receiveShadow = true;

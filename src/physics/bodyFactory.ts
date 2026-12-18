@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { PhysicsWorld } from './physicsWorld';
 import { flatMaterial } from '../render/materials';
+import { boxGeo, surface, type SurfaceKind } from '../render/textures';
 
 export interface BoxSpec {
   /** Center position. */
@@ -13,11 +14,16 @@ export interface BoxSpec {
   collider?: boolean;
   castShadow?: boolean;
   friction?: number;
+  /** Textured surface (tinted by color); UVs in meters. */
+  surface?: SurfaceKind;
+  /** Explicit material(s), overrides color and surface. */
+  material?: THREE.Material | THREE.Material[];
 }
 
 /** Creates a static box: a mesh in the scene and a fixed collider in the physics world. */
 export function addStaticBox(scene: THREE.Object3D, physics: PhysicsWorld, s: BoxSpec): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(s.w, s.h, s.d), flatMaterial(s.color));
+  const mat = s.material ?? (s.surface ? surface(s.surface, { color: s.color }) : flatMaterial(s.color));
+  const mesh = new THREE.Mesh(s.surface || s.material ? boxGeo(s.w, s.h, s.d) : new THREE.BoxGeometry(s.w, s.h, s.d), mat);
   mesh.position.set(s.x, s.y, s.z);
   if (s.rotY) mesh.rotation.y = s.rotY;
   mesh.castShadow = s.castShadow ?? true;

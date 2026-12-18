@@ -102,6 +102,7 @@ async function bootstrap(): Promise<void> {
   events.on('containerFull', (e) => popups.spawn(e.position, e.containerId === LANDFILL_ID ? fr.toast.landfillFull : fr.toast.binFull, 'bad'));
 
   const debug = new DebugPanel(uiRoot, {
+    toggleAo: () => { renderer.aoEnabled = !renderer.aoEnabled; },
     addMoney: () => { state.money += 1000; },
     addReputation: () => { state.reputation = Math.min(REPUTATION.max, state.reputation + 10); },
     spawnLot: () => dropPile(items, drawLot('ferraille', 300, state), WORLD.unloadingZone),

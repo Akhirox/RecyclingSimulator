@@ -17,6 +17,7 @@ export interface DebugActions {
   spawnLot?(): void;
   spawnClient?(): void;
   endDay?(): void;
+  toggleAo?(): void;
 }
 
 /** F3 debug panel. Buttons are only clickable when the pointer is free (press Échap). */
@@ -44,6 +45,7 @@ export class DebugPanel {
     btn(d.spawnLot, actions.spawnLot);
     btn(d.spawnClient, actions.spawnClient);
     btn(d.endDay, actions.endDay);
+    btn(d.toggleAo, actions.toggleAo);
     root.appendChild(this.el);
   }
 

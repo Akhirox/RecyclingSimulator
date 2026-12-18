@@ -294,7 +294,10 @@ Un réticule au centre de l'écran affiche le nom de l'objet visé, sa masse et 
 
 ## 10. Direction artistique
 
-- **Low-poly, couleurs unies, `flatShading`.** Pas de textures en v0.1.
+- **Style « cartoon réaliste », chaud et saturé** (depuis la refonte graphique) : formes simples mais détaillées, ombrage doux, textures peintes. *(En v0.1 : low-poly, couleurs unies, `flatShading`.)*
+- **Textures procédurales** : dessinées par le code au lancement (herbe, béton, brique, planches, tuiles, métal peint usé, terre, tôle ondulée…), avec relief. Toujours **aucun fichier externe**.
+- Rendu : ciel en dégradé, reflets du ciel sur les métaux, tons « filmiques », ombres nettes qui suivent le joueur, occlusion ambiante (coupée automatiquement si le PC est trop lent), étalonnage léger (saturation, vignette).
+- Décor : clôture en planches, gazon, haies et arbres autour, collines au loin, lampadaires, coins encombrés (conteneur maritime, palettes, fûts, cuve), traces de pneus au sol.
 - Code couleur strict par matériau, partagé par les objets et les bennes (§ 5.1). Chaque benne porte un grand panneau coloré.
 - Une lumière directionnelle chaude, une lumière d'ambiance et des ombres simples.
 - Le terrain : une cour bétonnée, des bennes que l'on place où l'on veut, des emplacements pour les bennes déposées, une zone de déchargement marquée au sol, la fosse de décharge, le bureau (cabane de chantier avec écran).

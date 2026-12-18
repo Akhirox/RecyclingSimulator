@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { grainMaps } from './textures';
 
 const cache = new Map<string, THREE.MeshStandardMaterial>();
 
-/** Shared flat-shaded material per color (low-poly look, GDD § 10). */
+/** Shared material per color, with a subtle painted grain (stylized look, GDD § 10). */
 export function flatMaterial(
   color: number,
   opts: { emissive?: number; roughness?: number; metalness?: number; doubleSide?: boolean } = {},
@@ -12,7 +13,8 @@ export function flatMaterial(
   if (!m) {
     m = new THREE.MeshStandardMaterial({
       color,
-      flatShading: true,
+      ...grainMaps(),
+      normalScale: new THREE.Vector2(0.5, 0.5),
       roughness: opts.roughness ?? 0.85,
       metalness: opts.metalness ?? 0,
       emissive: opts.emissive ?? 0x000000,
