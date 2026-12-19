@@ -26,27 +26,32 @@ Tu commences seul, à trier à la main en première personne. Puis tu investis d
 
 ## 3. Boucle de jeu
 
-*Section refondue en décembre 2026 après le premier test : plus de choix d'offres le matin. La journée démarre tout de suite, les clients arrivent en continu et le joueur vend quand il veut.*
+*Section refondue deux fois en décembre 2026. Premier test : plus de choix d'offres le matin. Deuxième retour du testeur : plus rien à accepter ni à refuser. Les clients viennent d'eux-mêmes et l'objectif du jour est de tout traiter avant la fermeture. C'est le joueur qui choisit quand faire grossir son centre.*
 
 ### 3.1 Les trois boucles imbriquées
 
 | Échelle | Boucle | Ce qui accroche le joueur |
 |---|---|---|
-| **Minute** | Un véhicule arrive, on accepte, il déverse, on trie, on lance dans la benne. | Le geste (attraper, lancer loin, le « clang »), le « +6 kg cuivre », la surprise du contenu. |
-| **Journée** | Gérer le flux : répondre aux demandes avant que les clients repartent, garder la zone de déchargement dégagée, vider les bennes déposées avant le retour du chauffeur, vendre au bon moment. | Plusieurs minuteurs en parallèle, des arbitrages (accepter ce gros camion de tout-venant alors que la zone déborde ?). |
-| **Semaine** | Faire monter la **réputation** pour débloquer de plus gros clients et de nouveaux types de déchets, financer les améliorations, tenir l'impact et le taux de recyclage. | Le bilan du soir montre les barres de progression (« encore 40 points de réputation pour les camions-bennes »). On a envie de faire « encore une journée ». |
+| **Minute** | Un véhicule arrive, déverse son chargement, on trie, on lance dans la benne. | Le geste (attraper, lancer loin, le « clang »), le « +6 kg cuivre », la surprise du contenu. |
+| **Journée** | **Tout traiter avant 18 h** : garder la zone de déchargement dégagée pour que les véhicules suivants puissent décharger, vider les bennes déposées avant le retour du chauffeur, vendre au bon moment. On peut **commander des livraisons** en plus si on se sent large. | Un objectif clair et visible (« Véhicules 4/7 · À traiter : 120 kg »), la tension de la fin de journée, le pari d'une commande en plus. |
+| **Semaine** | Enchaîner les journées réussies (la **série**), et quand c'est trop facile, **développer le centre** : publicité, artisans, bennes de chantier, gravats, câbles. Financer l'équipement, tenir l'impact et le taux de recyclage. | Le joueur règle lui-même sa difficulté : chaque extension rapporte plus, mais remplit davantage la journée. |
 
 ### 3.2 Déroulé d'une journée
 
-1. **8 h : ouverture.** Pas de menu : la journée démarre directement. Le HUD affiche l'heure, l'argent, l'impact, la réputation et le nombre de demandes en attente.
-2. **8 h → 17 h : les arrivées.** Des véhicules arrivent par la route et s'arrêtent au portail. Chacun crée une **demande** sur l'ordinateur du bureau (§ 4). Le joueur accepte ou refuse. Un client sans réponse repart au bout d'un moment (sa patience).
-3. **Le tri, en continu.** Les véhicules acceptés entrent, déversent dans la zone de déchargement, puis repartent. Les porte-bennes, eux, déposent leur benne et reviendront la chercher (§ 4.3). Le joueur trie vers les bennes et la décharge.
-4. **La vente, quand on veut.** Depuis l'ordinateur, le joueur vend le contenu d'une benne au cours du moment (§ 5.4). Vendre beaucoup d'un même matériau fait baisser son prix : il faut diversifier et choisir son moment.
-5. **18 h : fermeture.** Plus aucune arrivée après 17 h. À 18 h, la journée se termine (ou plus tôt avec « Fermer le centre » au bureau, une fois la zone vide de véhicules).
-6. **Le bilan du soir** : recettes de la journée (ventes, droits d'entrée, bennes déposées), dépenses (achats de ferraille, décharge, charges fixes, amende), solde, impact, taux de recyclage, réputation gagnée ou perdue, objectifs du jour, barres de progression. Ensuite la sauvegarde automatique et, *(étape suivante)*, la boutique d'améliorations.
+1. **8 h : ouverture.** Pas de menu : la journée démarre directement. Le **planning du jour** est déjà tiré : la liste des clients et leur heure d'arrivée, visible sur l'ordinateur du bureau. Le HUD affiche l'heure, l'argent, les véhicules arrivés sur le total prévu, la masse à traiter et l'objectif du jour.
+2. **8 h → 16 h 30 : les arrivées.** Les véhicules arrivent par la route, **sans rien à accepter**. Chaque client paie son droit d'entrée en arrivant, puis attend son tour au portail. Le premier arrive dès l'ouverture, et il y en a moins vers midi.
+3. **Le tri, en continu.** Un véhicule à la fois entre, déverse dans la zone de déchargement, puis repart. Les porte-bennes, eux, déposent leur benne et reviendront la chercher (§ 4.3). Le joueur trie vers les bennes et la décharge.
+4. **Les commandes, si on veut.** Sur l'ordinateur, 3 livraisons de ferraille sont proposées chaque matin (§ 4.2). On les paie à la commande, et elles arrivent 15 à 35 minutes plus tard. Elles sont rentables pour qui trie bien, mais elles s'ajoutent à ce qu'il faut traiter avant la fermeture.
+5. **La vente, quand on veut.** Depuis l'ordinateur, le joueur vend le contenu d'une benne au cours du moment (§ 5.4).
+6. **L'objectif du jour : tout traiter.** Quand tous les véhicules prévus sont venus et qu'il ne reste plus rien sur le site (ni au sol, ni dans une benne déposée), un message l'annonce et on peut fermer le centre au bureau. À 18 h, la journée se termine de toute façon.
+7. **Le bilan du soir.**
+   - Journée réussie : une prime de 40 €, plus 10 € par jour de série (jusqu'à +100 €).
+   - Journée ratée : des frais de stockage de 0,50 €/kg laissé sur le site, et la série retombe à zéro.
+   - Ensuite : les recettes (droits d'entrée, ventes, bennes déposées), les dépenses (livraisons commandées, décharge, charges fixes, amende), le solde, l'impact et le taux de recyclage. Si la journée est réussie, le bilan suggère de développer le centre.
+   - Enfin, la boutique et la sauvegarde automatique.
 
-Les bennes ne sont **pas** vidées automatiquement le soir : ce qui n'est pas vendu reste dedans. Les objets non triés restent au sol.
-La journée dure environ **8 minutes réelles** (valeur réglable).
+Les bennes ne sont **pas** vidées automatiquement le soir : ce qui n'est pas vendu reste dedans. Les objets non triés restent au sol et comptent dans la journée suivante.
+La journée dure environ **10 minutes réelles** (valeur réglable). La décharge permet toujours de « tout traiter » vite, mais elle coûte de l'argent et de l'impact, et le métal jeté y est perdu : c'est l'arbitrage du soir.
 
 ### 3.3 Coûts fixes
 
@@ -60,40 +65,38 @@ Le joueur organise son espace comme il veut : il regarde une benne de tri, appui
 - Le **préau** n'existe plus au départ : c'est une construction à acheter (§ 8.4).
 - Le **bureau** est une cabane où l'on entre. L'écran du PC affiche en direct l'heure, la caisse et les clients qui attendent ; cliquer dessus (ou E) ouvre l'interface en grand.
 
-## 4. Les clients et leurs demandes
+## 4. Les clients et le planning
 
 ### 4.1 La route et les véhicules
 
 Une route départementale longe le site au sud. Les clients attendent sur le bas-côté, devant le portail **ENTRÉE** (à l'est). Le site est un **circuit à sens unique**, comme une vraie déchetterie : on entre, on passe sur le **pont-bascule** devant le bureau, on longe la cour par la voie interne, on recule à quai (zone de déchargement ou emplacement de dépose), puis on repart dans le même sens et on ressort par le portail **SORTIE** (à l'ouest). Personne ne fait demi-tour sur place. Au sud de la voie : le bureau, une pelouse avec table de pique-nique et le parking du personnel. La taille du véhicule annonce la taille du chargement :
 
-| Véhicule | Charge typique | Disponible à partir de |
+| Véhicule | Charge typique | Disponible |
 |---|---|---|
-| Voiture (coffre) | 30 – 90 kg | réputation 1 |
-| Voiture avec remorque | 100 – 300 kg | réputation 1 |
-| Fourgonnette | 200 – 500 kg | réputation 2 |
-| Camion-benne | 500 – 1 200 kg | réputation 3 |
-| Camion porte-benne (benne déposée, § 4.3) | 150 – 400 kg | réputation 1 (rare), plus fréquent ensuite |
+| Voiture (coffre) | 30 – 90 kg | dès le départ |
+| Voiture avec remorque | 100 – 300 kg | dès le départ |
+| Fourgonnette | 200 – 500 kg | extension « Accueil des artisans » |
+| Camion-benne | 500 – 1 200 kg | extension « Gravats de démolition » |
+| Camion porte-benne (benne déposée, § 4.3) | 150 – 400 kg | extension « Location de bennes de chantier » |
 
-Jusqu'à **3 véhicules** peuvent attendre en file au portail. Si la file est pleine, les nouveaux passent leur chemin.
+Jusqu'à **4 véhicules** attendent en file au portail. Si la file est pleine, le suivant arrive 10 minutes plus tard.
 
-### 4.2 Les demandes (sur l'ordinateur)
+### 4.2 Le planning et les commandes (sur l'ordinateur)
 
-Chaque véhicule au portail crée une demande. Son contenu est décrit de façon **vague**, par une catégorie et une masse approximative :
+Chaque matin, le **planning du jour** est tiré : 6 clients au départ, plus ceux qu'apportent les extensions (§ 8.1). Leurs heures sont réparties sur la journée. Le contenu de chaque chargement est décrit de façon **vague**, par une catégorie et une masse approximative :
 
-| Catégorie | Contenu réel (tirage) | Qui paie ? | Disponible à partir de |
+| Catégorie | Contenu réel (tirage) | Droit d'entrée | Disponible |
 |---|---|---|---|
-| **Tout-venant** | Surtout des déchets ultimes, un peu de métal | Le client paie un droit d'entrée | réputation 1 |
-| **Encombrants** | Pneus, planches, bidons, jantes | Le client paie un droit d'entrée | réputation 1 |
-| **Ferraille** | Acier surtout, un peu d'alu, parfois du cuivre | Le joueur achète le lot | réputation 1 |
-| **Démolition** | Poutrelles, profilés, bois, tuyaux | Le client paie un petit droit d'entrée | réputation 2 |
-| **Câbles et électrique** | Cuivre, alu, déchets | Le joueur achète le lot (cher) | réputation 3 |
+| **Tout-venant** | Surtout des déchets ultimes, un peu de métal | 0,20 €/kg | dès le départ |
+| **Encombrants** | Pneus, planches, bidons, jantes | 0,22 €/kg | dès le départ |
+| **Ferraille** | Acier surtout, un peu d'alu, parfois du cuivre | 0,04 €/kg (la valeur est dans la revente) | dès le départ |
+| **Démolition** | Poutrelles, profilés, bois, tuyaux | 0,12 €/kg | extension « Gravats » |
+| **Câbles et électrique** | Cuivre, alu, déchets | 0,04 €/kg | extension « Câbles » |
 
-- **Droit d'entrée** (le client paie) : environ 0,20 €/kg annoncé, × un facteur aléatoire. Il est encaissé à l'acceptation.
-- **Achat** (le joueur paie) : valeur attendue × un facteur entre 0,75 et 1,05, comme avant. L'espérance de gain reste légèrement positive pour qui trie bien. Il est payé à l'acceptation.
-- Le contenu réel reste une **pochette surprise** (pilier 2) : même tirage qu'avant, avec la masse ±15 % et une « chance » par lot.
-- **Patience** : une demande sans réponse expire au bout de 60 minutes de jeu (environ 50 s réelles). Le véhicule repart et le joueur perd un peu de réputation.
-- **Refuser** n'a pas de pénalité : c'est un choix légitime (zone saturée, décharge presque pleine).
-- **Zone de déchargement saturée** : un véhicule accepté ne déverse que si la zone contient moins de 400 kg d'objets. Sinon il attend dans la cour, et sa patience continue de baisser. Il faut trier pour faire de la place.
+- Le droit d'entrée est multiplié par un facteur aléatoire (0,85 à 1,25), puis encaissé **à l'arrivée** du client.
+- Le contenu réel reste une **pochette surprise** (pilier 2) : masse ±15 % et une « chance » par lot.
+- **Zone de déchargement saturée** : un véhicule ne déverse que si la zone contient moins de 400 kg d'objets. Sinon il attend au portail. Il faut trier pour faire de la place, sinon la journée prend du retard.
+- **Commandes facultatives** : chaque matin, 3 livraisons de ferraille (et de câbles une fois l'extension achetée) sont proposées, de 150 à 1 000 kg. Prix = valeur attendue pour un bon trieur × 0,6 à 0,9. Le lot est payé à la commande, puis livré 15 à 35 minutes plus tard. On ne peut plus commander après 16 h.
 
 ### 4.3 Les bennes déposées (porte-benne) : le traitement chronométré
 
@@ -102,22 +105,22 @@ Chaque véhicule au portail crée une demande. Son contenu est décrit de façon
 Certains clients viennent en **camion porte-benne**. Ils **déposent leur benne pleine** sur un emplacement marqué de la cour, puis repartent. Le chauffeur reviendra chercher sa benne **vide**.
 - Le joueur doit **vider la benne à la main** : sortir les objets un par un et les trier, soit directement vers les bennes de tri, soit au sol pour plus tard.
 - Le client paie un **droit d'entrée majoré** (environ 0,30 €/kg au lieu de 0,20 €/kg), mais seulement au moment où le chauffeur récupère sa benne.
-- **Délai annoncé** sur la demande, par exemple « benne récupérée à 11 h 30 ». Il dépend du poids : 60 min + 0,35 min/kg (≈ 2 h pour 200 kg, ≈ 3 h 20 pour 400 kg), puis il se resserre avec la réputation (×0,9 au palier 2 jusqu'à ×0,65 au palier 5) : la difficulté monte avec le joueur. Le minuteur est visible sur la benne (un écran comme les balances) et dans le HUD.
-- **Pénalité progressive** : à l'heure dite, si la benne n'est pas vide, le chauffeur attend et le paiement fond **linéairement** avec le retard. Il atteint **0 €** quand le retard égale le délai initial (avec 1 h 30 de délai, plus rien à 3 h de retard). Le chauffeur reprend alors sa benne telle quelle : le joueur perd aussi les objets encore dedans (pas de bénéfice). La réputation baisse en proportion du retard.
-- Benne vidée **avant** l'heure : le chauffeur vient la chercher tout de suite, paie plein tarif, et la réputation monte (+3).
-- L'emplacement de dépose est limité (2 bennes au départ) : une benne non vidée bloque la prochaine dépose.
+- **Délai annoncé** à la dépose, par exemple « à vider avant 11 h 30 ». Il dépend du poids : 60 min + 0,35 min/kg (≈ 2 h pour 200 kg, ≈ 3 h 20 pour 400 kg). Le minuteur est visible sur la benne (un écran comme les balances) et dans le HUD.
+- **Pénalité progressive** : à l'heure dite, si la benne n'est pas vide, le chauffeur attend et le paiement fond **linéairement** avec le retard. Il atteint **0 €** quand le retard égale le délai initial (avec 1 h 30 de délai, plus rien à 3 h de retard). Le chauffeur reprend alors sa benne telle quelle : le joueur perd aussi les objets encore dedans (pas de bénéfice).
+- Benne vidée **avant** l'heure : le chauffeur vient la chercher tout de suite et paie plein tarif.
+- L'emplacement de dépose est limité (2 bennes au départ) : une benne non vidée bloque la prochaine dépose, et le porte-benne suivant attend au portail.
 
 Pourquoi ça marche : c'est un rush court et lisible. Il récompense la vitesse et la qualité du geste (pilier 1), et il crée des arbitrages (« je vide la benne du client ou je trie d'abord le tas de ferraille que j'ai payé ? »).
 
 ### 4.4 Contrats de fond (plus tard)
 
-À partir de la réputation 3 *(hors première itération)* : des contrats sur plusieurs jours, du type « Mairie : garantir un taux de recyclage ≥ 70 % sur 5 jours » ou « Fonderie : livrer 300 kg de cuivre avant vendredi, à +20 % du cours ». Ils orientent la semaine et donnent des objectifs à moyen terme.
+*Plus tard* : des contrats sur plusieurs jours, du type « Mairie : garantir un taux de recyclage ≥ 70 % sur 5 jours » ou « Fonderie : livrer 300 kg de cuivre avant vendredi, à +20 % du cours ». Ils orientent la semaine et donnent des objectifs à moyen terme.
 
 ### 4.5 Le rythme de la journée
 
-- Les arrivées suivent un tirage aléatoire, avec des **vagues** : pic en milieu de matinée et en début d'après-midi, creux vers midi (le temps de trier et de vendre).
-- Fréquence de départ : un véhicule toutes les 40 à 70 minutes de jeu environ. Elle augmente avec la réputation.
-- Après 17 h, plus aucune arrivée : la dernière heure sert à finir le tri et à vendre.
+- Les heures d'arrivée sont tirées le matin. La journée est découpée en autant de créneaux qu'il y a de clients, et chacun arrive au hasard dans son créneau. Les créneaux sont plus larges entre 12 h et 13 h 30 (creux de midi).
+- Le premier client arrive dès l'ouverture, le dernier au plus tard à 16 h 30. Pas de porte-benne après 16 h.
+- La dernière heure et demie sert à finir le tri et à vendre.
 
 ## 5. Matériaux et objets
 
@@ -230,43 +233,42 @@ Effet recherché : il vaut mieux vendre un peu de tout régulièrement que tout 
 
 ## 8. Progression
 
-La progression a deux moteurs : la **réputation**, qui ouvre l'accès à de plus gros clients, et l'**argent**, qui achète des améliorations. Chaque amélioration doit supprimer une corvée vraiment ressentie (pilier 4).
+La progression est **choisie par le joueur**. L'objectif quotidien (tout traiter) mesure s'il est à l'aise. Quand il l'est, il achète des **extensions** qui apportent plus de clients et de nouveaux déchets : plus de recettes, mais des journées plus chargées. L'**équipement**, lui, supprime une corvée vraiment ressentie (pilier 4).
 
-### 8.1 Réputation (0 à 100, en 5 paliers)
+*La réputation à paliers et les 3 objectifs tirés au hasard (v0.1.1) ont été retirés : la progression était subie, alors que le testeur voulait la choisir.*
 
-- **Elle monte** avec chaque demande traitée (+1), chaque benne déposée vidée à temps (+3) et chaque objectif du jour réussi (+2).
-- **Elle baisse** quand un client repart sans réponse (−1), avec le retard sur une benne déposée (jusqu'à −3) et chaque soir où l'impact dépasse 50 (−3).
-- **Paliers** : 0, 15, 35, 60, 85. Chaque palier débloque des véhicules plus gros, de nouvelles catégories, plus d'arrivées et de meilleures primes. Le bilan affiche la barre vers le palier suivant et ce qu'il débloquera.
+### 8.1 Extensions (boutique, section « Développer le centre »)
 
-### 8.2 Objectifs du jour
+| Extension | Prix | Effet |
+|---|---|---|
+| Publicité (3 niveaux) | 300 / 650 / 1 100 € | +2 clients par jour à chaque niveau. Un panneau apparaît au bord de la route. |
+| Accueil des artisans | 500 € | Fourgonnettes (200 à 500 kg), +1 client par jour |
+| Location de bennes de chantier | 600 € | Porte-bennes (§ 4.3), +1 client par jour. Débloque l'emplacement P3. |
+| Gravats de démolition | 900 €, après les artisans | Camions-bennes et catégorie Démolition, +1 client par jour |
+| Câbles et électrique | 1 000 €, après les artisans | Catégorie Câbles et commandes de câbles, +1 client par jour |
 
-Chaque matin, 3 objectifs tirés au hasard s'affichent sur le HUD et au bureau. Chacun rapporte une petite prime et de la réputation. Exemples :
-- traiter 5 demandes ;
-- vendre 50 kg de cuivre ;
-- aucune erreur de tri de la journée ;
-- taux de recyclage du jour ≥ 70 % ;
-- rendre 2 bennes déposées à l'heure.
+### 8.2 L'objectif du jour et la série
 
-Ce sont des micro-buts qui varient les journées et orientent le joueur sans l'enfermer.
+- Un seul objectif, toujours le même : **tout traiter avant la fermeture** (§ 3.2). Il est affiché en haut à droite et au bureau : véhicules arrivés, masse sur le site, prochain véhicule.
+- **Série** : le nombre de journées réussies d'affilée. La prime grandit avec elle, ce qui donne envie de faire « encore une journée » et rend chaque extension risquée.
 
 ### 8.3 Taux de recyclage
 
-**Taux de recyclage = masse arrivée dans la bonne benne de recyclage / masse totale traitée** (bennes et décharge confondues), à la fois pour la journée et en cumul. Il est affiché au bilan et sert aux objectifs, puis aux contrats de fond.
+**Taux de recyclage = masse arrivée dans la bonne benne de recyclage / masse totale traitée** (bennes et décharge confondues), à la fois pour la journée et en cumul. Il est affiché au bilan et servira aux contrats de fond.
 
 ### 8.4 Premières améliorations (boutique, livrée en v0.2)
 
-La boutique s'ouvre le soir après le bilan, et aussi **à tout moment de la journée** depuis l'ordinateur du bureau ou la tablette (bouton « Boutique »).
+La boutique (section « Équipement ») s'ouvre le soir après le bilan, et aussi **à tout moment de la journée** depuis l'ordinateur du bureau ou la tablette (bouton « Boutique »).
 
 | Amélioration | Effet | Corvée supprimée |
 |---|---|---|
-| Tablette | Gérer les demandes et les ventes de n'importe où (touche Tab) | Les allers-retours au bureau |
+| Tablette | Gérer le planning, les commandes et les ventes de n'importe où (touche Tab) | Les allers-retours au bureau |
 | Bennes agrandies (par niveaux) | +50 % de capacité | Vendre trop souvent |
 | Benne supplémentaire (à placer) | Une deuxième benne pour un matériau, ou une benne « tri plus tard » | Le manque de place |
 | Zone de déchargement agrandie | Seuil de saturation à 700 kg | Les clients qui attendent |
 | Diable / chariot | Porter les objets lourds plus vite | La lenteur avec la poutrelle |
-| Panneau publicitaire | +20 % d'arrivées | Les journées creuses |
 | Préau (à placer) | Un toit au-dessus d'une zone de tri, puis la pluie en v0.3 | Trier sous la pluie |
-| Emplacement de dépose supplémentaire | 3e porte-benne en même temps | Refuser des bennes faute de place |
+| Emplacement de dépose supplémentaire (après la location de bennes) | 3e porte-benne en même temps | Les porte-bennes qui attendent un emplacement |
 
 ### 8.5 Machines (plus tard)
 
@@ -367,7 +369,7 @@ Un réticule au centre de l'écran affiche le nom de l'objet visé, sa masse et 
 
 **Définition de « terminé »** : un testeur peut jouer 5 journées d'affilée sans bug bloquant, comprend seul quoi faire, et voit son solde évoluer selon la qualité de son tri et de ses choix d'offres.
 
-### v0.1.1 — Refonte de la boucle (objectif actuel)
+### v0.1.1 — Refonte de la boucle (livrée, accepter / refuser et réputation remplacés par la v0.1.2)
 
 Chaque étape doit rester jouable et testable.
 
@@ -402,10 +404,17 @@ Chaque étape doit rester jouable et testable.
 - [x] Bilan du soir avec les barres de progression
 - [x] ~~Rond-point à l'entrée de la cour~~ remplacé par un circuit à sens unique : entrée, pont-bascule, quais, sortie (retour testeur)
 
+### v0.1.2 — « Tout traiter avant la fermeture » (retour testeur, objectif actuel)
+- [x] Plus d'acceptation ni de refus : planning du jour tiré le matin, clients qui paient à l'arrivée, file de 4 au portail
+- [x] Objectif du jour : tous les véhicules venus et plus rien sur le site ; prime et série, ou frais de stockage
+- [x] Commandes facultatives de livraisons de ferraille (et de câbles) sur l'ordinateur
+- [x] Extensions choisies à la boutique (publicité, artisans, bennes de chantier, gravats, câbles) à la place de la réputation et des objectifs tirés au hasard
+- [x] HUD, ordinateur du bureau et bilan refaits autour de l'objectif
+
 ### v0.2 — Progression et élimination
 - Boutique du soir et premières machines : chariot, benne supplémentaire, aimant + convoyeur
 - ~~Bennes déplaçables~~ (livré en v0.1.1)
-- ~~Boutique du soir avec les premières améliorations (§ 8.4)~~ (livrée : tablette, bennes agrandies, benne supplémentaire, zone agrandie, diable, panneau publicitaire, préau, emplacement P3)
+- ~~Boutique du soir avec les premières améliorations (§ 8.4)~~ (livrée : tablette, bennes agrandies, benne supplémentaire, zone agrandie, diable, préau, emplacement P3 ; la publicité est devenue une extension)
 - Contrats de fond sur plusieurs jours : taux de recyclage pour la mairie, livraisons pour une fonderie (§ 4.4)
 - Camion de collecte qui vient vider une benne vendue
 - Incinérateur, particules et filtres

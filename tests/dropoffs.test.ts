@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { createInitialState, type GameState } from '../src/state/gameState';
 import { beginDay } from '../src/systems/day';
-import { makeRequest, acceptRequest, canAccept, nextToUnload, startUnloading } from '../src/systems/requests';
+import { makeClient, nextToUnload, startUnloading } from '../src/systems/requests';
 import {
   freePad, dropoffFor, containerDropped, checkPickup, payoutFactor, driverLeaves, completePickup, dropoffDelayMin } from '../src/systems/dropoffs';
-import { DROPOFF, ARRIVALS, DAY } from '../src/data/economy';
+import { DROPOFF, SCHEDULE, DAY } from '../src/data/economy';
 
 const setup = () => {
   const s = createInitialState(3);
@@ -14,7 +14,8 @@ const setup = () => {
 };
 let seq = 0;
 const dropReq = (s: GameState) => {
-  const r = makeRequest(s, 'hookTruck', 'toutVenant', `r${++seq}`, s.clockMin);
+  const r = makeClient(s, 'hookTruck', 'toutVenant', `r${++seq}`, s.clockMin);
+  r.status = 'queued';
   s.requests.push(r);
   return r;
 };
@@ -26,35 +27,37 @@ describe('dropped containers (GDD § 4.3)', () => {
     expect(r.kind).toBe('dropoff');
     expect(r.price / r.nominalKg).toBeGreaterThan(0.2);
     const m = s.money;
-    expect(acceptRequest(s, r.id)).toBe(true);
+    expect(startUnloading(s, r.id).length).toBeGreaterThan(0);
     expect(s.money).toBe(m); // nothing paid yet
     expect(dropoffFor(s, r.id)?.padIndex).toBe(0);
   });
 
-  it('pads are limited: no free pad, no acceptance', () => {
+  it('pads are limited: with no free pad, the truck waits at the gate', () => {
     const s = setup();
-    acceptRequest(s, dropReq(s).id);
-    acceptRequest(s, dropReq(s).id);
+    s.requests = [];
+    startUnloading(s, dropReq(s).id);
+    startUnloading(s, dropReq(s).id);
+    for (const r of s.requests) r.status = 'done';
     expect(freePad(s)).toBe(-1);
     const third = dropReq(s);
-    expect(canAccept(s, third)).toBe(false);
-    expect(acceptRequest(s, third.id)).toBe(false);
+    expect(nextToUnload(s, 0, false)).toBeNull();
+    expect(startUnloading(s, third.id)).toHaveLength(0);
+    expect(third.status).toBe('queued');
   });
 
   it('drop-offs are let in even when the unloading zone is saturated', () => {
     const s = setup();
     const r = dropReq(s);
-    acceptRequest(s, r.id);
-    expect(nextToUnload(s, ARRIVALS.zoneSaturationKg + 500, false)?.id).toBe(r.id);
+    s.requests = [r];
+    expect(nextToUnload(s, SCHEDULE.zoneSaturationKg + 500, false)?.id).toBe(r.id);
   });
 
   it('emptied in time: full payment', () => {
     const s = setup();
     const r = dropReq(s);
-    acceptRequest(s, r.id);
     startUnloading(s, r.id);
     const d = containerDropped(s, r.id)!;
-    expect(d.deadlineMin).toBe(s.clockMin + dropoffDelayMin(s, r.nominalKg));
+    expect(d.deadlineMin).toBe(s.clockMin + dropoffDelayMin(r.nominalKg));
     s.clockMin += 30;
     expect(checkPickup(s, d, false)).toBe(false);
     expect(checkPickup(s, d, true)).toBe(true);
@@ -69,7 +72,7 @@ describe('dropped containers (GDD § 4.3)', () => {
   it('late: the payment falls linearly to 0 when the lateness equals the delay', () => {
     const s = setup();
     const r = dropReq(s);
-    acceptRequest(s, r.id);
+    startUnloading(s, r.id);
     const d = containerDropped(s, r.id)!;
     const delay = d.deadlineMin - d.droppedAtMin;
     expect(payoutFactor(d, d.deadlineMin)).toBe(1);
@@ -90,7 +93,7 @@ describe('dropped containers (GDD § 4.3)', () => {
   it('far too slow: the driver takes it back full, nothing paid', () => {
     const s = setup();
     const r = dropReq(s);
-    acceptRequest(s, r.id);
+    startUnloading(s, r.id);
     const d = containerDropped(s, r.id)!;
     const delay = d.deadlineMin - d.droppedAtMin;
     s.clockMin = d.deadlineMin;
@@ -106,7 +109,7 @@ describe('dropped containers (GDD § 4.3)', () => {
     const s = setup();
     s.clockMin = DAY.endMin - 40;
     const r = dropReq(s);
-    acceptRequest(s, r.id);
+    startUnloading(s, r.id);
     const d = containerDropped(s, r.id)!;
     expect(d.deadlineMin).toBe(DAY.endMin - DROPOFF.closingMarginMin);
   });

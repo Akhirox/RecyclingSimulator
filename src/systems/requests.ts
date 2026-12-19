@@ -1,158 +1,183 @@
-import { ARRIVALS, CATEGORIES, DROPOFF, REQUESTS, VEHICLES, type CategoryId, type VehicleKind } from '../data/economy';
+import { BASE_ACCESS, CATEGORIES, DROPOFF, ORDERS, REQUESTS, SCHEDULE, VEHICLES, type CategoryId, type VehicleKind } from '../data/economy';
+import { UPGRADES } from '../data/shop';
 import { bookDropoff, freePad } from './dropoffs';
-import type { GameState, Request } from '../state/gameState';
+import type { GameState, OrderOffer, Request } from '../state/gameState';
 import { expectedValuePerKg, drawLot } from './lots';
 import { currentPrices } from './market';
 import { pickWeighted, randRange, type RngState } from './rng';
 import type { ItemId } from '../data/items';
-import { REPUTATION } from '../data/progression';
-import { arrivalDelayFactor, zoneLimitKg } from './shop';
-import { addReputation, tierOf, unlockedCategories, unlockedVehicles } from './reputation';
+import { zoneLimitKg } from './shop';
 
 /**
- * Live client requests (GDD § 4): vehicles arrive at the gate, the player accepts or refuses
- * on the office computer before their patience runs out, accepted vehicles unload one at a time.
+ * Today's vehicles (GDD § 3.2, § 4): the clients are drawn each morning and all come in on their own; the player
+ * only has to deal with the waste. Deliveries can be ordered on the computer on top of that, if they want.
  */
 
 const round = (v: number, step: number) => Math.max(step, Math.round(v / step) * step);
 
-/** Builds a request: a lot to buy, or a load whose owner pays an entry fee. */
-export function makeRequest(
+/** Vehicles and loads the center takes today: the base ones plus the shop's expansions (GDD § 8.1). */
+export function accessOf(state: GameState): { vehicles: Set<VehicleKind>; categories: Set<CategoryId> } {
+  const vehicles = new Set(BASE_ACCESS.vehicles), categories = new Set(BASE_ACCESS.categories);
+  for (const u of UPGRADES) {
+    if ((state.upgrades[u.id] ?? 0) <= 0) continue;
+    u.vehicles?.forEach((v) => vehicles.add(v));
+    u.categories?.forEach((c) => categories.add(c));
+  }
+  return { vehicles, categories };
+}
+
+/** Clients per day: the base, plus what advertising and the expansions bring. */
+export function dailyClientCount(state: GameState): number {
+  let n = SCHEDULE.baseClients;
+  for (const u of UPGRADES) n += (u.clients ?? 0) * (state.upgrades[u.id] ?? 0);
+  return n;
+}
+
+/** Arrival weight per vehicle at `atMin`: only what the center takes; no hook-lift truck late in the day. */
+export function arrivalWeights(state: GameState, atMin: number): Record<VehicleKind, number> {
+  const { vehicles, categories } = accessOf(state);
+  const weights = {} as Record<VehicleKind, number>;
+  for (const v of Object.values(VEHICLES)) {
+    const anyCat = Object.keys(v.categories).some((c) => categories.has(c as CategoryId));
+    weights[v.id] = vehicles.has(v.id) && anyCat ? v.weight : 0;
+  }
+  if (atMin > DROPOFF.lastArrivalMin) weights.hookTruck = 0;
+  return weights;
+}
+
+/** A client with its load and entry fee (a drop-off for a hook-lift truck). */
+export function makeClient(
   state: GameState & RngState, vehicle: VehicleKind, category: CategoryId, id: string, arrivalMin: number,
 ): Request {
-  const c = CATEGORIES[category];
   const nominalKg = round(randRange(state, VEHICLES[vehicle].kg), REQUESTS.roundKg);
-  let price: number;
-  const kind: Request['kind'] = vehicle === 'hookTruck' ? 'dropoff' : c.kind;
-  if (kind === 'dropoff') {
-    price = round(nominalKg * DROPOFF.feePerKg * randRange(state, REQUESTS.feeFactor), REQUESTS.roundEur);
-  } else if (kind === 'buy') {
-    const ev = expectedValuePerKg(category, currentPrices(state.market)) * nominalKg;
-    price = round(ev * randRange(state, REQUESTS.priceFactor), REQUESTS.roundEur);
-  } else {
-    price = round(nominalKg * (c.feePerKg ?? 0) * randRange(state, REQUESTS.feeFactor), REQUESTS.roundEur);
+  const kind: Request['kind'] = vehicle === 'hookTruck' ? 'dropoff' : 'fee';
+  const perKg = kind === 'dropoff' ? DROPOFF.feePerKg : CATEGORIES[category].feePerKg;
+  const price = round(nominalKg * perKg * randRange(state, REQUESTS.feeFactor), REQUESTS.roundEur);
+  return { id, vehicle, category, kind, nominalKg, price, arrivalMin, status: 'scheduled' };
+}
+
+/**
+ * `n` arrival times spread over the opening hours, thinner at lunch: each lands at random inside its own slot,
+ * so the day has no long gap and no pile-up.
+ */
+export function scheduleTimes(state: GameState, n: number): number[] {
+  const S = SCHEDULE, step = 5;
+  const weight = (m: number) => (m >= S.lull.fromMin && m < S.lull.toMin ? S.lull.factor : 1);
+  let total = 0;
+  for (let m = S.firstMin; m < S.lastMin; m += step) total += weight(m) * step;
+  const times: number[] = [];
+  for (let i = 0; i < n; i++) {
+    let left = ((i + randRange(state, i === 0 ? S.firstSlotJitter : S.slotJitter)) / n) * total;
+    let m = S.firstMin;
+    while (m < S.lastMin && left > weight(m) * step) {
+      left -= weight(m) * step;
+      m += step;
+    }
+    times.push(Math.round(Math.min(S.lastMin, m + left / weight(m))));
   }
-  return {
-    id, vehicle, category, kind, nominalKg, price, arrivalMin,
-    deadlineMin: arrivalMin + ARRIVALS.patienceMin, status: 'waiting',
+  return times;
+}
+
+/** The day's clients, drawn in the morning. */
+export function drawSchedule(state: GameState): Request[] {
+  const { categories } = accessOf(state);
+  return scheduleTimes(state, dailyClientCount(state)).map((t) => {
+    const vehicle = pickWeighted(state, arrivalWeights(state, t));
+    const table = Object.fromEntries(Object.entries(VEHICLES[vehicle].categories)
+      .filter(([c]) => categories.has(c as CategoryId))) as Record<CategoryId, number>;
+    return makeClient(state, vehicle, pickWeighted(state, table), `d${state.day}-c${++state.requestSeq}`, t);
+  });
+}
+
+/** The deliveries on offer on the computer today. */
+export function drawOrders(state: GameState): OrderOffer[] {
+  const { categories } = accessOf(state);
+  const types = ORDERS.types.filter((o) => categories.has(o.category));
+  const prices = currentPrices(state.market);
+  const out: OrderOffer[] = [];
+  for (let i = 0; i < ORDERS.perDay && types.length > 0; i++) {
+    const o = types[Math.floor(randRange(state, [0, types.length - 1e-9]))];
+    const nominalKg = round(randRange(state, o.kg), REQUESTS.roundKg);
+    const value = expectedValuePerKg(o.category, prices) * nominalKg;
+    out.push({
+      id: `d${state.day}-o${i + 1}`, vehicle: o.vehicle, category: o.category, nominalKg,
+      price: round(value * randRange(state, ORDERS.priceFactor), REQUESTS.roundEur),
+      delayMin: Math.round(randRange(state, ORDERS.delayMin)),
+      ordered: false,
+    });
+  }
+  return out;
+}
+
+export function canOrder(state: GameState, offer: OrderOffer): boolean {
+  return state.phase === 'work' && !offer.ordered && state.money >= offer.price && state.clockMin <= ORDERS.lastOrderMin;
+}
+
+/** Orders a delivery: paid now, it comes on the road after its delay. */
+export function placeOrder(state: GameState, offerId: string): Request | null {
+  const o = state.orders.find((x) => x.id === offerId);
+  if (!o || !canOrder(state, o)) return null;
+  o.ordered = true;
+  state.money -= o.price;
+  state.ledger.purchases += o.price;
+  const req: Request = {
+    id: o.id, vehicle: o.vehicle, category: o.category, kind: 'order', nominalKg: o.nominalKg, price: o.price,
+    arrivalMin: state.clockMin + o.delayMin, status: 'scheduled',
   };
-}
-
-/** Delay until the next arrival, longer during the lunch lull. */
-export function scheduleNextArrival(state: GameState): void {
-  const l = ARRIVALS.lull;
-  let delay = randRange(state, ARRIVALS.intervalMin);
-  if (state.clockMin >= l.fromMin && state.clockMin < l.toMin) delay *= l.factor;
-  delay *= tierOf(state.reputation).intervalFactor * arrivalDelayFactor(state);
-  state.nextArrivalMin = state.clockMin + delay;
-}
-
-/** Vehicles at the gate, answered or not, that have not entered the yard yet. */
-export function queued(state: GameState): Request[] {
-  return state.requests.filter((r) => r.status === 'waiting' || r.status === 'accepted');
-}
-
-export function waitingCount(state: GameState): number {
-  return state.requests.filter((r) => r.status === 'waiting').length;
-}
-
-/** New client if it's time. Returns it, or null (none due, too late, or queue full → lost). */
-export function spawnArrival(state: GameState): Request | null {
-  if (state.phase !== 'work' || state.clockMin < state.nextArrivalMin) return null;
-  if (state.nextArrivalMin > ARRIVALS.lastArrivalMin) return null;
-  scheduleNextArrival(state);
-  if (queued(state).length >= ARRIVALS.maxQueue) {
-    state.ledger.clients.missed++;
-    return null;
-  }
-  const { vehicle, category } = drawClient(state);
-  const req = makeRequest(state, vehicle, category, `d${state.day}-c${++state.requestSeq}`, state.clockMin);
   state.requests.push(req);
   return req;
 }
 
-/** Weight table restricted to the reputation's unlocks (GDD § 8.1). */
-export function arrivalWeights(state: GameState): Record<VehicleKind, number> {
-  const vehicles = unlockedVehicles(state.reputation), cats = unlockedCategories(state.reputation);
-  const weights = {} as Record<VehicleKind, number>;
-  for (const v of Object.values(VEHICLES)) {
-    const anyCat = Object.keys(v.categories).some((c) => cats.has(c as CategoryId));
-    weights[v.id] = vehicles.has(v.id) && anyCat ? v.weight : 0;
-  }
-  weights.hookTruck *= tierOf(state.reputation).hookWeightFactor;
-  if (state.clockMin > DROPOFF.lastArrivalMin) weights.hookTruck = 0;
-  return weights;
+/** Vehicles on the road at the gate. */
+export function queuedCount(state: GameState): number {
+  return state.requests.filter((r) => r.status === 'queued').length;
 }
 
-function drawClient(state: GameState): { vehicle: VehicleKind; category: CategoryId } {
-  const vehicle = pickWeighted(state, arrivalWeights(state));
-  const cats = unlockedCategories(state.reputation);
-  const table = Object.fromEntries(Object.entries(VEHICLES[vehicle].categories).filter(([c]) => cats.has(c as CategoryId))) as Record<CategoryId, number>;
-  return { vehicle, category: pickWeighted(state, table) };
+/** Vehicles still to come or to unload today. */
+export function pendingRequests(state: GameState): Request[] {
+  return state.requests.filter((r) => r.status !== 'done');
 }
 
-/** A buy lot needs the cash; a drop-off needs a free pad. */
-export function canAccept(state: GameState, req: Request): boolean {
-  if (req.status !== 'waiting') return false;
-  if (req.kind === 'buy') return state.money >= req.price;
-  if (req.kind === 'dropoff') return freePad(state) >= 0;
-  return true;
-}
-
-/** Accept: money changes hands now (the player pays a lot, or cashes the entry fee). */
-export function acceptRequest(state: GameState, id: string): boolean {
-  const r = state.requests.find((x) => x.id === id);
-  if (!r || !canAccept(state, r)) return false;
-  if (r.kind === 'dropoff' && !bookDropoff(state, r)) return false;
-  r.status = 'accepted';
-  if (r.kind === 'dropoff') return true;
-  if (r.kind === 'buy') {
-    state.money -= r.price;
-    state.ledger.purchases += r.price;
-  } else {
-    state.money += r.price;
-    state.ledger.fees += r.price;
-  }
-  return true;
-}
-
-export function refuseRequest(state: GameState, id: string): boolean {
-  const r = state.requests.find((x) => x.id === id);
-  if (!r || r.status !== 'waiting') return false;
-  r.status = 'refused';
-  state.ledger.clients.refused++;
-  return true;
-}
-
-/** Clients whose patience ran out leave. Returns them. */
-export function expireRequests(state: GameState): Request[] {
+/**
+ * Vehicles due now come onto the road (a client pays their entry fee). With the queue full, they come a bit later.
+ * Returns the new arrivals.
+ */
+export function spawnArrivals(state: GameState): Request[] {
+  if (state.phase !== 'work') return [];
   const out: Request[] = [];
   for (const r of state.requests) {
-    if (r.status === 'waiting' && state.clockMin >= r.deadlineMin) {
-      r.status = 'left';
-      state.ledger.clients.left++;
-      addReputation(state, REPUTATION.clientLeft);
-      out.push(r);
+    if (r.status !== 'scheduled' || state.clockMin < r.arrivalMin) continue;
+    if (queuedCount(state) >= SCHEDULE.maxQueue) {
+      r.arrivalMin = state.clockMin + SCHEDULE.retryMin;
+      continue;
     }
+    r.status = 'queued';
+    if (r.kind === 'fee') {
+      state.money += r.price;
+      state.ledger.fees += r.price;
+    }
+    out.push(r);
   }
   return out;
 }
 
 /**
- * Next accepted vehicle allowed in: none unloading; dumps wait for the zone to be under the saturation
- * threshold, drop-offs (they go to their pad) don't.
+ * Next vehicle allowed in, in arrival order: none while another is in the yard; a dump waits for the zone to be
+ * under the saturation threshold, a drop-off for a free pad.
  */
 export function nextToUnload(state: GameState, zoneKg: number, yardBusy: boolean): Request | null {
   if (yardBusy) return null;
   if (state.requests.some((r) => r.status === 'unloading')) return null;
   const zoneOk = zoneKg <= zoneLimitKg(state);
-  return state.requests.find((r) => r.status === 'accepted' && (zoneOk || r.kind === 'dropoff')) ?? null;
+  const padOk = freePad(state) >= 0;
+  return state.requests.find((r) => r.status === 'queued' && (r.kind === 'dropoff' ? padOk : zoneOk)) ?? null;
 }
 
-/** The vehicle starts unloading: the content is drawn now. */
+/** The vehicle starts unloading: the content is drawn now (a drop-off books its pad). */
 export function startUnloading(state: GameState, id: string): ItemId[] {
   const r = state.requests.find((x) => x.id === id);
-  if (!r || r.status !== 'accepted') return [];
+  if (!r || r.status !== 'queued') return [];
+  if (r.kind === 'dropoff' && !bookDropoff(state, r)) return [];
   r.status = 'unloading';
   return drawLot(r.category, r.nominalKg, state);
 }
@@ -161,13 +186,5 @@ export function finishUnloading(state: GameState, id: string): void {
   const r = state.requests.find((x) => x.id === id);
   if (!r || r.status !== 'unloading') return;
   r.status = 'done';
-  state.ledger.clients.served++;
-  addReputation(state, REPUTATION.served);
-}
-
-/** Closing: unanswered clients go away (not counted as lost). */
-export function sendAwayWaiting(state: GameState): Request[] {
-  const out = state.requests.filter((r) => r.status === 'waiting');
-  for (const r of out) r.status = 'refused';
-  return out;
+  if (r.kind !== 'order') state.ledger.clients.served++;
 }

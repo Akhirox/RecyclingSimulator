@@ -3,8 +3,6 @@ import type { MaterialId } from '../data/materials';
 import { BIN_DEFS } from '../data/bins';
 import { WORLD } from '../data/world';
 import type { CategoryId, VehicleKind } from '../data/economy';
-import type { ObjectiveKind } from '../data/progression';
-import { REPUTATION } from '../data/progression';
 import type { UpgradeId } from '../data/shop';
 
 /**
@@ -27,34 +25,42 @@ export interface BinState {
 }
 
 export type RequestStatus =
-  /** At the gate, waiting for an answer (patience running). */
-  | 'waiting'
-  /** Accepted and paid, waiting for its turn to unload. */
-  | 'accepted'
+  /** On today's schedule (or ordered), not here yet. */
+  | 'scheduled'
+  /** On the road at the gate, waiting for its turn to come in. */
+  | 'queued'
   | 'unloading'
-  | 'done'
-  | 'refused'
-  /** Left without an answer. */
-  | 'left';
+  | 'done';
 
-/** A client's request to unload here (GDD § 4.2). */
+/** A vehicle coming today (GDD § 4.2): a client (scheduled each morning) or an ordered delivery. */
 export interface Request {
   id: string;
   vehicle: VehicleKind;
   category: CategoryId;
   /**
-   * 'buy' = the player buys the lot; 'fee' = the client pays an entry fee on acceptance;
-   * 'dropoff' = a container left on a pad, paid when the driver takes it back (GDD § 4.3).
+   * 'fee' = a client who pays an entry fee when they arrive; 'dropoff' = a container left on a pad, paid when the
+   * driver takes it back (GDD § 4.3); 'order' = a lot the player ordered and paid on the computer.
    */
-  kind: 'buy' | 'fee' | 'dropoff';
+  kind: 'fee' | 'dropoff' | 'order';
   nominalKg: number;
-  /** Lot price or entry fee (€, positive). */
+  /** Entry fee, drop-off fee or order price (€, positive). */
   price: number;
-  /** Arrival time at the gate (game minutes). */
+  /** Arrival time on the road (game minutes). */
   arrivalMin: number;
-  /** The client leaves at this time if not answered. */
-  deadlineMin: number;
   status: RequestStatus;
+}
+
+/** A delivery the player can order on the computer today (GDD § 4.2). */
+export interface OrderOffer {
+  id: string;
+  vehicle: VehicleKind;
+  category: CategoryId;
+  nominalKg: number;
+  /** Price paid when ordering (€). */
+  price: number;
+  /** Delivery delay after the order (game minutes). */
+  delayMin: number;
+  ordered: boolean;
 }
 
 export interface SaleRecord {
@@ -112,39 +118,26 @@ export interface RecyclingTally {
 
 export const emptyTally = (): RecyclingTally => ({ recycledKg: 0, totalKg: 0, errors: 0 });
 
-/** A daily objective (GDD § 8.2). */
-export interface Objective {
-  kind: ObjectiveKind;
-  target: number;
-  /** For `sell`. */
-  material?: MaterialId;
-  done: boolean;
-  /** Cash reward (€). */
-  reward: number;
-}
-
 export interface Ledger {
   startMoney: number;
+  /** Ordered deliveries (€). */
   purchases: number;
   fees: number;
   sales: SaleRecord[];
-  clients: { served: number; refused: number; left: number; missed: number };
+  clients: { served: number; total: number };
   dropoffs: { returned: number; late: number; paid: number; lost: number };
   recycling: RecyclingTally;
-  /** Reputation at the start of the day. */
-  startReputation: number;
-  /** Objective rewards cashed today (€). */
-  bonuses: number;
+  /** When everything was dealt with (every vehicle came and the site was clear), or null. */
+  clearedAtMin: number | null;
 }
 
-export function emptyLedger(money: number, reputation = REPUTATION.start): Ledger {
+export function emptyLedger(money: number): Ledger {
   return {
     startMoney: money, purchases: 0, fees: 0, sales: [],
-    clients: { served: 0, refused: 0, left: 0, missed: 0 },
+    clients: { served: 0, total: 0 },
     dropoffs: { returned: 0, late: 0, paid: 0, lost: 0 },
     recycling: emptyTally(),
-    startReputation: reputation,
-    bonuses: 0,
+    clearedAtMin: null,
   };
 }
 
@@ -170,23 +163,22 @@ export interface GameState {
   market: MarketState;
   /** Environmental impact, 0..100. */
   impact: number;
-  /** Reputation, 0..100 (GDD § 8.1). */
-  reputation: number;
+  /** Days cleared in a row (GDD § 3.2). */
+  streak: number;
   /** Sorted mass since the start (GDD § 8.3). */
   recycling: RecyclingTally;
-  /** Today's objectives (GDD § 8.2). */
-  objectives: Objective[];
-  /** Upgrades bought at the evening shop (GDD § 8.4): level per upgrade, 0 = not bought. */
+  /** Upgrades and expansions bought at the shop (GDD § 8.4): level per upgrade, 0 = not bought. */
   upgrades: Record<UpgradeId, number>;
   /** The shelter, once bought. */
   shelter: Placement | null;
   phase: Phase;
   /** Game time, minutes since midnight. */
   clockMin: number;
+  /** Today's vehicles: the scheduled clients and the ordered deliveries. */
   requests: Request[];
+  /** Deliveries on offer on the computer today. */
+  orders: OrderOffer[];
   dropoffs: DropOff[];
-  /** Next client arrival (game minutes). */
-  nextArrivalMin: number;
   /** Counter for request ids. */
   requestSeq: number;
   /** Today's money flows and clients, for the evening report. */
@@ -197,10 +189,13 @@ export interface GameState {
   rng: number;
 }
 
-export const STATE_VERSION = 8;
+export const STATE_VERSION = 9;
 
 export function noUpgrades(): Record<UpgradeId, number> {
-  return { tablet: 0, binSize: 0, extraBin: 0, zone: 0, trolley: 0, billboard: 0, shelter: 0, pad: 0 };
+  return {
+    ads: 0, pros: 0, dropoffs: 0, demolition: 0, cables: 0,
+    tablet: 0, binSize: 0, extraBin: 0, zone: 0, trolley: 0, shelter: 0, pad: 0,
+  };
 }
 
 export function emptyMass(): MaterialMass {
@@ -222,16 +217,15 @@ export function createInitialState(seed = Date.now() | 0): GameState {
     })),
     market: { drift: ones(), prevDrift: ones(), pressure: emptyMass() },
     impact: START.impact,
-    reputation: REPUTATION.start,
+    streak: 0,
     recycling: emptyTally(),
-    objectives: [],
     upgrades: noUpgrades(),
     shelter: null,
     phase: 'work',
     clockMin: 0,
     requests: [],
+    orders: [],
     dropoffs: [],
-    nextArrivalMin: 0,
     requestSeq: 0,
     ledger: emptyLedger(START.money),
     looseItems: [],
@@ -246,12 +240,7 @@ export function serializeState(state: GameState): string {
 
 export function deserializeState(json: string): GameState {
   const data = JSON.parse(json) as Partial<GameState>;
-  // Older versions: the new fields take their defaults (6: before reputation, 7: before the shop).
-  if (data.version === 6) {
-    data.version = 7;
-    data.ledger = { ...emptyLedger(data.money ?? START.money), ...data.ledger };
-  }
-  if (data.version === 7) data.version = STATE_VERSION;
+  // Version 9 changed the day loop (no more accepting clients): older saves can't be carried over.
   if (data.version !== STATE_VERSION) throw new Error(`Unsupported save version: ${data.version}`);
   // Merge with defaults so that fields added later get a sane value.
   return { ...createInitialState(), ...data } as GameState;

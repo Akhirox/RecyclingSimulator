@@ -2,6 +2,35 @@
 
 ## [Non publié] — v0.1 en cours
 
+### Nouvelle boucle : « tout traiter avant la fermeture » (retour testeur)
+- **Plus rien à accepter ni à refuser.** Chaque matin, le planning du jour est tiré : 6 clients au départ, répartis entre 8 h et 16 h 30, moins nombreux à midi. Le premier arrive dès l'ouverture. Chacun paie son droit d'entrée en arrivant et attend son tour au portail (4 au maximum ; si la file est pleine, le suivant arrive 10 min plus tard).
+- **Objectif du jour** : tous les véhicules prévus sont venus et il ne reste plus rien sur le site (ni au sol, ni dans une benne déposée). Un message l'annonce, puis on peut fermer le centre au bureau. Fermer est possible dès que tous les véhicules sont venus, même s'il reste des déchets (le bureau prévient alors du coût).
+- **Bilan** :
+  - journée réussie : prime de 40 € + 10 € par jour de série (jusqu'à +100 €) ;
+  - journée ratée : frais de stockage de 0,50 €/kg laissé, et la série repart de zéro ;
+  - après une réussite, le bilan suggère de développer le centre.
+- **Commandes facultatives** : 3 livraisons de ferraille par jour sur l'ordinateur (de câbles aussi avec l'extension). Payées à la commande, livrées 15 à 35 min plus tard. Elles sont rentables pour un bon trieur, mais s'ajoutent aux déchets à traiter.
+- **Extensions à la boutique** (section « Développer le centre ») :
+  - Publicité, 3 niveaux, +2 clients par jour chacun ; elle remplace le panneau publicitaire ;
+  - Accueil des artisans (fourgonnettes) ;
+  - Location de bennes de chantier (porte-bennes) ;
+  - Gravats de démolition (camions-bennes) ;
+  - Câbles et électrique.
+  
+  Les extensions autres que la publicité ajoutent chacune un client par jour. Gravats et câbles demandent d'abord l'accueil des artisans. L'emplacement P3 demande la location de bennes.
+- **HUD** : « Véhicules arrivés / prévus » et « À traiter : X kg » dans la barre du haut. En haut à droite, le panneau de l'objectif remplace les objectifs du jour.
+- **Ordinateur du bureau** : planning du jour, commandes, bennes déposées, vente. L'écran du PC dans le monde affiche les véhicules arrivés.
+- **Supprimés** : accepter / refuser, la patience des clients, la réputation et ses paliers, les 3 objectifs tirés au hasard.
+
+### Décisions (nouvelle boucle)
+- **Tous les clients paient un droit d'entrée**, y compris pour la ferraille et les câbles (0,04 €/kg, puisque la valeur est dans la revente). L'achat de lots n'existe plus que sous forme de commandes.
+- **Le volume du jour ne grandit pas tout seul** : seules les extensions l'augmentent, puisque c'est le joueur qui règle sa difficulté. Au départ, voitures et remorques seulement (environ 500 à 800 kg par jour).
+- **« Traité »** veut dire « mis dans une benne ou à la décharge ». La décharge reste donc un moyen rapide de réussir la journée, au prix de l'argent, de l'impact et du métal perdu.
+- Une benne déposée que le chauffeur reprend pleine ne compte plus dans les déchets du site : la perte est déjà le paiement à 0 €.
+- À 18 h, les véhicules encore au portail déversent tout d'un coup (ce qui compte comme reste). Les clients qui n'ont pas pu venir à cause de la file sont oubliés.
+- Le délai des bennes déposées ne dépend plus que du poids, puisque la réputation n'existe plus.
+- **Sauvegardes** : celles d'avant ce changement ne sont pas reprises (le format de la journée a changé). Il faut commencer une nouvelle partie.
+
 ### Retours du testeur (bennes, boutique, finitions)
 - **Bennes semi-enterrées** : chaque benne est dans une fosse bordée de béton, avec son rebord à 0,8 m du sol. Le mur de parpaings et le grand panneau disparaissent : le matériau est peint sur les flancs de la benne. La balance est sur la face avant.
 - Le **sol de la cour** est désormais découpé autour des fosses (et de la décharge). Il se reconstruit quand on déplace une benne, et la fosse suit la benne pendant qu'on la place.

@@ -16,17 +16,12 @@ import type { HudBar } from '../ui/hudBar';
 import type { CommandBus } from './commands';
 import { LOCAL_PLAYER_ID } from './commands';
 import { sellBin } from '../systems/market';
-import { beginDay, advanceClock, canEndDay, closeDay, startNextDay } from '../systems/day';
-import {
-  spawnArrival, expireRequests, nextToUnload, startUnloading, finishUnloading,
-  acceptRequest, refuseRequest, sendAwayWaiting,
-} from '../systems/requests';
+import { beginDay, advanceClock, canEndDay, closeDay, startNextDay, isCleared } from '../systems/day';
+import { spawnArrivals, nextToUnload, startUnloading, finishUnloading, placeOrder, makeClient, arrivalWeights } from '../systems/requests';
 import { fr } from '../i18n/fr';
-import { checkObjectives } from '../systems/objectives';
 import { buyUpgrade } from '../systems/shop';
-import { levelOf } from '../systems/reputation';
-import { TIERS } from '../data/progression';
-import { objectiveLabel, unlocksText } from '../ui/progressView';
+import { pickWeighted } from '../systems/rng';
+import { VEHICLES, type CategoryId } from '../data/economy';
 
 export interface SessionDeps {
   items: ItemManager;
@@ -38,6 +33,8 @@ export interface SessionDeps {
   heldItem(): Item | null;
   /** Mass (kg) of the items lying in the unloading zone. */
   zoneKg(): number;
+  /** Mass (kg) of all the waste still on the site (lying around, carried, or in a pad container). */
+  wasteKg(): number;
   screens: Screens;
   hudBar: HudBar;
   commands: CommandBus;
@@ -56,8 +53,6 @@ export interface SessionDeps {
 export class Session {
   /** Drop-offs whose waiting driver was announced (one toast each). */
   private readonly announced = new Set<string>();
-  /** Reputation level last seen (to announce a new tier). */
-  private level = 1;
 
   constructor(readonly state: GameState, private readonly d: SessionDeps) {
     d.commands.register('sellBin', (cmd) => {
@@ -65,12 +60,9 @@ export class Session {
       if (rec) this.d.containers.markDirty();
       if (this.d.screens.isOpen) this.openOffice();
     });
-    d.commands.register('acceptRequest', (cmd) => {
-      acceptRequest(this.state, cmd.requestId);
-      if (this.d.screens.isOpen) this.openOffice();
-    });
-    d.commands.register('refuseRequest', (cmd) => {
-      if (refuseRequest(this.state, cmd.requestId)) this.d.traffic.sendAway(cmd.requestId);
+    d.commands.register('placeOrder', (cmd) => {
+      const r = placeOrder(this.state, cmd.offerId);
+      if (r) this.d.hudBar.toast(fr.orders.toast(fr.categories[r.category], fr.offers.approxKg(r.nominalKg), formatClock(r.arrivalMin)));
       if (this.d.screens.isOpen) this.openOffice();
     });
     d.commands.register('endDay', () => this.endDay(false));
@@ -129,14 +121,12 @@ export class Session {
   fixedUpdate(dt: number): void {
     const s = this.state;
     if (s.phase !== 'work') return;
-    const arrival = spawnArrival(s);
-    if (arrival) {
-      this.d.traffic.arrive(arrival.id, arrival.vehicle);
-      this.d.hudBar.toast(fr.toast.clientArrived(fr.vehicles[arrival.vehicle], fr.categories[arrival.category], fr.offers.approxKg(arrival.nominalKg)));
-    }
-    for (const r of expireRequests(s)) {
-      this.d.traffic.sendAway(r.id);
-      this.d.hudBar.toast(fr.toast.clientLeft(fr.vehicles[r.vehicle]));
+    for (const r of spawnArrivals(s)) {
+      this.d.traffic.arrive(r.id, r.vehicle);
+      const what = `${fr.categories[r.category]} ${fr.offers.approxKg(r.nominalKg)}`;
+      this.d.hudBar.toast(r.kind === 'order' ? fr.toast.orderArrived(what)
+        : r.kind === 'dropoff' ? fr.toast.dropoffArrived(what, fr.eur0(r.price))
+          : fr.toast.clientArrived(fr.vehicles[r.vehicle], what, fr.eur0(r.price)));
     }
     const next = nextToUnload(s, this.d.zoneKg(), this.d.traffic.yardBusy);
     if (next) {
@@ -155,7 +145,7 @@ export class Session {
       }
     }
     this.updateDropoffs();
-    this.updateProgress();
+    this.updateGoal();
     this.d.traffic.update(dt);
     if (advanceClock(s, dt)) {
       this.d.hudBar.toast(fr.toast.endOfDay);
@@ -189,13 +179,12 @@ export class Session {
     }
   }
 
-  /** Objectives reached during the day, new reputation tier. */
-  private updateProgress(): void {
+  /** The day's goal: announce once when everything has been dealt with. */
+  private updateGoal(): void {
     const s = this.state;
-    for (const o of checkObjectives(s).done) this.d.hudBar.toast(fr.progress.objectiveDone(objectiveLabel(o), fr.eur0(o.reward)));
-    const lv = levelOf(s.reputation);
-    if (lv > this.level) this.d.hudBar.toast(fr.progress.levelUp(lv, unlocksText(TIERS[lv - 1], TIERS[lv - 2])));
-    this.level = lv;
+    if (s.ledger.clearedAtMin !== null || !isCleared(s, this.d.wasteKg())) return;
+    s.ledger.clearedAtMin = s.clockMin;
+    this.d.hudBar.toast(fr.goal.clearedToast);
   }
 
   /** Closing: every container still here is settled (paid if empty, by its lateness; nothing if not). */
@@ -212,18 +201,27 @@ export class Session {
     this.announced.clear();
   }
 
-  /** Debug: the next client arrives now. */
+  /** Debug: the next scheduled vehicle arrives now, or an extra client if none is left. */
   debugClient(): void {
-    if (this.state.phase === 'work') this.state.nextArrivalMin = this.state.clockMin;
+    const s = this.state;
+    if (s.phase !== 'work') return;
+    const next = s.requests.find((r) => r.status === 'scheduled');
+    if (next) {
+      next.arrivalMin = s.clockMin;
+      return;
+    }
+    const vehicle = pickWeighted(s, arrivalWeights(s, s.clockMin));
+    const category = pickWeighted(s, VEHICLES[vehicle].categories as Record<CategoryId, number>);
+    s.requests.push(makeClient(s, vehicle, category, `d${s.day}-c${++s.requestSeq}`, s.clockMin));
+    s.ledger.clients.total++;
   }
 
   /** Office computer: clients, sales and closing. Time is paused while it is open. */
   openOffice(): void {
     if (this.state.phase !== 'work') return;
     const cmd = this.d.commands;
-    this.d.screens.showOffice(this.state, this.d.zoneKg(), {
-      accept: (requestId) => cmd.dispatch({ type: 'acceptRequest', playerId: LOCAL_PLAYER_ID, requestId }),
-      refuse: (requestId) => cmd.dispatch({ type: 'refuseRequest', playerId: LOCAL_PLAYER_ID, requestId }),
+    this.d.screens.showOffice(this.state, this.d.zoneKg(), this.d.wasteKg(), {
+      order: (offerId) => cmd.dispatch({ type: 'placeOrder', playerId: LOCAL_PLAYER_ID, offerId }),
       sell: (binId) => cmd.dispatch({ type: 'sellBin', playerId: LOCAL_PLAYER_ID, binId }),
       endDay: () => cmd.dispatch({ type: 'endDay', playerId: LOCAL_PLAYER_ID }),
       resume: () => { this.d.screens.hide(); this.d.play(); },
@@ -232,32 +230,38 @@ export class Session {
   }
 
   /**
-   * Ends the day. `force` (18 h, debug): vehicles in the yard drop their load at once and accepted clients
-   * still queued unload instantly (they have paid). Unanswered clients are sent away.
+   * Ends the day. `force` (18 h, debug): vehicles in the yard drop their load at once, those still queued (or an
+   * order not delivered yet) unload instantly. Otherwise only once every vehicle has come. Then the goal is judged
+   * on the waste still on the site.
    */
   endDay(force: boolean): void {
     const s = this.state;
     if (s.phase !== 'work') return;
     if (force) {
       this.d.traffic.flush();
-      for (const r of s.requests.filter((x) => x.status === 'accepted')) {
+      for (const r of s.requests) {
+        if (r.status === 'scheduled' && r.kind !== 'order') r.status = 'done';
+        if (r.status !== 'scheduled' && r.status !== 'queued') continue;
+        // A drop-off with no pad left is dumped like the others.
+        if (r.kind === 'dropoff') r.kind = 'fee';
+        r.status = 'queued';
         dropPile(this.d.items, startUnloading(s, r.id), WORLD.unloadingZone);
         finishUnloading(s, r.id);
       }
     } else if (!canEndDay(s)) {
       return;
     }
-    sendAwayWaiting(s);
     this.d.dropHeld();
+    const leftoverKg = this.d.wasteKg();
     this.settleDropoffs();
     this.d.traffic.clear();
     this.d.dropHeld();
     s.looseItems = this.d.items.snapshot();
-    const report = closeDay(s);
+    const report = closeDay(s, leftoverKg);
     this.d.containers.markDirty();
     if (report.gameOver) clearSave();
     else saveGame(s);
-    this.d.screens.showReport(s, report, s.looseItems.length, () => {
+    this.d.screens.showReport(report, s.looseItems.length, () => {
       if (report.gameOver) {
         this.d.screens.showGameOver(report.gameOver, report.day, () => this.newGame());
         return;
@@ -283,7 +287,6 @@ export class Session {
   }
 
   private startPlaying(): void {
-    this.level = levelOf(this.state.reputation);
     this.d.screens.hide();
     this.d.play();
   }

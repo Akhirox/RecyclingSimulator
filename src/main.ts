@@ -32,7 +32,6 @@ import { LANDFILL_ID } from './systems/containers';
 import { drawLot } from './systems/lots';
 import { WORLD } from './data/world';
 import { fr } from './i18n/fr';
-import { REPUTATION } from './data/progression';
 
 async function bootstrap(): Promise<void> {
   const app = document.getElementById('app')!;
@@ -68,6 +67,12 @@ async function bootstrap(): Promise<void> {
     }
     return kg;
   };
+  // All the waste still on the site (the day's goal): every item still in the world is unsorted.
+  const wasteKg = () => {
+    let kg = 0;
+    for (const it of items.all()) kg += it.def.massKg;
+    return kg;
+  };
 
   const play = () => { sfx.unlock(); input.requestLock(); };
   const hud = new Hud(uiRoot, play);
@@ -77,7 +82,7 @@ async function bootstrap(): Promise<void> {
   const screens = new Screens(uiRoot);
 
   const session = new Session(state, {
-    items, containers, traffic, bins: binField, drops, heldItem: () => carry.heldItem, zoneKg, screens, hudBar, commands, play,
+    items, containers, traffic, bins: binField, drops, heldItem: () => carry.heldItem, zoneKg, wasteKg, screens, hudBar, commands, play,
     dropHeld: () => commands.dispatch({ type: 'release', playerId: LOCAL_PLAYER_ID }),
     syncWorld: () => {
       binField.syncFromState(state);
@@ -104,7 +109,6 @@ async function bootstrap(): Promise<void> {
   const debug = new DebugPanel(uiRoot, {
     toggleAo: () => { renderer.aoEnabled = !renderer.aoEnabled; },
     addMoney: () => { state.money += 1000; },
-    addReputation: () => { state.reputation = Math.min(REPUTATION.max, state.reputation + 10); },
     spawnLot: () => dropPile(items, drawLot('ferraille', 300, state), WORLD.unloadingZone),
     spawnClient: () => session.debugClient(),
     endDay: () => session.endDay(true),
@@ -157,7 +161,7 @@ async function bootstrap(): Promise<void> {
       popups.update(renderer.camera, frameDt);
       hud.update(input.isLocked, screens.isOpen);
       hudBar.setVisible(state.phase === 'work' && !screens.isOpen);
-      hudBar.update(state, zoneKg());
+      hudBar.update(state, zoneKg(), wasteKg());
       reticle.updateGauge(isPlaying ? carry.throwChargeLevel : null);
       reticle.update(carry.aimed?.def ?? null, carry.heldItem?.def ?? null, isPlaying);
       renderer.render();

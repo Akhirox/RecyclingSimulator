@@ -1,12 +1,9 @@
-import { DAY, COSTS, ENVIRONMENT, GAME_OVER, ARRIVALS } from '../data/economy';
-import type { GameState, Ledger, SaleRecord } from '../state/gameState';
+import { DAY, COSTS, ENVIRONMENT, GAME_OVER, DAY_GOAL } from '../data/economy';
+import type { GameState, Ledger, SaleRecord, RecyclingTally } from '../state/gameState';
 import { emptyMass, emptyLedger } from '../state/gameState';
 import { landfillCostToday, totalMass } from './containers';
 import { nightlyMarket, previewSale } from './market';
-import { drawObjectives, checkObjectives } from './objectives';
-import { addReputation } from './reputation';
-import { REPUTATION } from '../data/progression';
-import type { Objective, RecyclingTally } from '../state/gameState';
+import { drawOrders, drawSchedule, pendingRequests } from './requests';
 
 /** Game minutes per real second. */
 export const GAME_MIN_PER_S = (DAY.endMin - DAY.startMin) / DAY.realDurationS;
@@ -20,11 +17,11 @@ export function formatClock(min: number): string {
 export function beginDay(state: GameState): void {
   state.phase = 'work';
   state.clockMin = DAY.startMin;
-  state.ledger = emptyLedger(state.money, state.reputation);
-  state.objectives = drawObjectives(state);
-  state.requests = [];
+  state.ledger = emptyLedger(state.money);
   state.dropoffs = [];
-  state.nextArrivalMin = ARRIVALS.firstMin;
+  state.requests = drawSchedule(state);
+  state.ledger.clients.total = state.requests.length;
+  state.orders = drawOrders(state);
 }
 
 /** Advances the clock. Returns true when the day is over (18 h). */
@@ -34,9 +31,24 @@ export function advanceClock(state: GameState, dtS: number): boolean {
   return state.clockMin >= DAY.endMin;
 }
 
-/** The center can close once no accepted vehicle is still to unload. */
+/** The center can close once every vehicle of the day has come and unloaded. */
 export function canEndDay(state: GameState): boolean {
-  return state.phase === 'work' && !state.requests.some((r) => r.status === 'accepted' || r.status === 'unloading');
+  return state.phase === 'work' && pendingRequests(state).length === 0;
+}
+
+/** Every vehicle came and nothing is left to deal with on the site (`looseKg`: waste lying around or in a pad container). */
+export function isCleared(state: GameState, looseKg: number): boolean {
+  return canEndDay(state) && looseKg <= 0;
+}
+
+/** Bonus for a cleared day, with `streak` = cleared days in a row, this one included. */
+export function clearBonus(streak: number): number {
+  return DAY_GOAL.bonusBase + DAY_GOAL.bonusPerStreak * Math.min(DAY_GOAL.streakCap, Math.max(0, streak - 1));
+}
+
+/** Storage penalty for the waste left at closing. */
+export function leftoverPenalty(kg: number): number {
+  return Math.round(kg * DAY_GOAL.leftoverPerKg);
 }
 
 export interface DayReport {
@@ -47,6 +59,13 @@ export interface DayReport {
   sales: SaleRecord[];
   clients: Ledger['clients'];
   dropoffs: Ledger['dropoffs'];
+  /** The day's goal: cleared (and when), or the mass left and its penalty. */
+  cleared: boolean;
+  clearedAtMin: number | null;
+  leftoverKg: number;
+  leftoverPenalty: number;
+  clearBonus: number;
+  streak: number;
   salesTotal: number;
   landfillKg: number;
   landfillMetalKg: number;
@@ -58,22 +77,22 @@ export interface DayReport {
   endMoney: number;
   /** Estimated value of what is still in the bins (at current prices). */
   stockValue: number;
-  /** Objective rewards (€). */
-  bonuses: number;
-  objectives: Objective[];
   recyclingToday: RecyclingTally;
   recyclingTotal: RecyclingTally;
-  reputationBefore: number;
-  reputationAfter: number;
   gameOver: GameState['gameOver'];
 }
 
 /**
- * Evening (GDD § 3.2): bills the landfill, the fixed costs and the fine, updates the impact, checks game over.
- * Bins are NOT emptied: unsold stock stays. Mutates `state` and returns the report.
+ * Evening (GDD § 3.2): judges the day's goal (`leftoverKg` = waste still on the site), bills the landfill, the fixed
+ * costs and the fine, updates the impact, checks game over. Bins are NOT emptied: unsold stock stays.
+ * Mutates `state` and returns the report.
  */
-export function closeDay(state: GameState): DayReport {
-  checkObjectives(state, true);
+export function closeDay(state: GameState, leftoverKg = 0): DayReport {
+  const cleared = leftoverKg <= 0;
+  state.streak = cleared ? state.streak + 1 : 0;
+  const bonus = cleared ? clearBonus(state.streak) : 0;
+  const penalty = cleared ? 0 : leftoverPenalty(leftoverKg);
+  state.money += bonus - penalty;
   const salesTotal = state.ledger.sales.reduce((a, s) => a + s.revenue, 0);
   const landfillKg = totalMass(state.landfill.today);
   const landfillMetalKg = landfillKg - state.landfill.today.waste;
@@ -87,7 +106,6 @@ export function closeDay(state: GameState): DayReport {
 
   state.money -= landfillCost + charges + fine;
   state.impact = impact;
-  if (impact > ENVIRONMENT.fineThreshold) addReputation(state, REPUTATION.highImpact);
   state.landfill.today = emptyMass();
 
   let gameOver: GameState['gameOver'] = null;
@@ -104,16 +122,14 @@ export function closeDay(state: GameState): DayReport {
     sales: state.ledger.sales,
     clients: { ...state.ledger.clients },
     dropoffs: { ...state.ledger.dropoffs },
+    cleared, clearedAtMin: cleared ? state.ledger.clearedAtMin : null,
+    leftoverKg, leftoverPenalty: penalty, clearBonus: bonus, streak: state.streak,
     salesTotal, landfillKg, landfillMetalKg, landfillCost, charges,
     impactBefore, impactAfter: impact, fine,
     endMoney: state.money,
     stockValue: state.bins.reduce((a, b) => a + previewSale(state.market, b).revenue, 0),
-    bonuses: state.ledger.bonuses,
-    objectives: state.objectives.map((o) => ({ ...o })),
     recyclingToday: { ...state.ledger.recycling },
     recyclingTotal: { ...state.recycling },
-    reputationBefore: state.ledger.startReputation,
-    reputationAfter: state.reputation,
     gameOver,
   };
 }

@@ -2,15 +2,15 @@ import { describe, it, expect } from 'vitest';
 import { createInitialState, type GameState } from '../src/state/gameState';
 import { nextRandom, pickWeighted } from '../src/systems/rng';
 import { currentPrice, batchRevenue, previewSale, sellBin, nightlyMarket, saturation } from '../src/systems/market';
-import { drawLot, lotMass, lotValue, expectedValuePerKg } from '../src/systems/lots';
+import { drawLot, lotMass, lotValue } from '../src/systems/lots';
 import {
-  makeRequest, spawnArrival, acceptRequest, refuseRequest, expireRequests, nextToUnload, startUnloading,
-  finishUnloading, queued, canAccept,
+  makeClient, spawnArrivals, nextToUnload, startUnloading, finishUnloading, queuedCount, placeOrder, canOrder,
+  dailyClientCount, accessOf, drawSchedule,
 } from '../src/systems/requests';
-import { beginDay, advanceClock, canEndDay, closeDay, startNextDay, GAME_MIN_PER_S } from '../src/systems/day';
-import { deposit, LANDFILL_ID } from '../src/systems/containers';
+import { beginDay, advanceClock, canEndDay, closeDay, startNextDay, isCleared, clearBonus } from '../src/systems/day';
+import { deposit, LANDFILL_ID, recyclingRate } from '../src/systems/containers';
 import { MATERIALS } from '../src/data/materials';
-import { CATEGORIES, REQUESTS, DAY, COSTS, ENVIRONMENT, MARKET, ARRIVALS, type CategoryId } from '../src/data/economy';
+import { CATEGORIES, REQUESTS, DAY, COSTS, ENVIRONMENT, MARKET, SCHEDULE, ORDERS, DAY_GOAL, type CategoryId } from '../src/data/economy';
 
 const fresh = (seed = 42): GameState => {
   const s = createInitialState(seed);
@@ -18,7 +18,6 @@ const fresh = (seed = 42): GameState => {
   return s;
 };
 const ALL_CATS = Object.keys(CATEGORIES) as CategoryId[];
-const BUY_CATS = ALL_CATS.filter((c) => CATEGORIES[c].kind === 'buy');
 
 describe('rng', () => {
   it('is reproducible from its seed and in [0,1)', () => {
@@ -100,7 +99,7 @@ describe('market (GDD § 5.4)', () => {
   });
 });
 
-describe('lots and requests', () => {
+describe('lots, clients and orders', () => {
   it('draws roughly the announced mass', () => {
     const s = fresh();
     for (const t of ALL_CATS) {
@@ -112,119 +111,137 @@ describe('lots and requests', () => {
     }
   });
 
-  it('bought lots: positive expected value, slightly positive gain, with bad and great deals', () => {
-    const s = fresh(123);
-    const prices = { steel: 0.2, aluminium: 1, copper: 6, waste: 0 };
-    for (const t of BUY_CATS) {
-      expect(expectedValuePerKg(t, prices)).toBeGreaterThan(0);
-      let paid = 0, got = 0, bad = 0, great = 0;
-      const n = 1500;
-      for (let i = 0; i < n; i++) {
-        const r = makeRequest(s, 'van', t, 'x', 0);
-        const v = lotValue(drawLot(t, r.nominalKg, s), prices);
-        paid += r.price;
-        got += v;
-        if (v < r.price * 0.85) bad++;
-        if (v > r.price * 1.3) great++;
-      }
-      const margin = got / paid - 1;
-      expect(margin, t).toBeGreaterThan(0.02);
-      expect(margin, t).toBeLessThan(0.35);
-      expect(bad, `${t} bad deals`).toBeGreaterThan(n * 0.05);
-      expect(great, `${t} great deals`).toBeGreaterThan(n * 0.05);
-    }
-  });
-
-  it('fee loads pay the player; the fee covers the landfill cost', () => {
+  it('every client pays an entry fee; a hook-lift truck makes a drop-off', () => {
     const s = fresh();
-    for (const t of ALL_CATS.filter((c) => CATEGORIES[c].kind === 'fee')) {
-      const r = makeRequest(s, 'carTrailer', t, 'x', 0);
+    for (const t of ALL_CATS) {
+      const r = makeClient(s, 'carTrailer', t, 'x', 0);
       expect(r.kind).toBe('fee');
       expect(r.price).toBeGreaterThan(0);
     }
+    expect(makeClient(s, 'hookTruck', 'toutVenant', 'y', 0).kind).toBe('dropoff');
+  });
+
+  it('ordered lots: a good sorter makes a profit, with bad and great deals', () => {
+    const s = fresh(123);
+    s.money = 1e9;
+    const prices = { steel: 0.2, aluminium: 1, copper: 6, waste: 0 };
+    s.upgrades.pros = 1;
+    s.upgrades.cables = 1;
+    let paid = 0, got = 0, bad = 0, great = 0, n = 0;
+    for (let day = 0; day < 400; day++) {
+      beginDay(s);
+      s.clockMin = 9 * 60;
+      for (const o of s.orders) {
+        const r = placeOrder(s, o.id)!;
+        expect(r.kind).toBe('order');
+        const v = lotValue(drawLot(r.category, r.nominalKg, s), prices);
+        paid += r.price; got += v; n++;
+        if (v < r.price * 0.85) bad++;
+        if (v > r.price * 1.3) great++;
+      }
+    }
+    expect(got / paid - 1).toBeGreaterThan(0.08);
+    expect(got / paid - 1).toBeLessThan(0.7);
+    expect(bad).toBeGreaterThan(n * 0.03);
+    expect(great).toBeGreaterThan(n * 0.05);
+  });
+
+  it('an order is paid at once, comes after its delay, only once and not too late', () => {
+    const s = fresh(17);
+    s.clockMin = 9 * 60;
+    const o = s.orders[0];
+    const m = s.money;
+    const r = placeOrder(s, o.id)!;
+    expect(s.money).toBe(m - o.price);
+    expect(s.ledger.purchases).toBe(o.price);
+    expect(r.arrivalMin).toBe(9 * 60 + o.delayMin);
+    expect(placeOrder(s, o.id)).toBeNull();
+    const late = s.orders[1];
+    s.clockMin = ORDERS.lastOrderMin + 1;
+    expect(canOrder(s, late)).toBe(false);
+    s.clockMin = 9 * 60;
+    s.money = late.price - 1;
+    expect(canOrder(s, late)).toBe(false);
+  });
+
+  it('cable orders and loads only once cables are opened', () => {
+    const s = fresh(3);
+    for (let d = 0; d < 30; d++) {
+      beginDay(s);
+      expect(s.orders.some((o) => o.category === 'cables')).toBe(false);
+      expect(s.requests.some((r) => r.category === 'cables' || r.vehicle === 'van' || r.vehicle === 'hookTruck')).toBe(false);
+    }
+    s.upgrades.pros = 1;
+    s.upgrades.cables = 1;
+    expect(accessOf(s).categories.has('cables')).toBe(true);
+    let seen = false;
+    for (let d = 0; d < 30 && !seen; d++) {
+      beginDay(s);
+      seen = s.orders.some((o) => o.category === 'cables');
+    }
+    expect(seen).toBe(true);
   });
 });
 
 describe('day cycle and report', () => {
-  /** Runs the clock until a client shows up. */
-  const nextClient = (s: GameState) => {
-    for (let i = 0; i < 100000; i++) {
-      advanceClock(s, 0.5);
-      const r = spawnArrival(s);
-      if (r) return r;
-    }
-    throw new Error('no client');
-  };
-
-  it('opens directly; clients arrive over the day, none after 17 h', () => {
+  it('opens directly with the day\'s clients scheduled over the opening hours', () => {
     const s = fresh(5);
     expect(s.phase).toBe('work');
-    expect(s.requests).toHaveLength(0);
-    let n = 0;
-    while (!advanceClock(s, 0.5)) {
-      const r = spawnArrival(s);
-      if (r) {
-        n++;
-        expect(r.arrivalMin).toBeLessThanOrEqual(ARRIVALS.lastArrivalMin + 1);
-        refuseRequest(s, r.id); // keep the queue free
-      }
+    expect(s.requests).toHaveLength(SCHEDULE.baseClients);
+    expect(s.ledger.clients.total).toBe(SCHEDULE.baseClients);
+    expect(s.orders).toHaveLength(ORDERS.perDay);
+    for (const r of s.requests) {
+      expect(r.status).toBe('scheduled');
+      expect(r.arrivalMin).toBeGreaterThanOrEqual(SCHEDULE.firstMin);
+      expect(r.arrivalMin).toBeLessThanOrEqual(SCHEDULE.lastMin);
     }
-    expect(n).toBeGreaterThanOrEqual(5);
-    expect(n).toBeLessThanOrEqual(16);
+    const t = s.requests.map((r) => r.arrivalMin);
+    expect([...t].sort((a, b) => a - b)).toEqual(t);
   });
 
-  it('accept pays or cashes at once; refuse costs nothing', () => {
+  it('advertising and expansions add clients', () => {
+    const s = fresh(6);
+    s.upgrades.ads = 2;
+    s.upgrades.pros = 1;
+    expect(dailyClientCount(s)).toBe(SCHEDULE.baseClients + 4 + 1);
+    expect(drawSchedule(s)).toHaveLength(SCHEDULE.baseClients + 5);
+  });
+
+  it('clients come on their own and pay their entry fee on arrival', () => {
     const s = fresh(7);
-    let fee = nextClient(s);
-    while (fee.kind !== 'fee') { refuseRequest(s, fee.id); fee = nextClient(s); }
-    const m0 = s.money;
-    expect(acceptRequest(s, fee.id)).toBe(true);
-    expect(s.money).toBe(m0 + fee.price);
-    expect(s.ledger.fees).toBe(fee.price);
-    let buy = nextClient(s);
-    while (buy.kind !== 'buy') { refuseRequest(s, buy.id); buy = nextClient(s); }
-    s.money = buy.price - 1;
-    expect(canAccept(s, buy)).toBe(false);
-    s.money = 1000;
-    acceptRequest(s, buy.id);
-    expect(s.money).toBe(1000 - buy.price);
-    const m1 = s.money;
-    const other = nextClient(s);
-    refuseRequest(s, other.id);
-    expect(s.money).toBe(m1);
-    expect(other.status).toBe('refused');
+    const first = s.requests[0];
+    s.clockMin = first.arrivalMin - 1;
+    expect(spawnArrivals(s)).toHaveLength(0);
+    const m = s.money;
+    s.clockMin = first.arrivalMin;
+    expect(spawnArrivals(s).map((r) => r.id)).toEqual([first.id]);
+    expect(first.status).toBe('queued');
+    expect(s.money).toBe(m + first.price);
+    expect(s.ledger.fees).toBe(first.price);
   });
 
-  it('unanswered clients leave when their patience runs out', () => {
-    const s = fresh(9);
-    const r = nextClient(s);
-    advanceClock(s, (ARRIVALS.patienceMin - 1) / GAME_MIN_PER_S);
-    expect(expireRequests(s)).toHaveLength(0);
-    advanceClock(s, 2 / GAME_MIN_PER_S);
-    expect(expireRequests(s).map((x) => x.id)).toContain(r.id);
-    expect(s.ledger.clients.left).toBeGreaterThanOrEqual(1);
-  });
-
-  it('the queue is limited: extra arrivals are lost', () => {
+  it('the queue on the road is limited: the next ones come a bit later', () => {
     const s = fresh(11);
-    for (let i = 0; i < ARRIVALS.maxQueue; i++) nextClient(s);
-    s.clockMin = s.nextArrivalMin;
-    expect(spawnArrival(s)).toBeNull();
-    expect(s.ledger.clients.missed).toBe(1);
-    expect(queued(s)).toHaveLength(ARRIVALS.maxQueue);
+    s.upgrades.ads = 3;
+    beginDay(s);
+    s.clockMin = DAY.endMin - 1;
+    spawnArrivals(s);
+    expect(queuedCount(s)).toBe(SCHEDULE.maxQueue);
+    const later = s.requests.filter((r) => r.status === 'scheduled');
+    expect(later.length).toBeGreaterThan(0);
+    for (const r of later) expect(r.arrivalMin).toBe(DAY.endMin - 1 + SCHEDULE.retryMin);
   });
 
-  it('one vehicle unloads at a time, and not on a saturated zone', () => {
+  it('one vehicle unloads at a time, not on a saturated zone; closing once all came', () => {
     const s = fresh(13);
-    const a = nextClient(s), b = nextClient(s);
-    s.money = 1e6;
-    acceptRequest(s, a.id);
-    acceptRequest(s, b.id);
-    expect(nextToUnload(s, ARRIVALS.zoneSaturationKg + 1, false)).toBeNull();
+    s.requests = s.requests.slice(0, 2).map((r) => ({ ...r, kind: 'fee' as const }));
+    const [a, b] = s.requests;
+    s.clockMin = b.arrivalMin;
+    spawnArrivals(s);
+    expect(nextToUnload(s, SCHEDULE.zoneSaturationKg + 1, false)).toBeNull();
     expect(nextToUnload(s, 0, true)).toBeNull();
     expect(nextToUnload(s, 0, false)?.id).toBe(a.id);
-    const items = startUnloading(s, a.id);
-    expect(items.length).toBeGreaterThan(0);
+    expect(startUnloading(s, a.id).length).toBeGreaterThan(0);
     expect(nextToUnload(s, 0, false)).toBeNull();
     expect(canEndDay(s)).toBe(false);
     finishUnloading(s, a.id);
@@ -232,7 +249,29 @@ describe('day cycle and report', () => {
     startUnloading(s, b.id);
     finishUnloading(s, b.id);
     expect(canEndDay(s)).toBe(true);
+    expect(isCleared(s, 12)).toBe(false);
+    expect(isCleared(s, 0)).toBe(true);
     expect(s.ledger.clients.served).toBe(2);
+  });
+
+  it('the goal: a cleared day pays a bonus that grows with the streak; waste left costs and resets it', () => {
+    const s = fresh(21);
+    const m = s.money;
+    const r1 = closeDay(s, 0);
+    expect(r1.cleared).toBe(true);
+    expect(r1.clearBonus).toBe(DAY_GOAL.bonusBase);
+    expect(s.streak).toBe(1);
+    startNextDay(s);
+    expect(closeDay(s, 0).clearBonus).toBe(DAY_GOAL.bonusBase + DAY_GOAL.bonusPerStreak);
+    expect(clearBonus(100)).toBe(DAY_GOAL.bonusBase + DAY_GOAL.bonusPerStreak * DAY_GOAL.streakCap);
+    startNextDay(s);
+    const before = s.money;
+    const r3 = closeDay(s, 200);
+    expect(r3.cleared).toBe(false);
+    expect(r3.leftoverPenalty).toBe(200 * DAY_GOAL.leftoverPerKg);
+    expect(s.streak).toBe(0);
+    expect(before - s.money).toBeCloseTo(r3.leftoverPenalty + r3.charges + r3.landfillCost + r3.fine);
+    expect(m).toBeGreaterThan(0);
   });
 
   it('evening: landfill, fixed costs, impact; bins are NOT emptied', () => {
@@ -244,7 +283,7 @@ describe('day cycle and report', () => {
     const r = closeDay(s);
     expect(r.landfillCost).toBeCloseTo(80);
     expect(r.charges).toBe(COSTS.dailyCharges);
-    expect(r.endMoney).toBeCloseTo(1000 - 80 - COSTS.dailyCharges);
+    expect(r.endMoney).toBeCloseTo(1000 - 80 - COSTS.dailyCharges + DAY_GOAL.bonusBase);
     expect(r.impactAfter).toBeCloseTo(1000 * ENVIRONMENT.impactPerKgWaste - ENVIRONMENT.dailyRecovery);
     expect(s.bins.find((b) => b.id === 'bin-copper')!.contents.copper).toBe(10);
     expect(r.stockValue).toBeCloseTo(batchRevenue(s.market, 'copper', 10));
@@ -271,7 +310,7 @@ describe('day cycle and report', () => {
 
   it('bankruptcy below −500 €, closure at impact 100', () => {
     const a = fresh();
-    a.money = -500;
+    a.money = -500 - DAY_GOAL.bonusBase;
     expect(closeDay(a).gameOver).toBe('bankrupt');
     expect(a.phase).toBe('over');
 
@@ -279,5 +318,18 @@ describe('day cycle and report', () => {
     b.impact = 99.9;
     deposit(b, LANDFILL_ID, 'copper', 1000);
     expect(closeDay(b).gameOver).toBe('closed');
+  });
+});
+
+describe('recycling rate (GDD § 8.3)', () => {
+  it('counts only metal in the right bin as recycled, waste in the landfill as processed', () => {
+    const s = fresh();
+    const steelBin = s.bins.find((b) => b.accepts === 'steel')!;
+    deposit(s, steelBin.id, 'steel', 30);
+    deposit(s, LANDFILL_ID, 'waste', 60);
+    deposit(s, steelBin.id, 'copper', 10);
+    expect(recyclingRate(s.ledger.recycling)).toBeCloseTo(30 / 100);
+    expect(s.ledger.recycling.errors).toBe(1);
+    expect(recyclingRate({ recycledKg: 0, totalKg: 0, errors: 0 })).toBeNull();
   });
 });

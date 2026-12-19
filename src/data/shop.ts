@@ -1,22 +1,42 @@
-/** Evening shop (GDD § 8.4): each upgrade removes a chore the player really feels. */
+import type { CategoryId, VehicleKind } from './economy';
 
-export type UpgradeId = 'tablet' | 'binSize' | 'extraBin' | 'zone' | 'trolley' | 'billboard' | 'shelter' | 'pad';
+/**
+ * Shop (GDD § 8.4): equipment removes a chore; expansions bring more clients and new waste (§ 8.1),
+ * for when the player clears the days too easily.
+ */
+
+export type UpgradeId =
+  | 'ads' | 'pros' | 'dropoffs' | 'demolition' | 'cables'
+  | 'tablet' | 'binSize' | 'extraBin' | 'zone' | 'trolley' | 'shelter' | 'pad';
 
 export interface UpgradeDef {
   id: UpgradeId;
+  /** 'growth': more work and more income; 'gear': makes the work easier. */
+  group: 'growth' | 'gear';
   /** Price of each level (€); the number of levels is the length. */
   prices: number[];
+  /** Only for sale once this one is bought. */
+  requires?: UpgradeId;
+  /** Clients added to each day, per level. */
+  clients?: number;
+  /** Vehicles and loads that start coming. */
+  vehicles?: VehicleKind[];
+  categories?: CategoryId[];
 }
 
 export const UPGRADES: UpgradeDef[] = [
-  { id: 'tablet', prices: [450] },
-  { id: 'binSize', prices: [350, 700] },
-  { id: 'extraBin', prices: [600, 900] },
-  { id: 'zone', prices: [400] },
-  { id: 'trolley', prices: [300] },
-  { id: 'billboard', prices: [500] },
-  { id: 'pad', prices: [700] },
-  { id: 'shelter', prices: [800] },
+  { id: 'ads', group: 'growth', prices: [300, 650, 1100], clients: 2 },
+  { id: 'pros', group: 'growth', prices: [500], clients: 1, vehicles: ['van'] },
+  { id: 'dropoffs', group: 'growth', prices: [600], clients: 1, vehicles: ['hookTruck'] },
+  { id: 'demolition', group: 'growth', prices: [900], requires: 'pros', clients: 1, vehicles: ['dumpTruck'], categories: ['demolition'] },
+  { id: 'cables', group: 'growth', prices: [1000], requires: 'pros', clients: 1, categories: ['cables'] },
+  { id: 'tablet', group: 'gear', prices: [450] },
+  { id: 'binSize', group: 'gear', prices: [350, 700] },
+  { id: 'extraBin', group: 'gear', prices: [600, 900] },
+  { id: 'zone', group: 'gear', prices: [400] },
+  { id: 'trolley', group: 'gear', prices: [300] },
+  { id: 'pad', group: 'gear', prices: [700], requires: 'dropoffs' },
+  { id: 'shelter', group: 'gear', prices: [800] },
 ];
 
 export const SHOP = {
@@ -26,6 +46,4 @@ export const SHOP = {
   zoneBigKg: 700,
   /** Player speed factor at max carry mass with the trolley (instead of CARRY.minSpeedFactor). */
   trolleyMinSpeedFactor: 0.78,
-  /** Arrivals × this with the billboard (delay ÷ 1.2). */
-  billboardArrivalBoost: 1.2,
 };

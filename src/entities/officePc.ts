@@ -4,7 +4,7 @@ import { officeScreenPose } from './yard';
 import { WORLD } from '../data/world';
 import type { GameState } from '../state/gameState';
 import { formatClock } from '../systems/day';
-import { waitingCount } from '../systems/requests';
+
 import { fr } from '../i18n/fr';
 
 const _p = new THREE.Vector3();
@@ -41,12 +41,10 @@ export class OfficePc {
     this.refresh -= dt;
     if (this.refresh > 0) return;
     this.refresh = 0.5;
-    const waiting = waitingCount(s);
+    const done = s.requests.filter((r) => r.status !== 'scheduled').length;
     this.display.draw([
       { text: `${formatClock(s.clockMin)} · ${fr.eur(s.money)}`, size: 34, bold: true },
-      waiting > 0
-        ? { text: fr.hud.waiting(waiting), size: 38, color: '#f2a33a', bold: true }
-        : { text: fr.requests.none, size: 28, color: '#9fb0bf' },
+      { text: fr.hud.vehicles(done, s.requests.length), size: 36, color: done < s.requests.length ? '#f2a33a' : '#8ef08a', bold: true },
       { text: fr.office.clickToOpen, size: 26, color: '#7fb5e6' },
     ]);
   }

@@ -2,12 +2,13 @@ import { describe, it, expect } from 'vitest';
 import { createInitialState, deserializeState, type GameState } from '../src/state/gameState';
 import { beginDay, closeDay } from '../src/systems/day';
 import {
-  buyUpgrade, canBuy, nextPrice, binCapacityKg, zoneLimitKg, arrivalDelayFactor, padCount, carryMinSpeedFactor,
+  buyUpgrade, canBuy, nextPrice, binCapacityKg, zoneLimitKg, isAvailable, padCount, carryMinSpeedFactor,
 } from '../src/systems/shop';
 import { freePad } from '../src/systems/dropoffs';
 import { canPlaceBin, shelterPosts, binFootprint, overlaps } from '../src/systems/layout';
 import { UPGRADES, SHOP } from '../src/data/shop';
-import { ARRIVALS } from '../src/data/economy';
+import { SCHEDULE } from '../src/data/economy';
+import { accessOf, dailyClientCount } from '../src/systems/requests';
 import { CARRY } from '../src/data/carry';
 import { BIN_DEFS } from '../src/data/bins';
 import { carrySpeedFactor } from '../src/systems/carry';
@@ -52,15 +53,14 @@ describe('evening shop (GDD § 8.4)', () => {
     expect(extra.capacityKg).toBeCloseTo(BIN_DEFS.find((d) => d.accepts === 'copper')!.capacityKg * 2);
   });
 
-  it('zone, billboard, trolley and third pad change the rules', () => {
+  it('zone, trolley and third pad change the rules', () => {
     const s = evening();
-    expect(zoneLimitKg(s)).toBe(ARRIVALS.zoneSaturationKg);
-    expect(arrivalDelayFactor(s)).toBe(1);
+    expect(zoneLimitKg(s)).toBe(SCHEDULE.zoneSaturationKg);
     expect(padCount(s)).toBe(2);
     expect(carryMinSpeedFactor(s)).toBe(CARRY.minSpeedFactor);
-    for (const id of ['zone', 'billboard', 'trolley', 'pad'] as const) buyUpgrade(s, id);
+    expect(buyUpgrade(s, 'pad')).toBe(false); // needs the drop-off expansion first
+    for (const id of ['zone', 'trolley', 'dropoffs', 'pad'] as const) expect(buyUpgrade(s, id)).toBe(true);
     expect(zoneLimitKg(s)).toBe(SHOP.zoneBigKg);
-    expect(arrivalDelayFactor(s)).toBeLessThan(1);
     expect(padCount(s)).toBe(3);
     expect(carrySpeedFactor(CARRY.maxCarryMassKg, carryMinSpeedFactor(s))).toBeCloseTo(SHOP.trolleyMinSpeedFactor);
     s.dropoffs.push(
@@ -80,13 +80,24 @@ describe('evening shop (GDD § 8.4)', () => {
     expect(canPlaceBin(s, s.bins[0].id, p0.x0, p0.z0, 0)).toBe(false);
   });
 
-  it('old saves get no upgrades', () => {
+  it('expansions bring clients, vehicles and loads; some need another one first', () => {
+    const s = evening();
+    const base = dailyClientCount(s);
+    expect(accessOf(s).vehicles.has('van')).toBe(false);
+    expect(isAvailable(s, 'demolition')).toBe(false);
+    expect(buyUpgrade(s, 'demolition')).toBe(false);
+    expect(buyUpgrade(s, 'ads')).toBe(true);
+    expect(buyUpgrade(s, 'pros')).toBe(true);
+    expect(buyUpgrade(s, 'demolition')).toBe(true);
+    const a = accessOf(s);
+    expect(a.vehicles.has('van') && a.vehicles.has('dumpTruck')).toBe(true);
+    expect(a.categories.has('demolition')).toBe(true);
+    expect(dailyClientCount(s)).toBe(base + 2 + 1 + 1);
+  });
+
+  it('saves from before the new day loop are not loaded', () => {
     const s = createInitialState(1) as unknown as Record<string, unknown>;
-    s.version = 7;
-    delete s.upgrades;
-    delete s.shelter;
-    const back = deserializeState(JSON.stringify(s));
-    expect(back.upgrades.tablet).toBe(0);
-    expect(back.shelter).toBeNull();
+    s.version = 8;
+    expect(() => deserializeState(JSON.stringify(s))).toThrow();
   });
 });

@@ -32,6 +32,6 @@ export class Billboard {
   }
 
   sync(state: GameState): void {
-    this.group.visible = state.upgrades.billboard > 0;
+    this.group.visible = state.upgrades.ads > 0;
   }
 }

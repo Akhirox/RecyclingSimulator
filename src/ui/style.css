@@ -150,6 +150,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-f
 .hudbar .rep .track { width: 50px; }
 .hud-objectives { position: absolute; top: 56px; right: 12px; width: 270px; background: rgba(0,0,0,0.5); border-radius: 8px; padding: 8px 10px; font-size: 12px; }
 .hud-objectives .title { font-weight: 700; color: #f2c230; margin-bottom: 4px; }
+.goal-foot { margin-top: 4px; opacity: 0.85; }
+.hudbar .cell.pos { color: #8ef08a; }
 .obj { display: grid; grid-template-columns: 16px 1fr auto; column-gap: 6px; align-items: center; padding: 3px 0; }
 .obj .mark { text-align: center; opacity: 0.8; }
 .obj .state { font-variant-numeric: tabular-nums; opacity: 0.85; white-space: nowrap; }

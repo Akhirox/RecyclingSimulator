@@ -2,14 +2,14 @@ import { fr } from '../i18n/fr';
 import { MATERIALS } from '../data/materials';
 import type { GameState } from '../state/gameState';
 import type { DayReport } from '../systems/day';
-import { formatClock, canEndDay } from '../systems/day';
+import { formatClock, canEndDay, leftoverPenalty } from '../systems/day';
 import { previewSale, saturation } from '../systems/market';
-import { canAccept } from '../systems/requests';
-import { dropoffFor, payoutFactor, dropoffDelayMin } from '../systems/dropoffs';
-import { ARRIVALS } from '../data/economy';
-import { objectivesHtml, reputationHtml, rateText } from './progressView';
-import { zoneLimitKg, nextPrice, upgradeLevel, canBuy, EXTRA_BIN_MATERIALS } from '../systems/shop';
-import { UPGRADES, type UpgradeId } from '../data/shop';
+import { canOrder, dailyClientCount } from '../systems/requests';
+import { freePad, payoutFactor } from '../systems/dropoffs';
+import { ORDERS } from '../data/economy';
+import { goalHtml, rateText } from './goalView';
+import { zoneLimitKg, nextPrice, upgradeLevel, canBuy, isAvailable, EXTRA_BIN_MATERIALS } from '../systems/shop';
+import { UPGRADES, type UpgradeDef, type UpgradeId } from '../data/shop';
 import type { MaterialId } from '../data/materials';
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
@@ -18,8 +18,7 @@ const fmt1 = (v: number) => v.toLocaleString('fr-FR', { minimumFractionDigits: 1
 const signed = (v: number) => `${v >= 0 ? '+' : '−'}${eur(Math.abs(v))}`;
 
 export interface OfficeHandlers {
-  accept(requestId: string): void;
-  refuse(requestId: string): void;
+  order(offerId: string): void;
   sell(binId: string): void;
   endDay(): void;
   resume(): void;
@@ -72,7 +71,8 @@ export class Screens {
     this.on('[data-act=continue]', onContinue);
   }
 
-  showOffice(state: GameState, zoneKg: number, h: OfficeHandlers): void {
+  /** `wasteKg`: waste still on the site (the day's goal). */
+  showOffice(state: GameState, zoneKg: number, wasteKg: number, h: OfficeHandlers): void {
     const m = state.market;
     const rows = state.bins.map((b) => {
       const mat = b.accepts;
@@ -93,28 +93,27 @@ export class Screens {
       </div>`;
     }).join('');
     const zoneFull = zoneKg > zoneLimitKg(state);
-    const reqs = state.requests.filter((r) => r.status === 'waiting' || r.status === 'accepted' || r.status === 'unloading');
-    const reqRows = reqs.length === 0 ? `<p class="help">${fr.requests.none}</p>` : reqs.map((r) => {
-      const money = r.kind === 'buy' ? `<span class="neg">${fr.requests.youPay(eur(r.price))}</span>`
-        : r.kind === 'dropoff' ? `<span class="pos">${fr.dropoff.request(eur(r.price))}</span><div class="detail">${fr.dropoff.delay(dropoffDelayMin(state, r.nominalKg))}</div>`
-          : `<span class="pos">${fr.requests.clientPays(eur(r.price))}</span>`;
-      let right: string, mid = '';
-      if (r.status === 'waiting') {
-        const left = r.deadlineMin - state.clockMin;
-        const k = Math.max(0, left / ARRIVALS.patienceMin);
-        const col = k > 0.5 ? '#8ef08a' : k > 0.25 ? '#f2c230' : '#ff6b5b';
-        mid = `<div class="patience">${fr.requests.patience(left)}<span class="track"><span class="fill" style="width:${Math.round(k * 100)}%;background:${col}"></span></span></div>`;
-        const ok = canAccept(state, r);
-        const why = r.kind === 'dropoff' ? fr.dropoff.noPad : fr.requests.noCash;
-        right = `<div class="acts"><button class="primary" data-accept="${r.id}" ${ok ? '' : 'disabled'}>${ok ? fr.requests.accept : why}</button><button data-refuse="${r.id}">${fr.requests.refuse}</button></div>`;
-      } else if (r.kind === 'dropoff') {
-        right = `<i>${fr.dropoff.rowIncoming(dropoffFor(state, r.id)!.padIndex + 1)}</i>`;
-      } else {
-        right = `<i>${r.status === 'unloading' ? fr.requests.unloading : zoneFull ? fr.requests.zoneFull : fr.requests.accepted}</i>`;
-      }
-      return `<div class="req-row ${r.status === 'waiting' ? '' : 'done'}">
-        <div class="what"><b>${fr.categories[r.category]} ${fr.offers.approxKg(r.nominalKg)}</b><span class="detail">${fr.vehicles[r.vehicle]}</span></div>
-        <div>${money}</div><div>${mid}</div>${right}</div>`;
+    const noPad = freePad(state) < 0;
+    const planRows = [...state.requests].sort((a, b) => a.arrivalMin - b.arrivalMin).map((r) => {
+      const money = r.kind === 'order' ? `<span class="neg">${fr.planning.ordered(eur(r.price))}</span>`
+        : r.kind === 'dropoff' ? `<span class="pos">${fr.planning.dropoffPays(eur(r.price))}</span>`
+          : `<span class="pos">${fr.planning.clientPays(eur(r.price))}</span>`;
+      const st = r.status === 'scheduled' ? fr.planning.scheduled(formatClock(r.arrivalMin))
+        : r.status === 'queued' ? (r.kind === 'dropoff' ? (noPad ? fr.planning.noPad : fr.planning.queued) : zoneFull ? fr.planning.zoneFull : fr.planning.queued)
+          : r.status === 'unloading' ? fr.planning.unloading : `✓ ${fr.planning.done}`;
+      const who = r.kind === 'order' ? fr.planning.order : fr.vehicles[r.vehicle];
+      return `<div class="req-row ${r.status === 'done' ? 'done' : ''}">
+        <div class="what"><b>${fr.categories[r.category]} ${fr.offers.approxKg(r.nominalKg)}</b><span class="detail">${who}</span></div>
+        <div>${money}</div><div></div><i>${st}</i></div>`;
+    }).join('');
+    const orderRows = state.orders.map((o) => {
+      const ok = canOrder(state, o);
+      const label = o.ordered ? fr.orders.ordered : state.clockMin > ORDERS.lastOrderMin ? fr.orders.tooLate
+        : ok ? fr.orders.buy(fr.eur0(o.price)) : `${fr.orders.noCash} (${fr.eur0(o.price)})`;
+      return `<div class="req-row ${o.ordered ? 'done' : ''}">
+        <div class="what"><b>${fr.categories[o.category]} ${fr.offers.approxKg(o.nominalKg)}</b><span class="detail">${fr.vehicles[o.vehicle]}</span></div>
+        <div class="detail">${fr.orders.row(o.delayMin)}</div><div></div>
+        <div class="acts"><button class="primary" data-order="${o.id}" ${ok ? '' : 'disabled'}>${label}</button></div></div>`;
     }).join('');
     const dropRows = state.dropoffs.filter((d) => d.status === 'onPad' || d.status === 'pickup').map((d) => {
       const r = state.requests.find((x) => x.id === d.requestId)!;
@@ -128,35 +127,37 @@ export class Screens {
     }).join('');
     const soldToday = state.ledger.sales.reduce((a, x) => a + x.revenue, 0);
     const can = canEndDay(state);
+    const waste = Math.round(wasteKg);
+    const closeNote = !can ? `<p class="err">${fr.goal.notYet}</p>`
+      : waste > 0 ? `<p class="err">${fr.goal.closeWarning(fr.kg(waste), fr.eur0(leftoverPenalty(waste)))}</p>` : '';
     this.show(`
       <h2>${fr.office.title} — ${formatClock(state.clockMin)}</h2>
-      <div class="cash">${fr.office.cash} : <b>${eur(state.money)}</b> · ${fr.office.soldToday(eur(soldToday))}</div>
-      ${reputationHtml(state.reputation)}
-      <h3>${fr.progress.objectivesTitle}</h3>
-      <div class="objs">${objectivesHtml(state)}</div>
-      <h3>${fr.requests.title}</h3>
-      ${reqRows}
-      <p class="help">${fr.requests.help(zoneLimitKg(state))}</p>
+      <div class="cash">${fr.office.cash} : <b>${eur(state.money)}</b> · ${fr.office.soldToday(eur(soldToday))} · ${fr.goal.streak(state.streak)}</div>
+      <h3>${fr.goal.title}</h3>
+      <div class="objs">${goalHtml(state, waste)}</div>
+      <h3>${fr.planning.title}</h3>
+      ${planRows}
+      <p class="help">${fr.planning.help(zoneLimitKg(state))}</p>
       ${dropRows ? `<h3>${fr.dropoff.title}</h3>${dropRows}` : ''}
+      ${orderRows ? `<h3>${fr.orders.title}</h3><p class="help">${fr.orders.help}</p>${orderRows}` : ''}
       <h3>${fr.office.sellTitle}</h3>
       <div class="sell-head"><span></span><span>${fr.office.price}</span><span>${fr.office.saturation}</span><span></span><span></span><span></span></div>
       ${rows}
       <p class="help">${fr.office.sellHelp}</p>
-      ${can ? '' : `<p class="err">${fr.office.unloading}</p>`}
+      ${closeNote}
       <div class="footer">
         <button data-act="resume">${fr.office.resume}</button>
         <button data-act="shop">${fr.office.shop}</button>
         <button data-act="end" ${can ? '' : 'disabled'}>${fr.office.endDay}</button>
       </div>`);
     this.on('[data-sell]', (b) => h.sell(b.dataset.sell!));
-    this.on('[data-accept]', (b) => h.accept(b.dataset.accept!));
-    this.on('[data-refuse]', (b) => h.refuse(b.dataset.refuse!));
+    this.on('[data-order]', (b) => h.order(b.dataset.order!));
     this.on('[data-act=resume]', h.resume);
     this.on('[data-act=shop]', h.shop);
     this.on('[data-act=end]', h.endDay);
   }
 
-  showReport(state: GameState, r: DayReport, leftover: number, onNext: () => void): void {
+  showReport(r: DayReport, leftover: number, onNext: () => void): void {
     const line = (label: string, value: number, detail = '') =>
       `<tr><td>${label}${detail ? `<div class="detail">${detail}</div>` : ''}</td><td class="${value < 0 ? 'neg' : value > 0 ? 'pos' : ''}">${signed(value)}</td></tr>`;
     const sales = r.sales.length === 0
@@ -167,26 +168,26 @@ export class Screens {
       <h2>${fr.report.title(r.day)}</h2>
       <table class="report">
         <tr class="sum"><td>${fr.report.startMoney}</td><td>${eur(r.startMoney)}</td></tr>
-        ${line(fr.report.fees, r.fees)}
-        ${line(fr.report.purchases, -r.purchases)}
+        <tr class="section"><td colspan="2">${fr.report.goal}</td></tr>
+        ${r.cleared ? line(fr.report.clearBonus, r.clearBonus, fr.report.cleared(r.clearedAtMin === null ? null : formatClock(r.clearedAtMin), r.streak))
+          : line(fr.report.leftover(fr.kg(Math.round(r.leftoverKg))), -r.leftoverPenalty)}
+        <tr class="section"><td colspan="2"></td></tr>
+        ${line(fr.report.fees, r.fees, fr.report.clientsLine(r.clients.served, r.clients.total))}
+        ${r.purchases > 0 ? line(fr.report.purchases, -r.purchases) : ''}
         <tr class="section"><td colspan="2">${fr.report.sales}</td></tr>
         ${sales}
         <tr class="section"><td colspan="2"></td></tr>
         ${r.dropoffs.returned + r.dropoffs.lost > 0 ? line(fr.report.dropoffs, r.dropoffs.paid, fr.report.dropoffsLine(r.dropoffs.returned, r.dropoffs.late, r.dropoffs.lost)) : ''}
-        <tr><td>${fr.report.clients}<div class="detail">${fr.report.clientsLine(r.clients.served, r.clients.refused, r.clients.left, r.clients.missed)}</div></td><td></td></tr>
         ${line(fr.report.landfill, -r.landfillCost, fr.report.landfillLine(fr.kg(r.landfillKg), r.landfillMetalKg > 0 ? fr.kg(r.landfillMetalKg) : ''))}
         ${line(fr.report.charges, -r.charges)}
         ${r.fine > 0 ? line(fr.report.fine, -r.fine) : ''}
-        ${r.bonuses > 0 ? line(fr.report.bonuses, r.bonuses) : ''}
         <tr class="sum"><td>${fr.report.endMoney}</td><td class="${r.endMoney < 0 ? 'neg' : ''}">${eur(r.endMoney)}</td></tr>
         <tr><td>${fr.report.stock}</td><td>${eur(r.stockValue)}</td></tr>
         <tr><td>${fr.report.impact}</td><td class="${impactCls}">${fmt1(r.impactBefore)} → ${fmt1(r.impactAfter)}</td></tr>
         <tr><td>${fr.progress.rate}<div class="detail">${fr.progress.rateHelp}</div></td><td>${fr.progress.rateLine(rateText(r.recyclingToday), rateText(r.recyclingTotal))}</td></tr>
-        <tr class="section"><td colspan="2">${fr.report.progress}</td></tr>
-        <tr class="block"><td colspan="2">${reputationHtml(r.reputationAfter, r.reputationBefore)}</td></tr>
-        <tr class="block"><td colspan="2"><div class="objs">${objectivesHtml(state, r.objectives, false, true)}</div></td></tr>
       </table>
-      <p class="help">${fr.report.leftover(leftover)} ${r.gameOver ? '' : fr.report.saved}</p>
+      ${r.cleared && !r.gameOver ? `<p class="help"><b>${fr.report.tooEasy}</b></p>` : ''}
+      <p class="help">${fr.report.leftoverItems(leftover)} ${r.gameOver ? '' : fr.report.saved}</p>
       <div class="footer"><span></span><button class="primary" data-act="next">${fr.report.next}</button></div>`);
     this.on('[data-act=next]', onNext);
   }
@@ -195,26 +196,35 @@ export class Screens {
   showShop(state: GameState, h: { buy(id: UpgradeId, material?: MaterialId): void; next(): void }): void {
     const day = state.phase === 'work';
     const t = fr.shop;
-    const rows = UPGRADES.map((u) => {
+    const row = (u: UpgradeDef) => {
       const lv = upgradeLevel(state, u.id), max = u.prices.length;
       const price = nextPrice(state, u.id);
       const ok = canBuy(state, u.id);
       let action: string;
       if (price === null) action = `<span class="pos"><b>${t.bought}</b></span>`;
+      else if (!isAvailable(state, u.id)) action = `<span class="detail">${t.requires(t.names[u.requires!])}</span>`;
       else if (u.id === 'extraBin') {
         action = `<div class="detail">${t.pickMaterial} ${fr.eur0(price)}</div><div class="acts">${EXTRA_BIN_MATERIALS.map((m) =>
           `<button class="primary" data-buy="${u.id}" data-mat="${m}" ${ok ? '' : 'disabled'}>${fr.binSigns[m]}</button>`).join('')}</div>`;
       } else action = `<button class="primary" data-buy="${u.id}" ${ok ? '' : 'disabled'}>${ok ? t.buy(fr.eur0(price)) : `${t.noCash} (${fr.eur0(price)})`}</button>`;
+      const chore = t.chores[u.id] ? `<div class="detail chore">${t.chore(t.chores[u.id])}</div>` : '';
       return `<div class="shop-row ${price === null ? 'done' : ''}">
         <div><b>${t.names[u.id]}</b>${max > 1 ? ` <span class="detail">${t.level(lv, max)}</span>` : ''}
-          <div class="detail">${t.effects[u.id]}</div><div class="detail chore">${t.chore(t.chores[u.id])}</div></div>
+          <div class="detail">${t.effects[u.id]}</div>${chore}</div>
         <div class="buy">${action}</div></div>`;
-    }).join('');
+    };
+    const growth = UPGRADES.filter((u) => u.group === 'growth').map(row).join('');
+    const gear = UPGRADES.filter((u) => u.group === 'gear').map(row).join('');
     this.show(`
       <h2>${day ? t.dayTitle : t.title(state.day + 1)}</h2>
       <div class="cash">${t.cash} : <b>${eur(state.money)}</b></div>
       <p class="help">${t.intro}</p>
-      ${rows}
+      <h3>${t.growthTitle}</h3>
+      <p class="help">${t.growthIntro}<br><b>${t.tomorrow(dailyClientCount(state))}</b></p>
+      ${growth}
+      <h3>${t.gearTitle}</h3>
+      <p class="help">${t.gearIntro}</p>
+      ${gear}
       <div class="footer"><span></span><button class="primary" data-act="next">${day ? t.back : t.next}</button></div>`);
     this.on('[data-buy]', (b) => h.buy(b.dataset.buy as UpgradeId, b.dataset.mat as MaterialId | undefined));
     this.on('[data-act=next]', h.next);

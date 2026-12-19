@@ -13,7 +13,6 @@ export interface DebugStats {
 
 export interface DebugActions {
   addMoney(): void;
-  addReputation?(): void;
   spawnLot?(): void;
   spawnClient?(): void;
   endDay?(): void;
@@ -41,7 +40,6 @@ export class DebugPanel {
       this.el.appendChild(b);
     };
     btn(d.addMoney, actions.addMoney);
-    btn(d.addReputation, actions.addReputation);
     btn(d.spawnLot, actions.spawnLot);
     btn(d.spawnClient, actions.spawnClient);
     btn(d.endDay, actions.endDay);

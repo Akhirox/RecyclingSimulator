@@ -1,4 +1,4 @@
-import type { GameState, BinState, MaterialMass } from '../state/gameState';
+import type { GameState, BinState, MaterialMass, RecyclingTally } from '../state/gameState';
 import type { MaterialId } from '../data/materials';
 import { CONTAINERS } from '../data/bins';
 
@@ -90,4 +90,9 @@ export function landfillCostToday(state: GameState): number {
 
 export function landfillRemainingKg(state: GameState): number {
   return Math.max(0, state.landfill.capacityKg - state.landfill.usedKg);
+}
+
+/** Recycling rate (GDD § 8.3), 0..1, or null when nothing was sorted. */
+export function recyclingRate(t: RecyclingTally): number | null {
+  return t.totalKg > 0 ? t.recycledKg / t.totalKg : null;
 }

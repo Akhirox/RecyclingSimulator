@@ -1,8 +1,6 @@
 import { DAY, DROPOFF } from '../data/economy';
 import { padCount } from './shop';
 import type { DropOff, GameState, Request } from '../state/gameState';
-import { REPUTATION } from '../data/progression';
-import { addReputation, lateDropoffPenalty, tierOf } from './reputation';
 
 /**
  * Dropped containers (GDD § 4.3): a hook-lift truck leaves a full container on a pad; the player empties it
@@ -21,7 +19,7 @@ export function dropoffFor(state: GameState, requestId: string): DropOff | undef
   return state.dropoffs.find((d) => d.requestId === requestId);
 }
 
-/** Accepting a drop-off books a pad. Nothing is paid now. */
+/** A hook-lift truck coming in books a pad. Nothing is paid now. */
 export function bookDropoff(state: GameState, req: Request): boolean {
   const pad = freePad(state);
   if (pad < 0) return false;
@@ -32,9 +30,9 @@ export function bookDropoff(state: GameState, req: Request): boolean {
   return true;
 }
 
-/** Time given to empty a container of `kg` (game minutes), at the current reputation. */
-export function dropoffDelayMin(state: GameState, kg: number): number {
-  return Math.round((DROPOFF.delayBaseMin + DROPOFF.delayPerKgMin * kg) * tierOf(state.reputation).dropoffDelayFactor);
+/** Time given to empty a container of `kg` (game minutes). */
+export function dropoffDelayMin(kg: number): number {
+  return Math.round(DROPOFF.delayBaseMin + DROPOFF.delayPerKgMin * kg);
 }
 
 /** The container is on its pad: the clock starts. */
@@ -44,7 +42,7 @@ export function containerDropped(state: GameState, requestId: string): DropOff |
   d.status = 'onPad';
   d.droppedAtMin = state.clockMin;
   const kg = state.requests.find((r) => r.id === requestId)?.nominalKg ?? 0;
-  d.deadlineMin = Math.min(state.clockMin + dropoffDelayMin(state, kg), DAY.endMin - DROPOFF.closingMarginMin);
+  d.deadlineMin = Math.min(state.clockMin + dropoffDelayMin(kg), DAY.endMin - DROPOFF.closingMarginMin);
   return d;
 }
 
@@ -94,7 +92,5 @@ export function completePickup(state: GameState, d: DropOff, empty: boolean): nu
     L.returned++;
     if (factor < 1) L.late++;
   }
-  // Reputation (GDD § 4.3): up when on time, down in proportion to the lateness, the most when taken back full.
-  addReputation(state, pay <= 0 ? -REPUTATION.dropoffLateMax : factor >= 1 ? REPUTATION.dropoffOnTime : lateDropoffPenalty(factor));
   return pay;
 }

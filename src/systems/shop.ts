@@ -1,6 +1,6 @@
 import { UPGRADES, SHOP, type UpgradeId } from '../data/shop';
 import { BIN_DEFS } from '../data/bins';
-import { ARRIVALS } from '../data/economy';
+import { SCHEDULE } from '../data/economy';
 import { CARRY } from '../data/carry';
 import { WORLD } from '../data/world';
 import type { MaterialId } from '../data/materials';
@@ -23,9 +23,15 @@ export function nextPrice(state: GameState, id: UpgradeId): number | null {
   return def.prices[upgradeLevel(state, id)] ?? null;
 }
 
+/** Whether the upgrade it needs (if any) is bought. */
+export function isAvailable(state: GameState, id: UpgradeId): boolean {
+  const req = UPGRADES.find((u) => u.id === id)!.requires;
+  return !req || upgradeLevel(state, req) > 0;
+}
+
 export function canBuy(state: GameState, id: UpgradeId): boolean {
   const p = nextPrice(state, id);
-  return p !== null && state.money >= p && (state.phase === 'evening' || state.phase === 'work');
+  return p !== null && isAvailable(state, id) && state.money >= p && (state.phase === 'evening' || state.phase === 'work');
 }
 
 /**
@@ -72,12 +78,7 @@ function placeShelter(state: GameState): boolean {
 
 /** Unloading-zone saturation threshold (kg). */
 export function zoneLimitKg(state: GameState): number {
-  return upgradeLevel(state, 'zone') > 0 ? SHOP.zoneBigKg : ARRIVALS.zoneSaturationKg;
-}
-
-/** Delay between arrivals × this (billboard). */
-export function arrivalDelayFactor(state: GameState): number {
-  return upgradeLevel(state, 'billboard') > 0 ? 1 / SHOP.billboardArrivalBoost : 1;
+  return upgradeLevel(state, 'zone') > 0 ? SHOP.zoneBigKg : SCHEDULE.zoneSaturationKg;
 }
 
 /** Drop-off pads available (the last one is an upgrade). */

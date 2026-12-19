@@ -14,8 +14,7 @@ export type Command =
   | { type: 'moveBin'; playerId: number; binId: string; x: number; z: number; rot: number }
   | { type: 'moveShelter'; playerId: number; x: number; z: number; rot: number }
   | { type: 'buyUpgrade'; playerId: number; upgrade: UpgradeId; material?: MaterialId }
-  | { type: 'acceptRequest'; playerId: number; requestId: string }
-  | { type: 'refuseRequest'; playerId: number; requestId: string }
+  | { type: 'placeOrder'; playerId: number; offerId: string }
   | { type: 'endDay'; playerId: number };
 
 export type CommandType = Command['type'];
