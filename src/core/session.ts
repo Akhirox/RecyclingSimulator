@@ -20,6 +20,7 @@ import { beginDay, advanceClock, canEndDay, closeDay, startNextDay, isCleared } 
 import { spawnArrivals, nextToUnload, startUnloading, finishUnloading, placeOrder, makeClient, arrivalWeights } from '../systems/requests';
 import { fr } from '../i18n/fr';
 import { buyUpgrade } from '../systems/shop';
+import { buyMachine, canBuyMachine } from '../systems/machines';
 import { pickWeighted } from '../systems/rng';
 import { VEHICLES, type CategoryId } from '../data/economy';
 
@@ -72,6 +73,18 @@ export class Session {
       this.d.containers.markDirty();
       saveGame(this.state);
       this.d.hudBar.toast(fr.shop.boughtToast(fr.shop.names[cmd.upgrade]));
+      if (this.d.screens.isOpen) this.openShop();
+    });
+    d.commands.register('buyMachine', (cmd) => {
+      if (!canBuyMachine(this.state, cmd.kind)) return;
+      const name = fr.machines.names[cmd.kind];
+      if (!buyMachine(this.state, cmd.kind)) {
+        this.d.hudBar.toast(fr.machines.noRoom);
+        return;
+      }
+      this.d.syncWorld();
+      saveGame(this.state);
+      this.d.hudBar.toast(fr.machines.delivered(name));
       if (this.d.screens.isOpen) this.openShop();
     });
   }
@@ -230,7 +243,7 @@ export class Session {
   }
 
   /**
-   * Ends the day. `force` (18 h, debug): vehicles in the yard drop their load at once, those still queued (or an
+   * Ends the day. `force` (closing time, debug): vehicles in the yard drop their load at once, those still queued (or an
    * order not delivered yet) unload instantly. Otherwise only once every vehicle has come. Then the goal is judged
    * on the waste still on the site.
    */
@@ -276,6 +289,7 @@ export class Session {
     const cmd = this.d.commands;
     this.d.screens.showShop(s, {
       buy: (upgrade, material) => cmd.dispatch({ type: 'buyUpgrade', playerId: LOCAL_PLAYER_ID, upgrade, material }),
+      buyMachine: (kind) => cmd.dispatch({ type: 'buyMachine', playerId: LOCAL_PLAYER_ID, kind }),
       next: () => {
         if (s.phase === 'work') return this.openOffice();
         startNextDay(s);

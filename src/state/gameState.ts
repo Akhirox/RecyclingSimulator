@@ -4,6 +4,7 @@ import { BIN_DEFS } from '../data/bins';
 import { WORLD } from '../data/world';
 import type { CategoryId, VehicleKind } from '../data/economy';
 import type { UpgradeId } from '../data/shop';
+import type { MachineKind } from '../data/machines';
 
 /**
  * Pure, JSON-serializable game state. Never import three.js or Rapier here.
@@ -148,6 +149,19 @@ export interface Placement {
   rot: number;
 }
 
+/** A piece of the sorting line (GDD § 8.5), placed in the yard like a bin. */
+export interface MachineState {
+  id: string;
+  kind: MachineKind;
+  /** Middle of its belt, rotation in quarter turns, mirrored (corner turning left, chute on the left). */
+  x: number;
+  z: number;
+  rot: number;
+  mirror: boolean;
+  /** Optical sorter: the material it ejects. */
+  target?: MaterialId;
+}
+
 export interface GameState {
   version: number;
   day: number;
@@ -171,6 +185,10 @@ export interface GameState {
   upgrades: Record<UpgradeId, number>;
   /** The shelter, once bought. */
   shelter: Placement | null;
+  /** Sorting line pieces bought and placed (GDD § 8.5). */
+  machines: MachineState[];
+  /** Counter for machine ids. */
+  machineSeq: number;
   phase: Phase;
   /** Game time, minutes since midnight. */
   clockMin: number;
@@ -221,6 +239,8 @@ export function createInitialState(seed = Date.now() | 0): GameState {
     recycling: emptyTally(),
     upgrades: noUpgrades(),
     shelter: null,
+    machines: [],
+    machineSeq: 0,
     phase: 'work',
     clockMin: 0,
     requests: [],

@@ -12,7 +12,7 @@ const _dir = new THREE.Vector3();
 
 interface Arm {
   group: THREE.Group;
-  /** Sleeve (with its reflective band), stretched to the shoulder. */
+  /** Forearm (tube, ring, rod), stretched to the shoulder. */
   sleeve: THREE.Group;
   pos: THREE.Vector3;
   target: THREE.Vector3;
@@ -28,7 +28,7 @@ export interface HandsPose {
 }
 
 /**
- * The player's hands: two gloved hands and forearms attached to the camera. They rest low in the view, take the held
+ * The player's hands (the player is a sorting robot): two grippers and forearms attached to the camera. They rest low in the view, take the held
  * item by its sides, and hold the broom by its handle. Purely visual.
  */
 export class Hands {
@@ -40,28 +40,38 @@ export class Hands {
 
   constructor(scene: THREE.Scene, private readonly camera: THREE.Camera, private readonly player: FpsController) {
     if (!camera.parent) scene.add(camera);
-    const mat = (color: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, flatShading: true });
-    const glove = mat(HANDS.gloveColor), cuff = mat(HANDS.cuffColor), sleeve = mat(HANDS.sleeveColor), band = mat(HANDS.bandColor);
+    const mat = (color: number, metal: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: metal, flatShading: true });
+    const arm = mat(HANDS.armColor, 0.2), joint = mat(HANDS.jointColor, 0.5), grip = mat(HANDS.gripperColor, 0.7), tip = mat(HANDS.tipColor, 0.3);
     this.arms = [-1, 1].map((side) => {
-      // +Z of the group points to the shoulder: the forearm goes back, the hand forward.
+      // +Z of the group points to the shoulder: the forearm goes back, the gripper forward.
       const g = new THREE.Group();
-      const part = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0) => {
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+      const part = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => {
+        const mesh = new THREE.Mesh(geo, m);
         mesh.position.set(x, y, z);
-        mesh.rotation.set(rx, ry, 0);
+        mesh.rotation.set(rx, ry, rz);
         g.add(mesh);
       };
-      // Sleeve: a unit-long box from the cuff (z = 0.08) backwards, scaled to reach the shoulder each frame.
+      const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
+      // Forearm: a painted tube from the wrist (z = 0.08) backwards, stretched to the shoulder each frame, with a
+      // dark ring (kept near the wrist) and a hydraulic rod along its underside.
       const sl = new THREE.Group();
       sl.position.z = 0.08;
-      const sm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.085, 1).translate(0, 0.005, 0.5), sleeve);
-      const bm = new THREE.Mesh(new THREE.BoxGeometry(0.093, 0.088, 0.045).translate(0, 0.005, 0.2), band);
-      sl.add(sm, bm);
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 1, 8).rotateX(Math.PI / 2).translate(0, 0, 0.5), arm);
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.043, 0.03, 8).rotateX(Math.PI / 2).translate(0, 0, 0.06), joint);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 1, 6).rotateX(Math.PI / 2).translate(0, -0.042, 0.5), grip);
+      sl.add(tube, ring, rod);
       g.add(sl);
-      part(0.088, 0.075, 0.07, cuff, 0, 0, 0.06);
-      part(0.092, 0.045, 0.1, glove, 0, 0, -0.03);
-      part(0.088, 0.036, 0.075, glove, 0, -0.012, -0.11, -0.45);
-      part(0.026, 0.026, 0.055, glove, -side * 0.05, -0.006, -0.05, 0, side * 0.45);
+      // Wrist joint (axis across the arm), then the gripper: a block, two upper claws and an opposed lower claw.
+      part(new THREE.CylinderGeometry(0.04, 0.04, 0.1, 10).rotateZ(Math.PI / 2), joint, 0, 0, 0.05);
+      part(box(0.085, 0.055, 0.07), grip, 0, 0, -0.005);
+      for (const x of [-0.026, 0.026]) {
+        part(box(0.018, 0.016, 0.075), grip, x, 0.012, -0.075, -0.35);
+        part(box(0.018, 0.016, 0.03), tip, x, -0.005, -0.12, -0.9);
+      }
+      part(box(0.03, 0.016, 0.06), grip, -side * 0.01, -0.03, -0.06, 0.35);
+      part(box(0.03, 0.016, 0.026), tip, -side * 0.01, -0.03, -0.1, 0.9);
+      // Status light on the back of the gripper.
+      part(box(0.02, 0.006, 0.02), new THREE.MeshBasicMaterial({ color: 0x5fe07a }), 0, 0.03, 0.005);
       g.renderOrder = 3;
       camera.add(g);
       const rest = new THREE.Vector3(side * HANDS.rest.x, HANDS.rest.y, HANDS.rest.z);
@@ -102,7 +112,7 @@ export class Hands {
       _dir.set(arm.side * this.shoulder.x, this.shoulder.y, this.shoulder.z).sub(arm.pos);
       const len = _dir.length();
       arm.group.quaternion.setFromUnitVectors(_z, _dir.normalize());
-      // The band stays near the wrist: the sleeve is stretched, then the band un-stretched.
+      // The ring stays near the wrist: the forearm is stretched, then the ring un-stretched.
       const sl = Math.max(0.1, len - 0.08);
       arm.sleeve.scale.set(1, 1, sl);
       arm.sleeve.children[1].scale.set(1, 1, 1 / sl);

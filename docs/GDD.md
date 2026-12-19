@@ -33,7 +33,7 @@ Tu commences seul, à trier à la main en première personne. Puis tu investis d
 | Échelle | Boucle | Ce qui accroche le joueur |
 |---|---|---|
 | **Minute** | Un véhicule arrive, déverse son chargement, on trie, on lance dans la benne. | Le geste (attraper, lancer loin, le « clang »), le « +6 kg cuivre », la surprise du contenu. |
-| **Journée** | **Tout traiter avant 18 h** : garder la zone de déchargement dégagée pour que les véhicules suivants puissent décharger, vider les bennes déposées avant le retour du chauffeur, vendre au bon moment. On peut **commander des livraisons** en plus si on se sent large. | Un objectif clair et visible (« Véhicules 4/7 · À traiter : 120 kg »), la tension de la fin de journée, le pari d'une commande en plus. |
+| **Journée** | **Tout traiter avant 19 h** : garder la zone de déchargement dégagée pour que les véhicules suivants puissent décharger, vider les bennes déposées avant le retour du chauffeur, vendre au bon moment. On peut **commander des livraisons** en plus si on se sent large. | Un objectif clair et visible (« Véhicules 4/7 · À traiter : 120 kg »), la tension de la fin de journée, le pari d'une commande en plus. |
 | **Semaine** | Enchaîner les journées réussies (la **série**), et quand c'est trop facile, **développer le centre** : publicité, artisans, bennes de chantier, gravats, câbles. Financer l'équipement, tenir l'impact et le taux de recyclage. | Le joueur règle lui-même sa difficulté : chaque extension rapporte plus, mais remplit davantage la journée. |
 
 ### 3.2 Déroulé d'une journée
@@ -43,7 +43,7 @@ Tu commences seul, à trier à la main en première personne. Puis tu investis d
 3. **Le tri, en continu.** Un véhicule à la fois entre, déverse dans la zone de déchargement, puis repart. Les porte-bennes, eux, déposent leur benne et reviendront la chercher (§ 4.3). Le joueur trie vers les bennes et la décharge.
 4. **Les commandes, si on veut.** Sur l'ordinateur, 3 livraisons de ferraille sont proposées chaque matin (§ 4.2). On les paie à la commande, et elles arrivent 15 à 35 minutes plus tard. Elles sont rentables pour qui trie bien, mais elles s'ajoutent à ce qu'il faut traiter avant la fermeture.
 5. **La vente, quand on veut.** Depuis l'ordinateur, le joueur vend le contenu d'une benne au cours du moment (§ 5.4).
-6. **L'objectif du jour : tout traiter.** Quand tous les véhicules prévus sont venus et qu'il ne reste plus rien sur le site (ni au sol, ni dans une benne déposée), un message l'annonce et on peut fermer le centre au bureau. À 18 h, la journée se termine de toute façon.
+6. **L'objectif du jour : tout traiter.** Quand tous les véhicules prévus sont venus et qu'il ne reste plus rien sur le site (ni au sol, ni dans une benne déposée), un message l'annonce et on peut fermer le centre au bureau. À 19 h, la journée se termine de toute façon. Un **compte à rebours** sous la barre du haut (« Fermeture dans m:ss ») passe à l'orange à 2 minutes réelles de la fin, puis au rouge clignotant à 1 minute, avec un message à chaque palier.
 7. **Le bilan du soir.**
    - Journée réussie : une prime de 60 €, plus 15 € par jour de série (jusqu'à +150 €).
    - Journée ratée : des frais de stockage de 0,30 €/kg laissé sur le site, et la série retombe à zéro.
@@ -51,7 +51,7 @@ Tu commences seul, à trier à la main en première personne. Puis tu investis d
    - Enfin, la boutique et la sauvegarde automatique.
 
 Les bennes ne sont **pas** vidées automatiquement le soir : ce qui n'est pas vendu reste dedans. Les objets non triés restent au sol et comptent dans la journée suivante.
-La journée dure environ **10 minutes réelles** (valeur réglable). La décharge permet toujours de « tout traiter » vite, mais elle coûte de l'argent et de l'impact, et le métal jeté y est perdu : c'est l'arbitrage du soir.
+La journée va de 8 h à 19 h et dure environ **13 minutes réelles** (valeur réglable). Après la dernière arrivée (16 h 30), il reste au moins 2 minutes réelles pour finir de trier. La décharge permet toujours de « tout traiter » vite, mais elle coûte de l'argent et de l'impact, et le métal jeté y est perdu : c'est l'arbitrage du soir.
 
 ### 3.3 Coûts fixes
 
@@ -274,26 +274,27 @@ La boutique (section « Équipement ») s'ouvre le soir après le bilan, et auss
 | Préau (à placer) | Un toit au-dessus d'une zone de tri, puis la pluie en v0.3 | Trier sous la pluie |
 | Emplacement de dépose supplémentaire (après la location de bennes) | 3e porte-benne en même temps | Les porte-bennes qui attendent un emplacement |
 
-### 8.5 Machines (plus tard)
+### 8.5 Ligne de tri automatique (livrée)
 
+Achat à la boutique (section « Ligne de tri »), livraison dans la cour, pose avec F comme une benne. Chaque pièce coûte de l'électricité et de l'entretien chaque jour, débités au bilan. Revente à 50 % du prix (X deux fois en déplaçant la pièce).
 
-Les machines sont débloquées avec l'argent, éventuellement aussi selon un niveau de centre :
+| Pièce | Prix | €/jour | Rôle |
+|---|---|---|---|
+| Trémie d'alimentation | 700 € | 4 | Bouche au sol (2,4 m de large) où l'on pousse les déchets au balai ; une rampe les monte sur le tapis à 1,1 m. Une barre de nivelage ne laisse passer qu'une couche. |
+| Tapis droit | 150 € | 1 | 3 m. |
+| Virage | 250 € | 1 | Quart de tour de 1,6 m de rayon, à gauche ou à droite (G). |
+| Aimant suspendu | 1 100 € | 5 | Éjecte l'acier sur le côté, dans une goulotte. |
+| Trieuse optique | 2 200 € | 8 | Éjecte un matériau au choix (alu, cuivre, acier ou tout-venant ; E pour changer) par jets d'air. |
 
-| Palier | Machine / amélioration | Effet |
-|---|---|---|
-| 1 | Diable / chariot | Porter les objets lourds plus vite |
-| 1 | Benne supplémentaire, agrandissement de la décharge | Capacité |
-| 2 | **Aimant suspendu** (sur convoyeur) | Sépare automatiquement les ferreux |
-| 2 | Tapis convoyeur | Achemine les objets vers les machines |
-| 3 | Séparateur à courants de Foucault | Éjecte l'alu et le cuivre (non-ferreux) |
-| 3 | Établi de démontage | Démonter les objets composites |
-| 3 | Incinérateur + filtres | Élimination alternative (§ 6.2) |
-| 4 | Broyeur | Réduit les gros objets, meilleur tri |
-| 4 | **Presse à balles** | Les balles se vendent +15 % et prennent moins de place |
-| 5 | Tri optique automatique | Tri automatisé complet |
-| — | **Employés** (trieur, cariste) | Trient ou déplacent automatiquement, avec un salaire quotidien |
+**Règles** :
+- Les pièces s'emboîtent : posée à moins de 1,2 m de la sortie d'une autre, dans le même sens, une pièce s'aligne exactement (flèches cyan). La sortie d'une pièce non reliée fait tomber les objets au sol.
+- Les séparateurs ont une goulotte d'un côté, qui dépasse au-dessus d'une benne placée contre elle. On met une benne sous chaque goulotte, et le bout de la ligne au-dessus de l'ouverture de la décharge ou d'une benne.
+- Les objets sont portés par le tapis (vitesse 0,9 m/s) et recentrés. Les objets longs s'alignent dans le sens du tapis. Un objet coincé reçoit une petite secousse, de plus en plus forte ; s'il reste coincé, il traverse un instant les autres objets pour sortir du tas.
+- Le debug (F3) a un bouton « ligne de tri » qui pose une ligne complète de démonstration avec ses bennes.
 
-Principe : chaque machine automatise une étape que le joueur a d'abord faite à la main.
+**Mesuré en simulation** (ligne de démonstration, 102 objets de tous les types, un toutes les 1,5 s) : 98 à 100 % des objets sortent de la ligne, et environ 98 % arrivent au bon endroit. Les erreurs restantes viennent surtout des objets très longs (échelle, 2 m) qui chevauchent une goulotte.
+
+**Plus tard** : broyeur, presse à balles, établi de démontage, employés, séparateur pour les objets mélangés.
 
 ## 9. Contrôles
 
@@ -307,15 +308,17 @@ Principe : chaque machine automatise une étape que le joueur a d'abord faite à
 | Lancer | Clic droit pendant qu'on porte un objet |
 | Faire tourner l'objet porté | Molette |
 | Sortir / ranger le grand balai (clic gauche maintenu : au sol) | R |
-| Interagir (bureau, boutons) | E |
+| Interagir (bureau, boutons), régler une trieuse optique | E |
+| Déplacer une benne, le préau ou une machine | F |
+| En déplaçant une machine : l'inverser / la revendre | G / X (deux fois) |
 | Debug | F3 |
-| Pause | Échap |
+| Pause, ou fermer le menu ouvert (ordinateur, boutique) | Échap |
 
 **Le ressenti du port d'objet est crucial.** L'objet suit un point devant la caméra au moyen d'un ressort amorti (joint ou force), pas d'une téléportation. Plus un objet est lourd, plus il est lent à suivre et plus le joueur ralentit. Les objets de plus de 40 kg ne peuvent pas être portés (*hors v0.1* : il faudra un chariot ou une machine).
 
 **Le grand balai (R)** : une large tête (1,7 m) devant le joueur. Elle est levée par défaut ; tant qu'on maintient le clic gauche, elle est plaquée au sol et pousse plusieurs objets à la fois. C'est un vrai corps physique, à force limitée : il pousse un tas, mais s'arrête contre un mur ou une charge trop lourde, sans forcer les objets à travers. Avec le balai en main, on ne peut ni attraper d'objet ni déplacer de benne, et on avance un peu moins vite. Il sert surtout à pousser un tas vers l'ouverture de la décharge. Les bennes de tri, dont le rebord est à 0,8 m, demandent toujours de lancer les objets.
 
-**Les mains** : deux gants de travail et des manches de veste, au bas de l'écran. Au repos, elles bougent avec la marche. Elles se tendent vers l'objet porté et tiennent le manche du balai. Elles sont purement visuelles.
+**Le joueur est un robot de tri.** Ses mains : deux bras mécaniques jaunes à pinces, au bas de l'écran. Au repos, elles bougent avec la marche. Elles se tendent vers l'objet porté et tiennent le manche du balai. Elles sont purement visuelles.
 
 **Stabilité** : l'objet porté perd de la force dès qu'il touche d'autres objets (il pousse un tas sans le faire exploser), et la vitesse des objets libres est plafonnée juste au-dessus du lancer le plus fort.
 
@@ -436,8 +439,14 @@ Chaque étape doit rester jouable et testable.
 - [x] 9 nouveaux déchets
 - [x] Physique plus stable (objet porté, coups du joueur, vitesses plafonnées)
 
+**Troisième série : robot et automatisation**
+- [x] Le joueur est un robot : bras mécaniques à pinces
+- [x] Journée jusqu'à 19 h (13 min réelles) et compte à rebours visible
+- [x] Échap ferme l'ordinateur et la boutique
+- [x] Ligne de tri : trémie, tapis, virages, aimant, trieuse optique (§ 8.5)
+
 ### v0.2 — Progression et élimination
-- Boutique du soir et premières machines : chariot, benne supplémentaire, aimant + convoyeur
+- ~~Boutique du soir et premières machines : chariot, benne supplémentaire, aimant + convoyeur~~ (aimant et convoyeur livrés avec la ligne de tri)
 - ~~Bennes déplaçables~~ (livré en v0.1.1)
 - ~~Boutique du soir avec les premières améliorations (§ 8.4)~~ (livrée : tablette, bennes agrandies, benne supplémentaire, zone agrandie, diable, préau, emplacement P3 ; la publicité est devenue une extension)
 - Contrats de fond sur plusieurs jours : taux de recyclage pour la mairie, livraisons pour une fonderie (§ 4.4)
@@ -449,12 +458,12 @@ Chaque étape doit rester jouable et testable.
 
 ### v0.3 — Gestion
 - Employés (trieur, cariste) avec salaires
-- Séparateur à courants de Foucault, broyeur, presse à balles
+- ~~Séparateur à courants de Foucault~~ (remplacé par la trieuse optique réglable), broyeur, presse à balles
 - Réputation des vendeurs, outils d'inspection, négociation
 - Événements (inspection, incendie de batterie, client pressé)
 
 ### v0.4+ — Automatisation et coop
-- Tri optique, usine entièrement automatisée
+- ~~Tri optique~~ (livré), usine entièrement automatisée
 - Agrandissement du terrain
 - **Coop en ligne** (hôte qui fait autorité, WebRTC ou WebSocket)
 - Emballage pour Steam (Electron / Tauri)

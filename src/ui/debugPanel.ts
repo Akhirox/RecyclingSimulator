@@ -9,6 +9,8 @@ export interface DebugStats {
   money: number;
   position: { x: number; y: number; z: number };
   grounded: boolean;
+  /** Sorting line summary. */
+  line: string;
 }
 
 export interface DebugActions {
@@ -17,6 +19,7 @@ export interface DebugActions {
   spawnClient?(): void;
   endDay?(): void;
   toggleAo?(): void;
+  demoLine?(): void;
 }
 
 /** F3 debug panel. Buttons are only clickable when the pointer is free (press Échap). */
@@ -44,6 +47,7 @@ export class DebugPanel {
     btn(d.spawnClient, actions.spawnClient);
     btn(d.endDay, actions.endDay);
     btn(d.toggleAo, actions.toggleAo);
+    btn(d.demoLine, actions.demoLine);
     root.appendChild(this.el);
   }
 
@@ -69,6 +73,7 @@ export class DebugPanel {
       row(d.held, s.held) +
       row(d.money, `${s.money.toLocaleString('fr-FR')} €`) +
       row(d.position, `${p.x.toFixed(1)} ${p.y.toFixed(1)} ${p.z.toFixed(1)}`) +
-      row(d.grounded, s.grounded ? fr.yes : fr.no);
+      row(d.grounded, s.grounded ? fr.yes : fr.no) +
+      row(d.line, s.line);
   }
 }

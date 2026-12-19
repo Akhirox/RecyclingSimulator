@@ -20,6 +20,10 @@ import { Shelter } from './entities/shelter';
 import { Billboard } from './entities/billboard';
 import { Broom } from './player/broom';
 import { Hands } from './player/hands';
+import { MachineField } from './entities/machines';
+import { ConveyorSystem } from './entities/conveyors';
+import { MACHINES, LINE } from './data/machines';
+import { buildDemoLine } from './systems/demoLine';
 import { carryMinSpeedFactor } from './systems/shop';
 import { dropPile } from './entities/spawn';
 import { Hud } from './ui/hud';
@@ -57,7 +61,19 @@ async function bootstrap(): Promise<void> {
   const containers = new ContainerSystem(renderer.scene, items, carry, state, events, binField);
   const shelter = new Shelter(renderer.scene, physics);
   const billboard = new Billboard(renderer.scene);
-  const layout = new LayoutTool(renderer.scene, physics, input, player, binField, shelter, state, commands);
+  const machineField = new MachineField(renderer.scene, physics);
+  const conveyors = new ConveyorSystem(items, () => carry.heldItem);
+  /** Rebuilds the machines that changed; items where a piece now stands are lifted onto it. */
+  const syncMachines = () => {
+    const changed = machineField.syncFromState(state);
+    conveyors.setMachines(state);
+    for (const m of changed) conveyors.clearFootprint(m);
+  };
+  let hudBarRef: HudBar | null = null;
+  const layout = new LayoutTool(renderer.scene, physics, input, player, binField, shelter, machineField, state, commands, (toast) => {
+    syncMachines();
+    if (toast) hudBarRef?.toast(toast);
+  });
   const traffic = new Traffic(renderer.scene, items);
   const drops = new DropContainers(renderer.scene, physics, items);
   drops.syncPads(state);
@@ -81,6 +97,7 @@ async function bootstrap(): Promise<void> {
   const play = () => { sfx.unlock(); input.requestLock(); };
   const hud = new Hud(uiRoot, play);
   const hudBar = new HudBar(uiRoot);
+  hudBarRef = hudBar;
   const reticle = new Reticle(uiRoot);
   const popups = new Popups(uiRoot);
   const screens = new Screens(uiRoot);
@@ -94,6 +111,7 @@ async function bootstrap(): Promise<void> {
       shelter.syncFromState(state);
       billboard.sync(state);
       drops.syncPads(state);
+      syncMachines();
       carry.minSpeedFactor = carryMinSpeedFactor(state);
     },
   });
@@ -116,6 +134,12 @@ async function bootstrap(): Promise<void> {
     spawnLot: () => dropPile(items, drawLot('ferraille', 300, state), WORLD.unloadingZone),
     spawnClient: () => session.debugClient(),
     endDay: () => session.endDay(true),
+    demoLine: () => {
+      buildDemoLine(state);
+      binField.syncFromState(state);
+      containers.resync();
+      syncMachines();
+    },
   });
 
   // Office computer: look at the screen, click or press E.
@@ -125,6 +149,20 @@ async function bootstrap(): Promise<void> {
     player.eyePosition(eye);
     player.lookDirection(look);
     return pc.isAimed(eye, look);
+  };
+
+  /** What the layout tool lets the player do, for the prompt. */
+  const layoutPrompt = (): string => {
+    const mm = layout.movingMachine;
+    if (!mm) return fr.layout.moving;
+    const refund = fr.eur0(Math.round(MACHINES[mm.m.kind].price * LINE.resaleFactor));
+    if (mm.sellArmed) return fr.machines.sellConfirm(refund);
+    return `${mm.linked ? `✓ ${fr.machines.linked} · ` : ''}${fr.machines.moving(refund, MACHINES[mm.m.kind].mirrorable)}`;
+  };
+  const aimedPrompt = (): string => {
+    const m = layout.aimedMachine;
+    if (m) return m.kind === 'sorter' ? fr.machines.pickSorter(fr.materials[m.target ?? 'aluminium']) : fr.machines.pick(fr.machines.names[m.kind]);
+    return layout.aimedIsShelter ? fr.layout.pickShelter : fr.layout.pick;
   };
 
   /** Safety net: speed limits on loose items, and whatever fell through the world comes back to the yard. */
@@ -159,6 +197,7 @@ async function bootstrap(): Promise<void> {
       player.fixedUpdate(dt);
       carry.fixedUpdate(dt);
       broom.fixedUpdate(dt);
+      conveyors.fixedUpdate(dt);
       physics.step();
       rescueFallen();
       containers.fixedUpdate(dt);
@@ -180,6 +219,7 @@ async function bootstrap(): Promise<void> {
       else layout.cancel();
       if (isPlaying && !layout.isActive && !broom.active) carry.frameUpdate(renderer.camera, frameDt);
       broom.frameUpdate(renderer.camera, frameDt);
+      if (isPlaying) machineField.frameUpdate(frameDt);
       hands.update({
         held: carry.heldItem,
         broom: broom.grips(gripTop, gripLow) ? { top: gripTop, low: gripLow } : null,
@@ -187,9 +227,9 @@ async function bootstrap(): Promise<void> {
 
       const canUseOffice = isPlaying && state.phase === 'work' && !layout.isActive && nearOffice();
       hudBar.setPrompt(
-        layout.isActive ? fr.layout.moving
+        layout.isActive ? layoutPrompt()
           : canUseOffice ? fr.office.prompt
-            : layout.aimed && !carry.aimed ? (layout.aimedIsShelter ? fr.layout.pickShelter : fr.layout.pick) : null,
+            : layout.aimed && !carry.aimed ? aimedPrompt() : null,
       );
       if (canUseOffice && (input.wasPressed('KeyE') || (input.wasButtonPressed(0) && !carry.heldItem))) session.openOffice();
       // Tablet (bought): the office screen from anywhere.
@@ -216,6 +256,7 @@ async function bootstrap(): Promise<void> {
         money: state.money,
         position: player.position,
         grounded: player.grounded,
+        line: fr.debug.lineStats(conveyors.pieceCount, conveyors.stats.carried, conveyors.stats.ejected, conveyors.stats.jams),
       });
       input.endFrame();
     },
@@ -226,7 +267,7 @@ async function bootstrap(): Promise<void> {
 
   if (import.meta.env.DEV) {
     (window as unknown as { __game: unknown }).__game = {
-      state, physics, player, input, renderer, items, carry, broom, hands, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, shelter, billboard,
+      state, physics, player, input, renderer, items, carry, broom, hands, machineField, conveyors, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, shelter, billboard,
     };
   }
 }

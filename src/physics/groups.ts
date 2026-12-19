@@ -17,6 +17,8 @@ export const DEFAULT_GROUPS = groups(ALL, ALL);
 export const PLAYER_GROUPS = groups(GROUP_PLAYER, ALL & ~GROUP_HELD);
 export const HELD_GROUPS = groups(GROUP_HELD, ALL & ~GROUP_PLAYER);
 export const ITEM_GROUPS = groups(GROUP_ITEM, ALL);
+/** An item freed from a jam on a conveyor: it passes through the other items for a moment, not through the rest. */
+export const GHOST_ITEM_GROUPS = groups(GROUP_ITEM, ALL & ~GROUP_ITEM);
 export const BARRIER_GROUPS = groups(GROUP_BARRIER, GROUP_PLAYER);
 export const TOOL_GROUPS = groups(GROUP_TOOL, GROUP_ITEM);
 /** Aim rays: everything but the player-only barriers. */

@@ -11,6 +11,8 @@ import { goalHtml, rateText } from './goalView';
 import { zoneLimitKg, nextPrice, upgradeLevel, canBuy, isAvailable, EXTRA_BIN_MATERIALS } from '../systems/shop';
 import { UPGRADES, type UpgradeDef, type UpgradeId } from '../data/shop';
 import type { MaterialId } from '../data/materials';
+import { MACHINES, MACHINE_ORDER, type MachineKind } from '../data/machines';
+import { canBuyMachine, machineCount } from '../systems/machines';
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 const eur = fr.eur;
@@ -29,11 +31,19 @@ export interface OfficeHandlers {
 export class Screens {
   private readonly el: HTMLDivElement;
   private open = false;
+  /** What Échap does on the open screen (close it, or go back one level), or null when it can't be closed. */
+  private onEscape: (() => void) | null = null;
 
   constructor(root: HTMLElement) {
     this.el = document.createElement('div');
     this.el.className = 'screen interactive hidden';
     root.appendChild(this.el);
+    // The pointer is free while a screen is open, so the page gets Échap.
+    window.addEventListener('keydown', (e) => {
+      if (e.code !== 'Escape' || !this.open || !this.onEscape || e.repeat) return;
+      e.preventDefault();
+      this.onEscape();
+    });
   }
 
   get isOpen(): boolean {
@@ -42,12 +52,14 @@ export class Screens {
 
   hide(): void {
     this.open = false;
+    this.onEscape = null;
     this.el.classList.add('hidden');
     this.el.innerHTML = '';
   }
 
-  private show(html: string): void {
+  private show(html: string, onEscape: (() => void) | null = null): void {
     this.open = true;
+    this.onEscape = onEscape;
     if (document.pointerLockElement) document.exitPointerLock();
     this.el.innerHTML = `<div class="panel">${html}</div>`;
     this.el.classList.remove('hidden');
@@ -149,7 +161,7 @@ export class Screens {
         <button data-act="resume">${fr.office.resume}</button>
         <button data-act="shop">${fr.office.shop}</button>
         <button data-act="end" ${can ? '' : 'disabled'}>${fr.office.endDay}</button>
-      </div>`);
+      </div>`, h.resume);
     this.on('[data-sell]', (b) => h.sell(b.dataset.sell!));
     this.on('[data-order]', (b) => h.order(b.dataset.order!));
     this.on('[data-act=resume]', h.resume);
@@ -180,6 +192,7 @@ export class Screens {
         ${r.dropoffs.returned + r.dropoffs.lost > 0 ? line(fr.report.dropoffs, r.dropoffs.paid, fr.report.dropoffsLine(r.dropoffs.returned, r.dropoffs.late, r.dropoffs.lost)) : ''}
         ${line(fr.report.landfill, -r.landfillCost, fr.report.landfillLine(fr.kg(r.landfillKg), r.landfillMetalKg > 0 ? fr.kg(r.landfillMetalKg) : ''))}
         ${line(fr.report.charges, -r.charges)}
+        ${r.machineCost > 0 ? line(fr.report.machines, -r.machineCost) : ''}
         ${r.fine > 0 ? line(fr.report.fine, -r.fine) : ''}
         <tr class="sum"><td>${fr.report.endMoney}</td><td class="${r.endMoney < 0 ? 'neg' : ''}">${eur(r.endMoney)}</td></tr>
         <tr><td>${fr.report.stock}</td><td>${eur(r.stockValue)}</td></tr>
@@ -193,7 +206,7 @@ export class Screens {
   }
 
   /** Shop (GDD § 8.4): in the evening between the report and the next day, or from the office during the day. */
-  showShop(state: GameState, h: { buy(id: UpgradeId, material?: MaterialId): void; next(): void }): void {
+  showShop(state: GameState, h: { buy(id: UpgradeId, material?: MaterialId): void; buyMachine(kind: MachineKind): void; next(): void }): void {
     const day = state.phase === 'work';
     const t = fr.shop;
     const row = (u: UpgradeDef) => {
@@ -213,6 +226,15 @@ export class Screens {
           <div class="detail">${t.effects[u.id]}</div>${chore}</div>
         <div class="buy">${action}</div></div>`;
     };
+    const mt = fr.machines;
+    const machineRows = MACHINE_ORDER.map((k) => {
+      const d = MACHINES[k], n = machineCount(state, k), ok = canBuyMachine(state, k);
+      const chore = mt.chores[k] ? `<div class="detail chore">${t.chore(mt.chores[k])}</div>` : '';
+      return `<div class="shop-row">
+        <div><b>${mt.names[k]}</b>${n > 0 ? ` <span class="detail">${mt.owned(n)}</span>` : ''}
+          <div class="detail">${mt.effects[k]} <i>${mt.perDay(fr.eur0(d.dailyCost))}</i></div>${chore}</div>
+        <div class="buy"><button class="primary" data-machine="${k}" ${ok ? '' : 'disabled'}>${ok ? mt.buy(fr.eur0(d.price)) : `${t.noCash} (${fr.eur0(d.price)})`}</button></div></div>`;
+    }).join('');
     const growth = UPGRADES.filter((u) => u.group === 'growth').map(row).join('');
     const gear = UPGRADES.filter((u) => u.group === 'gear').map(row).join('');
     this.show(`
@@ -225,8 +247,12 @@ export class Screens {
       <h3>${t.gearTitle}</h3>
       <p class="help">${t.gearIntro}</p>
       ${gear}
-      <div class="footer"><span></span><button class="primary" data-act="next">${day ? t.back : t.next}</button></div>`);
+      <h3>${mt.title}</h3>
+      <p class="help">${mt.intro}<br>${mt.howTo}</p>
+      ${machineRows}
+      <div class="footer"><span></span><button class="primary" data-act="next">${day ? t.back : t.next}</button></div>`, day ? h.next : null);
     this.on('[data-buy]', (b) => h.buy(b.dataset.buy as UpgradeId, b.dataset.mat as MaterialId | undefined));
+    this.on('[data-machine]', (b) => h.buyMachine(b.dataset.machine as MachineKind));
     this.on('[data-act=next]', h.next);
   }
 

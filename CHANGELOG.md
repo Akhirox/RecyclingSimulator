@@ -2,6 +2,34 @@
 
 ## [Non publié] — v0.1 en cours
 
+### Robot, fin de journée, automatisation (troisième série de retours)
+- **Le joueur est un robot de tri** : bras mécaniques jaunes, articulations sombres, pinces à trois doigts, voyant vert.
+- **Plus de temps** : la journée va de 8 h à 19 h et dure environ 13 minutes réelles (au lieu de 10 pour 8 h–18 h). Il reste au moins 2 minutes réelles après la dernière arrivée.
+- **Compte à rebours** sous la barre du haut : « Fermeture dans m:ss », avec une barre qui se vide. Il passe à l'orange à 2:00 et au rouge clignotant à 1:00, avec un message à chaque palier.
+- **Échap ferme les menus** : l'ordinateur (retour au jeu) et la boutique ouverte depuis l'ordinateur (retour à l'ordinateur). La boutique du soir et le bilan restent à valider par leur bouton.
+- **Ligne de tri automatique** (boutique, section « Ligne de tri ») :
+  - trémie d'alimentation au sol (on y pousse les déchets au balai), avec une rampe et une barre de nivelage ;
+  - tapis droits et virages (à gauche ou à droite) ;
+  - aimant suspendu (acier) et trieuse optique réglable (alu, cuivre, acier ou tout-venant), chacun avec une goulotte au-dessus d'une benne ;
+  - pose avec F, emboîtement automatique des pièces (flèches cyan quand elles sont reliées), G pour inverser, X deux fois pour revendre à 50 % ;
+  - électricité et entretien de chaque pièce débités au bilan ;
+  - bouton de debug « ligne de tri » qui pose une ligne complète de démonstration avec ses bennes.
+- **Comportement des tapis** :
+  - les objets sont portés par un champ de vitesse (pas par le frottement), recentrés et tournés dans les virages ;
+  - les objets longs s'alignent dans le sens du tapis ;
+  - un séparateur pousse l'objet jusqu'à ce qu'il ait quitté le tapis ;
+  - un objet coincé reçoit des secousses de plus en plus fortes, puis traverse un instant les autres objets pour sortir du tas.
+- **Vérifié en simulation** (102 objets de tous types, un toutes les 1,5 s) : 98 à 100 % des objets sortent de la ligne, environ 98 % au bon endroit. 18 tests de logique sur les machines.
+
+### Décisions (robot, automatisation)
+- Pas de séparateur à courants de Foucault : la trieuse optique, réglable sur un matériau, couvre le même rôle et reste simple à comprendre.
+- Virages de 1,6 m de rayon : avec un rayon plus serré, les gros objets (canapé, matelas) se coinçaient.
+- Les objets sont déplacés par une vitesse imposée sur un tapis sans frottement : c'est stable et prévisible, alors qu'un tapis à frottement fait rouler et rebondir les objets.
+- Revente des machines à 50 %. Coût quotidien de 1 à 8 € par pièce.
+- Échap ne peut pas reprendre le pointeur de la souris (règle des navigateurs) : fermer un menu ramène au jeu, et un clic reprend la main.
+- Une ligne peut finir au-dessus de l'ouverture de la décharge : sa zone interdite est coupée au bord de la cour.
+- Chargé à fond (un objet toutes les 0,5 s), la ligne reste lente : un tas déborde de la trémie. C'est voulu : l'automatisation soulage, mais ne remplace pas complètement le tri à la main.
+
 ### Deuxième série de retours testeur
 - **Chute sous la carte corrigée** : en déplaçant une benne, la benne et sa fosse suivaient l'aperçu, et ses murs étaient coupés : si on se tenait à l'endroit visé, le sol disparaissait. Désormais, la benne ne bouge qu'au moment où on la pose, et l'aperçu est un volume translucide.
 - **Filet de sécurité** : un joueur tombé sous la carte revient au point de départ, un objet revient au-dessus de la zone de déchargement (il reste à traiter).

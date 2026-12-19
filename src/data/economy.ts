@@ -163,9 +163,13 @@ export const DROPOFF = {
 /** Day cycle (GDD § 3). Times in game minutes since midnight. */
 export const DAY = {
   startMin: 8 * 60,
-  endMin: 18 * 60,
-  /** Real duration of a day (s). */
-  realDurationS: 10 * 60,
+  /** Closing time: the last clients come by 16 h 30, the rest of the day is for clearing the site. */
+  endMin: 19 * 60,
+  /** Real duration of a day (s): 8 h → 19 h in 13 min 12 s (50 game minutes per real minute). */
+  realDurationS: 13.2 * 60,
+  /** The closing countdown turns orange, then red and blinking, under these real times (s). */
+  warnS: 120,
+  urgentS: 60,
 };
 
 export const COSTS = {

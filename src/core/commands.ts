@@ -1,5 +1,6 @@
 import type { UpgradeId } from '../data/shop';
 import type { MaterialId } from '../data/materials';
+import type { MachineKind } from '../data/machines';
 
 /**
  * Single entry point for player actions (GDD § 11). In solo, commands are executed locally;
@@ -14,6 +15,10 @@ export type Command =
   | { type: 'moveBin'; playerId: number; binId: string; x: number; z: number; rot: number }
   | { type: 'moveShelter'; playerId: number; x: number; z: number; rot: number }
   | { type: 'buyUpgrade'; playerId: number; upgrade: UpgradeId; material?: MaterialId }
+  | { type: 'buyMachine'; playerId: number; kind: MachineKind }
+  | { type: 'moveMachine'; playerId: number; machineId: string; x: number; z: number; rot: number; mirror: boolean }
+  | { type: 'sellMachine'; playerId: number; machineId: string }
+  | { type: 'setSorter'; playerId: number; machineId: string }
   | { type: 'placeOrder'; playerId: number; offerId: string }
   | { type: 'endDay'; playerId: number };
 

@@ -4,6 +4,7 @@ import { emptyMass, emptyLedger } from '../state/gameState';
 import { landfillCostToday, totalMass } from './containers';
 import { nightlyMarket, previewSale } from './market';
 import { drawOrders, drawSchedule, pendingRequests } from './requests';
+import { machinesDailyCost } from './machines';
 
 /** Game minutes per real second. */
 export const GAME_MIN_PER_S = (DAY.endMin - DAY.startMin) / DAY.realDurationS;
@@ -24,7 +25,12 @@ export function beginDay(state: GameState): void {
   state.orders = drawOrders(state);
 }
 
-/** Advances the clock. Returns true when the day is over (18 h). */
+/** Real seconds left before the forced closing (the clock is paused while a screen is open). */
+export function realSecondsLeft(state: GameState): number {
+  return Math.max(0, (DAY.endMin - state.clockMin) / GAME_MIN_PER_S);
+}
+
+/** Advances the clock. Returns true when the day is over (closing time). */
 export function advanceClock(state: GameState, dtS: number): boolean {
   if (state.phase !== 'work') return false;
   state.clockMin = Math.min(DAY.endMin, state.clockMin + dtS * GAME_MIN_PER_S);
@@ -71,6 +77,8 @@ export interface DayReport {
   landfillMetalKg: number;
   landfillCost: number;
   charges: number;
+  /** Electricity and upkeep of the sorting line. */
+  machineCost: number;
   impactBefore: number;
   impactAfter: number;
   fine: number;
@@ -98,13 +106,14 @@ export function closeDay(state: GameState, leftoverKg = 0): DayReport {
   const landfillMetalKg = landfillKg - state.landfill.today.waste;
   const landfillCost = landfillCostToday(state);
   const charges = COSTS.dailyCharges;
+  const machineCost = machinesDailyCost(state);
 
   const impactBefore = state.impact;
   const added = state.landfill.today.waste * ENVIRONMENT.impactPerKgWaste + landfillMetalKg * ENVIRONMENT.impactPerKgMetal;
   const impact = Math.min(ENVIRONMENT.closureAt, Math.max(0, impactBefore + added - ENVIRONMENT.dailyRecovery));
   const fine = impact > ENVIRONMENT.fineThreshold ? (impact - ENVIRONMENT.fineThreshold) * ENVIRONMENT.finePerPoint : 0;
 
-  state.money -= landfillCost + charges + fine;
+  state.money -= landfillCost + charges + machineCost + fine;
   state.impact = impact;
   state.landfill.today = emptyMass();
 
@@ -124,7 +133,7 @@ export function closeDay(state: GameState, leftoverKg = 0): DayReport {
     dropoffs: { ...state.ledger.dropoffs },
     cleared, clearedAtMin: cleared ? state.ledger.clearedAtMin : null,
     leftoverKg, leftoverPenalty: penalty, clearBonus: bonus, streak: state.streak,
-    salesTotal, landfillKg, landfillMetalKg, landfillCost, charges,
+    salesTotal, landfillKg, landfillMetalKg, landfillCost, charges, machineCost,
     impactBefore, impactAfter: impact, fine,
     endMoney: state.money,
     stockValue: state.bins.reduce((a, b) => a + previewSale(state.market, b).revenue, 0),

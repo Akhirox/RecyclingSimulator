@@ -7,7 +7,7 @@ import {
   makeClient, spawnArrivals, nextToUnload, startUnloading, finishUnloading, queuedCount, placeOrder, canOrder,
   dailyClientCount, accessOf, drawSchedule,
 } from '../src/systems/requests';
-import { beginDay, advanceClock, canEndDay, closeDay, startNextDay, isCleared, clearBonus } from '../src/systems/day';
+import { beginDay, advanceClock, canEndDay, closeDay, startNextDay, isCleared, clearBonus, realSecondsLeft, GAME_MIN_PER_S } from '../src/systems/day';
 import { deposit, LANDFILL_ID, recyclingRate } from '../src/systems/containers';
 import { MATERIALS } from '../src/data/materials';
 import { CATEGORIES, REQUESTS, DAY, COSTS, ENVIRONMENT, MARKET, SCHEDULE, ORDERS, DAY_GOAL, type CategoryId } from '../src/data/economy';
@@ -295,10 +295,17 @@ describe('day cycle and report', () => {
     expect(s.ledger.startMoney).toBe(s.money);
   });
 
-  it('ends the day at 18 h', () => {
+  it('ends the day at closing time, with a real-time countdown', () => {
     const s = fresh();
+    expect(realSecondsLeft(s)).toBeCloseTo(DAY.realDurationS);
     expect(advanceClock(s, DAY.realDurationS - 1)).toBe(false);
+    expect(realSecondsLeft(s)).toBeCloseTo(1);
     expect(advanceClock(s, 2)).toBe(true);
+    expect(realSecondsLeft(s)).toBe(0);
+  });
+
+  it('leaves at least two real minutes after the last scheduled arrival', () => {
+    expect((DAY.endMin - SCHEDULE.lastMin) / GAME_MIN_PER_S).toBeGreaterThanOrEqual(120);
   });
 
   it('impact recovers slowly and fines above 50', () => {

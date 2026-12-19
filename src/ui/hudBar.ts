@@ -1,7 +1,7 @@
 import { fr } from '../i18n/fr';
 import type { GameState } from '../state/gameState';
-import { formatClock } from '../systems/day';
-import { ENVIRONMENT } from '../data/economy';
+import { formatClock, realSecondsLeft } from '../systems/day';
+import { ENVIRONMENT, DAY } from '../data/economy';
 import { queuedCount } from '../systems/requests';
 import { payoutFactor } from '../systems/dropoffs';
 import { zoneLimitKg } from '../systems/shop';
@@ -13,6 +13,10 @@ export class HudBar {
   private readonly prompt: HTMLDivElement;
   private readonly toasts: HTMLDivElement;
   private readonly objectives: HTMLDivElement;
+  private readonly timer: HTMLDivElement;
+  private lastTimerKey = '';
+  /** Real seconds left at the last update, to announce the warnings once. */
+  private lastLeft = Infinity;
   private lastKey = '';
   private lastObjKey = '';
 
@@ -29,11 +33,15 @@ export class HudBar {
     this.objectives = document.createElement('div');
     this.objectives.className = 'hud-objectives hidden';
     root.appendChild(this.objectives);
+    this.timer = document.createElement('div');
+    this.timer.className = 'hud-timer hidden';
+    root.appendChild(this.timer);
   }
 
   setVisible(v: boolean): void {
     this.bar.classList.toggle('hidden', !v);
     this.objectives.classList.toggle('hidden', !v);
+    this.timer.classList.toggle('hidden', !v);
   }
 
   /** `wasteKg`: waste still on the site (the day's goal). */
@@ -49,6 +57,7 @@ export class HudBar {
       return `<span class="cell drop neg">${fr.dropoff.hudLate(n, Math.round((1 - payoutFactor(d, s.clockMin)) * 100))}</span>`;
     }).join('');
     this.updateGoal(s, wasteKg);
+    this.updateTimer(s);
     const key = `${drops}|${done}/${s.requests.length}|${Math.round(wasteKg)}|${s.day}|${Math.floor(s.clockMin)}|${Math.round(s.money * 100)}|${impact.toFixed(1)}|${fill.toFixed(3)}|${waiting}|${zone.toFixed(2)}`;
     if (key === this.lastKey) return;
     this.lastKey = key;
@@ -64,6 +73,25 @@ export class HudBar {
       <span class="cell gauge"><label>${zone >= 1 ? `<b class="neg">${fr.hud.zoneFull}</b>` : fr.hud.zone}</label><span class="track"><span class="fill" style="width:${(zone * 100).toFixed(0)}%;background:${zone >= 1 ? '#ff6b5b' : '#f2c230'}"></span></span></span>
       <span class="cell gauge"><label>${fr.hud.impact}</label><span class="track"><span class="fill" style="width:${impact}%;background:${impactColor}"></span><span class="mark" style="left:${ENVIRONMENT.fineThreshold}%"></span></span><span>${impact.toFixed(0)}</span></span>
       <span class="cell gauge"><label>${fr.hud.landfill}</label><span class="track"><span class="fill" style="width:${(fill * 100).toFixed(1)}%;background:#c9a27a"></span></span><span>${Math.round(fill * 100)} %</span></span>`;
+  }
+
+  /** Closing countdown (real time), under the top bar: orange, then red and blinking near the end. */
+  private updateTimer(s: GameState): void {
+    const left = realSecondsLeft(s);
+    if (s.phase === 'work') {
+      for (const t of [DAY.warnS, DAY.urgentS]) {
+        if (this.lastLeft > t && left <= t) this.toast(fr.toast.closingSoon(mmss(t)));
+      }
+    }
+    this.lastLeft = left;
+    const level = left <= DAY.urgentS ? 'urgent' : left <= DAY.warnS ? 'warn' : '';
+    const done = 1 - left / DAY.realDurationS;
+    const key = `${Math.ceil(left)}|${level}|${done.toFixed(3)}`;
+    if (key === this.lastTimerKey) return;
+    this.lastTimerKey = key;
+    this.timer.className = `hud-timer ${level} ${this.timer.classList.contains('hidden') ? 'hidden' : ''}`;
+    this.timer.innerHTML = `<span class="label">${fr.hud.closing}</span><span class="time">${mmss(Math.ceil(left))}</span>
+      <span class="track"><span class="fill" style="width:${(done * 100).toFixed(1)}%"></span></span>`;
   }
 
   /** The day's goal, top right. */
@@ -87,4 +115,10 @@ export class HudBar {
     setTimeout(() => t.classList.add('out'), 3200);
     setTimeout(() => t.remove(), 3800);
   }
+}
+
+/** Seconds as m:ss. */
+function mmss(sec: number): string {
+  const m = Math.floor(sec / 60), r = Math.floor(sec % 60);
+  return `${m}:${r.toString().padStart(2, '0')}`;
 }

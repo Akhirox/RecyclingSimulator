@@ -114,7 +114,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-f
 .hudbar .track .mark { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,0.7); }
 .prompt { position: absolute; left: 50%; top: calc(50% + 70px); transform: translateX(-50%); background: rgba(0,0,0,0.6);
   padding: 6px 12px; border-radius: 6px; font-weight: 600; }
-.toasts { position: absolute; top: 52px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.toasts { position: absolute; top: 100px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; }
 .toast { background: rgba(20, 26, 32, 0.85); border-left: 4px solid #f2c230; padding: 8px 14px; border-radius: 4px; font-weight: 600; transition: opacity 0.5s; }
 .toast.out { opacity: 0; }
 
@@ -176,3 +176,17 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font-f
 .shop-row .buy { text-align: right; }
 .shop-row .buy .acts { display: flex; gap: 6px; justify-content: flex-end; margin-top: 4px; }
 .shop-row.done { opacity: 0.6; }
+
+/* Closing countdown, under the top bar. */
+.hud-timer { position: absolute; top: 50px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+  background: rgba(0,0,0,0.6); padding: 6px 14px; border-radius: 8px; font-size: 15px; border: 2px solid transparent; }
+.hud-timer .label { opacity: 0.85; }
+.hud-timer .time { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 64px; text-align: center; }
+.hud-timer .track { position: relative; width: 120px; height: 8px; background: rgba(255,255,255,0.15); border-radius: 4px; overflow: hidden; }
+.hud-timer .track .fill { position: absolute; left: 0; top: 0; bottom: 0; background: #8ec5ff; }
+.hud-timer.warn { border-color: #f2a33a; }
+.hud-timer.warn .time { color: #f2a33a; }
+.hud-timer.warn .track .fill { background: #f2a33a; }
+.hud-timer.urgent { border-color: #ff5b4b; animation: pulse 0.8s ease-in-out infinite; }
+.hud-timer.urgent .time { color: #ff6b5b; }
+.hud-timer.urgent .track .fill { background: #ff5b4b; }

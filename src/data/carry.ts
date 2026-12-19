@@ -83,10 +83,11 @@ export const BROOM = {
 
 /** First-person hands (work gloves and jacket sleeves), in camera space: x right, y up, -z forward (m). */
 export const HANDS = {
-  gloveColor: 0xd9822b,
-  cuffColor: 0x8c4f1c,
-  sleeveColor: 0x2d4f73,
-  bandColor: 0x9fa7ad,
+  /** The player is a sorting robot: painted forearms, dark joints, steel grippers with dark tips. */
+  armColor: 0xe0a21c,
+  jointColor: 0x2b2f35,
+  gripperColor: 0x9ea7b0,
+  tipColor: 0x3a3f46,
   /** Resting hands, low in the view, and the shoulders the forearms point to. */
   rest: { x: 0.26, y: -0.33, z: -0.56 },
   shoulder: { x: 0.2, y: -0.3, z: 0.08 },
