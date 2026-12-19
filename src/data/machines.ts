@@ -9,7 +9,7 @@ import type { MaterialId } from './materials';
  * systems/machines.ts), not by friction: the belt surfaces themselves are frictionless.
  */
 
-export type MachineKind = 'feeder' | 'belt' | 'corner' | 'magnet' | 'sorter';
+export type MachineKind = 'receiver' | 'feeder' | 'belt' | 'corner' | 'magnet' | 'sorter';
 
 export interface MachineDef {
   kind: MachineKind;
@@ -30,6 +30,9 @@ export interface MachineDef {
 }
 
 export const MACHINES: Record<MachineKind, MachineDef> = {
+  // Receiving floor: covers the unloading zone (vehicles dump onto it), funnels into one belt's width and climbs to the
+  // line's height. Only one spot: the unloading zone, flow toward the yard (−Z). See LINE.receiver.
+  receiver: { kind: 'receiver', price: 3200, dailyCost: 10, length: 13.4, left: 4.5, right: 4.5, mirrorable: false },
   feeder: { kind: 'feeder', price: 700, dailyCost: 4, length: 6, left: 1.35, right: 1.35, mirrorable: false },
   belt: { kind: 'belt', price: 150, dailyCost: 1, length: 3, left: 0.8, right: 0.8, mirrorable: false },
   // A quarter circle of radius LINE.cornerRadius: from its input (middle of the back edge) to its output on the right.
@@ -40,7 +43,7 @@ export const MACHINES: Record<MachineKind, MachineDef> = {
 };
 
 /** Order in the shop. */
-export const MACHINE_ORDER: MachineKind[] = ['feeder', 'belt', 'corner', 'magnet', 'sorter'];
+export const MACHINE_ORDER: MachineKind[] = ['receiver', 'feeder', 'belt', 'corner', 'magnet', 'sorter'];
 
 /** What the optical sorter can be set to eject, in the order E cycles through. */
 export const SORTER_TARGETS: MaterialId[] = ['steel', 'aluminium', 'copper', 'waste'];
@@ -97,6 +100,34 @@ export const LINE = {
    */
   levelerHeight: 0.95,
   levelerAt: 0.5,
+  /**
+   * Receiving floor (u from its back edge): a slow moving floor at `floorHeight` under the unloading zone, then a
+   * funnel whose walls close in to the feeder's width while the floor speeds up to the belt speed (items spread out
+   * along the flow as they squeeze together), then an incline up to the belt height with a leveling bar.
+   */
+  receiver: {
+    floorLength: 7.6,
+    funnelLength: 2.4,
+    floorWidth: 8.6,
+    floorHeight: 0.15,
+    floorSpeed: 0.35,
+    /** Sideways drift toward the middle on the floor, as a share of the floor speed at the edge. */
+    floorDrift: 0.25,
+    /** Items close in a bit faster than the funnel's walls (1 = exactly as fast). */
+    funnelSqueeze: 1.3,
+    sideWallHeight: 0.45,
+    /**
+     * Level sensor: with this many items or more in the funnel and on the incline, the floor stops; it starts again
+     * once they are down to `resumeAt`. The line gets a steady trickle instead of a wave that spills off the belt.
+     */
+    throatCap: 4,
+    resumeAt: 2,
+  },
+  /**
+   * Incline (feeder and receiver): items close in toward the middle as they climb, to at most this far off the
+   * center line at the top, so they enter the next belt between its rails.
+   */
+  inclineTopHalf: 0.35,
   /** Separators: items are ejected when their center is within ± this (m) of the piece's middle. */
   ejectZone: 0.6,
   /** Eject velocity (m/s): sideways toward the chute and upwards. */
@@ -138,13 +169,18 @@ export const LINE = {
   jamGhostS: 1.5,
   /** Magnetic snap when placing: a piece's input is pulled onto another's output closer than this (m). */
   snapDistance: 1.2,
-  /** Share of the price paid back when a machine is sold. */
+  /** Share of the price paid back when a machine in the inventory is sold. */
   resaleFactor: 0.5,
   /**
    * Machines may reach the landfill's rail (x of its yard-side face), so that a line can end over the pit:
    * the landfill's no-build area is cut back to it for them.
    */
   landfillEdgeX: -12.85,
+  /**
+   * Over the landfill's opening (and only there: elsewhere its rail stands in the way), a piece may overhang the pit
+   * by up to this much (m), so that a line of 3 m belts can end over it without being aligned to the centimeter.
+   */
+  landfillOverhang: 1.5,
   colors: {
     frame: 0x3e6d8c,
     belt: 0x24272b,

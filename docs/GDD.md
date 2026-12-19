@@ -276,10 +276,13 @@ La boutique (section « Équipement ») s'ouvre le soir après le bilan, et auss
 
 ### 8.5 Ligne de tri automatique (livrée)
 
-Achat à la boutique (section « Ligne de tri »), livraison dans la cour, pose avec F comme une benne. Chaque pièce coûte de l'électricité et de l'entretien chaque jour, débités au bilan. Revente à 50 % du prix (X deux fois en déplaçant la pièce).
+Achat à la boutique (onglet « Ligne de tri »). **Les pièces achetées vont dans l'inventaire** (barre du bas de l'écran, une case par type de pièce, touches 1 à 6). Une touche sort une pièce de l'inventaire et montre son fantôme : clic gauche pour la poser, molette pour tourner, G pour l'inverser, clic droit (ou la même touche) pour annuler. Tant qu'il en reste en stock, la pose continue (une rangée de tapis se pose d'affilée). **X sur une pièce posée la range dans l'inventaire** ; F la déplace. Seules les pièces posées coûtent de l'électricité et de l'entretien chaque jour, débités au bilan. Une pièce en stock se revend à 50 % depuis la boutique.
+
+**Plateau de réception** (3 200 €, 10 €/jour) : un fond mouvant de 8,6 × 7,6 m qui couvre la zone de déchargement. Les véhicules vident leur chargement directement dessus. Il avance doucement (0,35 m/s), resserre les objets dans un entonnoir puis les monte sur un seul tapis à 1,1 m. Un **détecteur de niveau** arrête le fond quand l'entonnoir contient 4 objets ou plus, et le relance à 2 : la ligne reçoit un filet régulier au lieu d'une vague (voyant vert : marche, orange : attente). Une seule place possible, la zone de déchargement ; le joueur qui se trouve dessus à la pose est remonté au-dessus. La trémie reste une deuxième entrée, pour les tas poussés au balai.
 
 | Pièce | Prix | €/jour | Rôle |
 |---|---|---|---|
+| Plateau de réception | 3 200 € | 10 | Sur la zone de déchargement ; envoie tout sur un seul tapis (voir plus haut). |
 | Trémie d'alimentation | 700 € | 4 | Bouche au sol (2,4 m de large) où l'on pousse les déchets au balai ; une rampe les monte sur le tapis à 1,1 m. Une barre de nivelage ne laisse passer qu'une couche. |
 | Tapis droit | 150 € | 1 | 3 m. |
 | Virage | 250 € | 1 | Quart de tour de 1,6 m de rayon, à gauche ou à droite (G). |
@@ -288,11 +291,12 @@ Achat à la boutique (section « Ligne de tri »), livraison dans la cour, pose 
 
 **Règles** :
 - Les pièces s'emboîtent : posée à moins de 1,2 m de la sortie d'une autre, dans le même sens, une pièce s'aligne exactement (flèches cyan). La sortie d'une pièce non reliée fait tomber les objets au sol.
-- Les séparateurs ont une goulotte d'un côté, qui dépasse au-dessus d'une benne placée contre elle. On met une benne sous chaque goulotte, et le bout de la ligne au-dessus de l'ouverture de la décharge ou d'une benne.
+- Les séparateurs ont une goulotte d'un côté, qui dépasse au-dessus d'une benne placée contre elle. On met une benne sous chaque goulotte, et le bout de la ligne au-dessus de l'ouverture de la décharge (une pièce peut dépasser de 1,5 m au-dessus du fossé) ou d'une benne.
+- Sur les rampes (trémie, plateau), les objets se resserrent vers le milieu en montant, pour entrer sur le tapis suivant entre ses rebords.
 - Les objets sont portés par le tapis (vitesse 0,9 m/s) et recentrés. Les objets longs s'alignent dans le sens du tapis. Un objet coincé reçoit une petite secousse, de plus en plus forte ; s'il reste coincé, il traverse un instant les autres objets pour sortir du tas.
 - Le debug (F3) a un bouton « ligne de tri » qui pose une ligne complète de démonstration avec ses bennes.
 
-**Mesuré en simulation** (ligne de démonstration, 102 objets de tous les types, un toutes les 1,5 s) : 98 à 100 % des objets sortent de la ligne, et environ 98 % arrivent au bon endroit. Les erreurs restantes viennent surtout des objets très longs (échelle, 2 m) qui chevauchent une goulotte.
+**Mesuré en simulation** (ligne de démonstration avec plateau : 4 chargements vidés sur le plateau, 193 objets) : 192 objets traités, 2 au mauvais endroit (99 %). Un chargement de 50 objets est traité à 90 % en 3 minutes de jeu environ.
 
 **Plus tard** : broyeur, presse à balles, établi de démontage, employés, séparateur pour les objets mélangés.
 
@@ -310,7 +314,9 @@ Achat à la boutique (section « Ligne de tri »), livraison dans la cour, pose 
 | Sortir / ranger le grand balai (clic gauche maintenu : au sol) | R |
 | Interagir (bureau, boutons), régler une trieuse optique | E |
 | Déplacer une benne, le préau ou une machine | F |
-| En déplaçant une machine : l'inverser / la revendre | G / X (deux fois) |
+| Sortir une machine de l'inventaire pour la poser | 1 à 6 |
+| En posant une machine : l'inverser | G |
+| Ranger la machine visée dans l'inventaire | X |
 | Debug | F3 |
 | Pause, ou fermer le menu ouvert (ordinateur, boutique) | Échap |
 
@@ -336,6 +342,8 @@ Un réticule au centre de l'écran affiche le nom de l'objet visé, sa masse et 
 - Une lumière directionnelle chaude, une lumière d'ambiance et des ombres simples.
 - Le terrain : une cour bétonnée, des bennes que l'on place où l'on veut, des emplacements pour les bennes déposées, une zone de déchargement marquée au sol, la fosse de décharge, le bureau (cabane de chantier avec écran).
 - Retours visuels et sonores : un petit « pop » de texte quand un objet entre dans une benne (« +6 kg cuivre »), des sons d'impact métalliques et sourds. *(Les sons sont générés ou libres de droits ; la WebAudio API suffit en v0.1.)*
+
+**Interface** (refonte de la quatrième série) : un habillage de jeu de simulation industriel, pas de site web. Police condensée du système (Bahnschrift, sinon Arial Narrow), majuscules espacées, jaune de sécurité sur fond anthracite, angles coupés, bandes de signalisation jaunes et noires. En jeu : jour et heure en haut à gauche avec le compte à rebours, argent et objectif en haut à droite, jauges segmentées en bas à gauche (véhicules, zone, impact, décharge), inventaire au centre en bas, touches dessinées comme des touches de clavier. L'ordinateur et la boutique sont des fenêtres à onglets (Site / Ventes / Commandes ; Ligne de tri / Équipement / Développer le centre). Le bilan est un livre de comptes avec un verdict. Toujours sans fichier externe : icônes en SVG dans le code.
 
 ## 11. Architecture technique (rappel)
 
@@ -444,6 +452,11 @@ Chaque étape doit rester jouable et testable.
 - [x] Journée jusqu'à 19 h (13 min réelles) et compte à rebours visible
 - [x] Échap ferme l'ordinateur et la boutique
 - [x] Ligne de tri : trémie, tapis, virages, aimant, trieuse optique (§ 8.5)
+
+**Quatrième série : plateau, inventaire, interface**
+- [x] Plateau de réception sur la zone de déchargement, avec détecteur de niveau (§ 8.5)
+- [x] Inventaire des machines (touches 1 à 6, X pour ranger)
+- [x] Refonte de l'interface façon jeu de simulation (§ 10)
 
 ### v0.2 — Progression et élimination
 - ~~Boutique du soir et premières machines : chariot, benne supplémentaire, aimant + convoyeur~~ (aimant et convoyeur livrés avec la ligne de tri)

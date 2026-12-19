@@ -1,7 +1,7 @@
 import { WORLD } from '../data/world';
 import type { GameState } from '../state/gameState';
 // Circular with machines.ts, but only used inside functions.
-import { machineFootprints, machineFootprint } from './machines';
+import { machineFootprints } from './machines';
 
 /** Yard layout rules (GDD § 3.4): pure, no three.js. */
 
@@ -76,7 +76,7 @@ export function canPlaceBin(state: GameState, binId: string, x: number, z: numbe
 /** The shelter's roof stays off reserved areas; its posts must not stand on a bin (bins can go under the roof). */
 export function canPlaceShelter(state: GameState, x: number, z: number, rot: number): boolean {
   if (!inYard(shelterFootprint(x, z, rot))) return false;
-  const bins = [...state.bins.map((b) => binFootprint(b.x, b.z, b.rot)), ...state.machines.map((m) => machineFootprint(m.kind, m.x, m.z, m.rot, m.mirror, true))];
+  const bins = [...state.bins.map((b) => binFootprint(b.x, b.z, b.rot)), ...machineFootprints(state, undefined, true)];
   return shelterPosts(x, z, rot).every((p) => bins.every((b) => !overlaps(p, b)));
 }
 

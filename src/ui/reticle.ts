@@ -2,6 +2,7 @@ import { fr } from '../i18n/fr';
 import { MATERIALS } from '../data/materials';
 import type { ItemDef } from '../data/items';
 import { canCarry } from '../systems/carry';
+import { promptHtml, esc } from './kit';
 
 /** Label under the crosshair: name, mass, material, outlined with the material color (GDD § 9). */
 export class Reticle {
@@ -46,11 +47,11 @@ export class Reticle {
     const color = `#${MATERIALS[def.material].color.toString(16).padStart(6, '0')}`;
     const heavy = !canCarry(def.massKg);
     const hint = held ? fr.carry.heldHint : heavy ? fr.carry.tooHeavy : fr.carry.grabHint;
-    this.el.style.borderColor = color;
+    this.el.style.borderLeftColor = color;
     this.el.innerHTML =
-      `<div class="name">${fr.items[def.id]}</div>` +
+      `<div class="name">${esc(fr.items[def.id])}</div>` +
       `<div class="meta"><span class="swatch" style="background:${color}"></span>${fr.materials[def.material]} · ${fr.kg(def.massKg)}</div>` +
-      `<div class="hint${heavy && !held ? ' warn' : ''}">${hint}</div>`;
+      `<div class="hint${heavy && !held ? ' warn' : ''}">${heavy && !held ? esc(hint) : promptHtml(hint)}</div>`;
     this.el.classList.remove('hidden');
   }
 }

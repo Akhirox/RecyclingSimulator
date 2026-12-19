@@ -37,19 +37,32 @@ export class ConveyorSystem {
   private readonly ejecting = new Map<number, { f: MachineFrame; until: number }>();
   /** Where each carried item was at the start of its jam window. */
   private readonly track = new Map<number, Track>();
-  private readonly s: BeltSample = { ax: 0, ay: 0, az: 0, lx: 0, lz: 0, offset: 0, surfaceY: 0, u: 0, inEjectZone: false, yawRate: 0 };
+  private readonly s: BeltSample = { ax: 0, ay: 0, az: 0, lx: 0, lz: 0, offset: 0, surfaceY: 0, u: 0, inEjectZone: false, speed: 0, latTarget: 0, guard: true, yawRate: 0 };
   /** Items passing through the others to get out of a jam, until this time. */
   private readonly ghosts = new Map<number, number>();
   /** Long axis of each kind of item, in its own frame (null: no clear long side). */
   private readonly axes = new Map<string, THREE.Vector3 | null>();
   /** For the debug panel. */
   readonly stats = { carried: 0, ejected: 0, jams: 0 };
+  /** Receiving floors: items counted in the funnel and incline this step, and whether the floor runs. */
+  private readonly throat = new Map<string, number>();
+  private readonly floorOn = new Map<string, boolean>();
 
   constructor(private readonly items: ItemManager, private readonly heldItem: () => Item | null) {}
 
   /** After the pieces changed. */
   setMachines(state: GameState): void {
     this.frames = state.machines.map(machineFrame);
+    for (const id of [...this.throat.keys()]) if (!state.machines.some((m) => m.id === id)) {
+      this.throat.delete(id);
+      this.floorOn.delete(id);
+    }
+    for (const m of state.machines) if (m.kind === 'receiver' && !this.throat.has(m.id)) this.throat.set(m.id, 0);
+  }
+
+  /** Whether this receiving floor runs (its level sensor sees room in the funnel). */
+  floorRunning(id: string): boolean {
+    return this.floorOn.get(id) ?? true;
   }
 
   get pieceCount(): number {
@@ -63,6 +76,13 @@ export class ConveyorSystem {
     const held = this.heldItem();
     const s = this.s;
     this.restoreGhosts(held);
+    // Level sensors of the receiving floors (last step's count), with hysteresis.
+    for (const [id, n] of this.throat) {
+      const on = this.floorOn.get(id) ?? true;
+      const R = LINE.receiver;
+      this.floorOn.set(id, on ? n < R.throatCap : n <= R.resumeAt);
+      this.throat.set(id, 0);
+    }
     for (const it of this.items.all()) {
       if (it === held) {
         this.ejecting.delete(it.id);
@@ -91,6 +111,14 @@ export class ConveyorSystem {
       }
       this.stats.carried++;
       const body = it.body;
+      if (frame.m.kind === 'receiver') {
+        if (s.guard) this.throat.set(frame.m.id, (this.throat.get(frame.m.id) ?? 0) + 1);
+        else if (!(this.floorOn.get(frame.m.id) ?? true)) {
+          // Floor stopped: the item rests on it.
+          s.speed = 0;
+          s.latTarget = 0;
+        }
+      }
       if (s.inEjectZone && ejects(frame.m, it.def.material)) {
         const d = ejectDirection(frame);
         body.setLinvel({ x: d.x * LINE.ejectSide + s.ax * 0.3, y: LINE.ejectUp, z: d.z * LINE.ejectSide + s.az * 0.3 }, true);
@@ -110,7 +138,8 @@ export class ConveyorSystem {
         az = _v.z;
       }
       body.setAngvel({ x: w.x, y: beltYawRate(s, w.y, ax, az), z: w.z }, true);
-      this.guardJam(it, p);
+      if (s.guard) this.guardJam(it, p);
+      else this.track.delete(it.id);
     }
     // Forget items that left the world (counted in a bin, despawned).
     if (++this.steps % 120 === 0 && this.freeUntil.size + this.track.size + this.ejecting.size > 0) {
@@ -227,6 +256,15 @@ export class ConveyorSystem {
       if (p.x < b.x0 || p.x > b.x1 || p.z < b.z0 || p.z > b.z1) continue;
       // Height of the piece's top under the item: the feeder's mouth is the ground itself.
       let top = LINE.beltHeight;
+      if (m.kind === 'receiver') {
+        const dx = p.x - m.x, dz = p.z - m.z;
+        const t = dx * f.c - dz * f.s + L / 2;
+        const R = LINE.receiver, t0 = R.floorLength + R.funnelLength;
+        top = t <= t0 ? R.floorHeight : R.floorHeight + ((t - t0) / (L - t0)) * (LINE.beltHeight - R.floorHeight);
+        if (p.y > top + 0.4) continue;
+        it.body.setTranslation({ x: p.x, y: p.y + top + 0.1, z: p.z }, true);
+        continue;
+      }
       if (m.kind === 'feeder') {
         const dx = p.x - m.x, dz = p.z - m.z;
         const u = dx * f.c - dz * f.s;

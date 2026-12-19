@@ -2,6 +2,23 @@
 
 ## [Non publié] — v0.1 en cours
 
+### Plateau de réception, inventaire, nouvelle interface (quatrième série de retours)
+- **Plateau de réception** (boutique, 3 200 €) : un grand fond mouvant posé sur la zone de déchargement. Les véhicules vident dessus, il avance doucement, resserre tout dans un entonnoir et le monte sur un seul tapis. Plus besoin de poser les objets un par un sur la ligne.
+  - Un détecteur de niveau arrête le fond quand l'entonnoir est plein et le relance quand il se vide : la ligne reçoit un filet régulier. Voyant vert en marche, orange en attente.
+  - Sur les rampes, les objets se resserrent vers le milieu en montant.
+  - La ligne de démonstration du debug part maintenant du plateau.
+- **Inventaire** : les machines achetées arrivent dans une barre en bas de l'écran (une case par type, avec le nombre). Touches 1 à 6 pour en sortir une et la poser, X sur une machine posée pour la ranger. Une rangée de tapis se pose d'affilée tant qu'il en reste en stock.
+- **Nouvelle interface** façon jeu de simulation : police condensée, jaune de sécurité, angles coupés, bandes de signalisation, touches dessinées en touches de clavier, jauges segmentées. L'ordinateur et la boutique deviennent des fenêtres à onglets, le bilan un livre de comptes avec un verdict, l'écran titre un vrai menu avec les commandes.
+- **Vérifié en simulation** : 4 chargements vidés sur le plateau de la ligne de démonstration (193 objets) : 192 traités, 2 au mauvais endroit. Sans le détecteur de niveau, la ligne débordait (14 erreurs, 9 objets perdus). Pose, pose en série et rangement testés dans le navigateur. 82 tests.
+
+### Décisions (plateau, inventaire, interface)
+- Le plateau a une seule place possible, la zone de déchargement : il est fait pour elle, et cela évite de gérer des véhicules qui vident ailleurs.
+- L'inventaire ne contient que les machines. Bennes et préau se déplacent toujours avec F.
+- X range une machine au lieu de la revendre ; la revente (50 %) se fait depuis la boutique, pour une pièce en stock.
+- Une pièce peut dépasser de 1,5 m au-dessus du fossé de la décharge, pour qu'une ligne de tapis de 3 m puisse y finir sans alignement au centimètre.
+- Le fond du plateau n'a pas de secousses anti-blocage : c'est une file d'attente, pas un tapis.
+- Police : Bahnschrift (fournie avec Windows), sinon une police condensée du système. Aucune police téléchargée.
+
 ### Robot, fin de journée, automatisation (troisième série de retours)
 - **Le joueur est un robot de tri** : bras mécaniques jaunes, articulations sombres, pinces à trois doigts, voyant vert.
 - **Plus de temps** : la journée va de 8 h à 19 h et dure environ 13 minutes réelles (au lieu de 10 pour 8 h–18 h). Il reste au moins 2 minutes réelles après la dernière arrivée.

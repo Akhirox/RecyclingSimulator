@@ -54,6 +54,34 @@ function beltTexture(): THREE.CanvasTexture {
   return t;
 }
 
+/** Receiving floor: steel slats across the flow, worn and dented, running slowly toward +u. */
+function slatTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#5b6067';
+  g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 4; i++) {
+    const x = i * 32;
+    const grad = g.createLinearGradient(x, 0, x + 32, 0);
+    grad.addColorStop(0, '#6e747b');
+    grad.addColorStop(0.8, '#555a60');
+    grad.addColorStop(1, '#2c2f33');
+    g.fillStyle = grad;
+    g.fillRect(x, 0, 32, 128);
+  }
+  for (let i = 0; i < 500; i++) {
+    g.fillStyle = Math.random() < 0.5 ? `rgba(0,0,0,${Math.random() * 0.18})` : `rgba(190,120,60,${Math.random() * 0.12})`;
+    g.fillRect(Math.random() * 128, Math.random() * 128, 1 + Math.random() * 3, 1 + Math.random() * 3);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
 export class MachineField {
   private readonly built = new Map<string, Built>();
   private readonly byCollider = new Map<number, string>();
@@ -62,8 +90,16 @@ export class MachineField {
   /** Meters per belt texture repeat. */
   private readonly tile = 0.5;
 
+  private readonly slatTex = slatTexture();
+  /** The receiving floor's running light: green while the floor runs, orange while its level sensor stops it. */
+  private readonly lampMat = new THREE.MeshStandardMaterial({ color: 0x45e06a, emissive: 0x45e06a, emissiveIntensity: 1.2 });
+  private readonly slatMat: THREE.MeshStandardMaterial;
+  /** Meters per slat texture repeat (4 slats). */
+  private readonly slatTile = 1.2;
+
   constructor(private readonly scene: THREE.Scene, private readonly physics: PhysicsWorld) {
     this.beltMat = new THREE.MeshStandardMaterial({ map: this.beltTex, roughness: 0.9, metalness: 0 });
+    this.slatMat = new THREE.MeshStandardMaterial({ map: this.slatTex, roughness: 0.55, metalness: 0.5 });
   }
 
   /** The machine a collider belongs to. */
@@ -88,9 +124,15 @@ export class MachineField {
     return changed;
   }
 
-  /** Per rendered frame while playing: the belts run. */
-  frameUpdate(dt: number): void {
+  /** Per rendered frame while playing: the belts run; the receiving floor only while its sensor lets it. */
+  frameUpdate(dt: number, floorRunning: boolean): void {
     this.beltTex.offset.x -= (LINE.speed * dt) / this.tile;
+    if (floorRunning) this.slatTex.offset.x -= (LINE.receiver.floorSpeed * dt) / this.slatTile;
+    const c = floorRunning ? 0x45e06a : 0xff9a2e;
+    if (this.lampMat.color.getHex() !== c) {
+      this.lampMat.color.setHex(c);
+      this.lampMat.emissive.setHex(c);
+    }
   }
 
   private destroy(id: string): void {
@@ -140,6 +182,9 @@ export class MachineField {
         break;
       case 'feeder':
         this.feeder(ctx, L);
+        break;
+      case 'receiver':
+        this.receiver(ctx, L);
         break;
     }
     this.built.set(m.id, { sig, group, body });
@@ -249,40 +294,82 @@ export class MachineField {
 
   /** Feeder: a flat mouth on the ground between yellow walls, then an incline up to the belt height. */
   private feeder(c: PartContext, L: number): void {
-    const u0 = -L / 2 + LINE.feederMouth;
-    const run = L / 2 - u0;
-    const a = Math.atan2(H, run);
-    const len = Math.hypot(run, H);
     const half = LINE.feederMouthWidth / 2;
     const wallH = LINE.feederWallHeight;
     // Mouth: a moving surface painted on the ground (no collider: the ground carries the items).
     c.plane(-L / 2 + LINE.feederMouth / 2, 0.012, 0, LINE.feederMouth, LINE.feederMouthWidth, this.beltMat, this.tile);
     c.box(-L / 2 + 0.04, 0.01, 0, 0.08, 0.02, LINE.feederMouthWidth, 0xe8c22a, { collider: false });
-    // Incline: a frictionless slab, its top surface through (u0, 0) and (L/2, H).
-    const nU = -Math.sin(a), nY = Math.cos(a);
-    const cu = (u0 + L / 2) / 2, cy = H / 2;
-    c.box(cu - nU * 0.07, cy - nY * 0.07, 0, len, 0.14, LINE.feederMouthWidth, C.chute, { friction: 0, pitch: a, surface: 'paint' });
-    c.plane(cu + nU * 0.004, cy + nY * 0.004, 0, len, LINE.beltWidth + 0.2, this.beltMat, this.tile, false, a);
-    // Walls: along the mouth on the ground, then along the incline.
     for (const v of [-1, 1]) {
       const wv = v * (half + 0.05);
       c.box(-L / 2 + LINE.feederMouth / 2, wallH / 2, wv, LINE.feederMouth, wallH, 0.1, C.feeder, { friction: 0.1, surface: 'paint' });
+      // Hazard stripes on the mouth's walls.
+      c.box(-L / 2 + 0.06, wallH / 2, wv, 0.12, wallH + 0.01, 0.11, 0x1d1f22, { collider: false });
+    }
+    this.incline(c, -L / 2 + LINE.feederMouth, 0, L / 2);
+  }
+
+  /**
+   * Incline from (u0, y0) up to the belt height at u1, as wide as the feeder's mouth: frictionless slab, belt, walls,
+   * legs, leveling bar and the top roller.
+   */
+  private incline(c: PartContext, u0: number, y0: number, u1: number): void {
+    const run = u1 - u0, rise = H - y0;
+    const a = Math.atan2(rise, run);
+    const len = Math.hypot(run, rise);
+    const half = LINE.feederMouthWidth / 2;
+    const wallH = LINE.feederWallHeight;
+    const nU = -Math.sin(a), nY = Math.cos(a);
+    const cu = (u0 + u1) / 2, cy = (y0 + H) / 2;
+    const yAt = (u: number) => y0 + ((u - u0) / run) * rise;
+    // Slab: its top surface through (u0, y0) and (u1, H).
+    c.box(cu - nU * 0.07, cy - nY * 0.07, 0, len, 0.14, LINE.feederMouthWidth, C.chute, { friction: 0, pitch: a, surface: 'paint' });
+    c.plane(cu + nU * 0.004, cy + nY * 0.004, 0, len, LINE.beltWidth + 0.2, this.beltMat, this.tile, false, a);
+    for (const v of [-1, 1]) {
+      const wv = v * (half + 0.05);
       c.box(cu + nU * (wallH / 2 - 0.07), cy + nY * (wallH / 2 - 0.07), wv, len, wallH + 0.14, 0.1, C.feeder, { friction: 0.1, pitch: a, surface: 'paint' });
-      // Legs under the top end and the middle of the incline.
-      for (const u of [L / 2 - 0.2, cu + 0.3]) {
-        const top = ((u - u0) / run) * H;
+      for (const u of [u1 - 0.2, cu + 0.3]) {
+        const top = yAt(u);
         c.box(u, top / 2, wv, 0.1, top, 0.1, C.leg, { surface: 'paint' });
       }
     }
     // Leveling bar (yellow and black) across the incline, on two posts.
     const lu = u0 + LINE.levelerAt;
-    const ly = ((lu - u0) / run) * H + LINE.levelerHeight + 0.08;
+    const ly = yAt(lu) + LINE.levelerHeight + 0.08;
     c.box(lu, ly, 0, 0.12, 0.16, LINE.feederMouthWidth + 0.2, 0xe8c22a, { friction: 0.1 });
     for (let k = -2; k <= 2; k++) c.box(lu, ly, k * 0.5, 0.125, 0.165, 0.2, 0x1d1f22, { collider: false });
     for (const v of [-1, 1]) c.box(lu, ly / 2, v * (half + 0.08), 0.08, ly + 0.08, 0.08, C.leg, { surface: 'paint' });
-    // Hazard stripes on the mouth's walls, and the top roller.
-    for (const v of [-1, 1]) c.box(-L / 2 + 0.06, wallH / 2, v * (half + 0.05), 0.12, wallH + 0.01, 0.11, 0x1d1f22, { collider: false });
-    c.cylinderX(L / 2 - 0.06, H - 0.07, 0, 0.07, LINE.beltWidth + 0.2, C.roller);
+    c.cylinderX(u1 - 0.06, H - 0.07, 0, 0.07, LINE.beltWidth + 0.2, C.roller);
+  }
+
+  /**
+   * Receiving floor: a wide slatted floor on the unloading zone (open on the vehicles' side), side walls, a funnel
+   * whose walls close in to the feeder's width, then the feeder's incline up to the belt height.
+   */
+  private receiver(c: PartContext, L: number): void {
+    const R = LINE.receiver;
+    const fh = R.floorHeight, W = R.floorWidth, fl = R.floorLength, fn = R.funnelLength;
+    const u0 = -L / 2, uf = u0 + fl, uk = uf + fn;
+    const mouthHalf = LINE.feederMouthWidth / 2;
+    // Deck under the floor and the funnel (frictionless: the field moves the items), and the slats on top.
+    c.box(u0 + (fl + fn) / 2, fh / 2, 0, fl + fn, fh, W + 0.2, C.leg, { friction: 0, surface: 'paint' });
+    c.plane(u0 + (fl + fn) / 2, fh + 0.004, 0, fl + fn, W, this.slatMat, this.slatTile);
+    // Hazard edge on the vehicles' side (open: items are dumped over it).
+    c.box(u0 + 0.06, fh + 0.006, 0, 0.12, 0.012, W + 0.2, 0xe8c22a, { collider: false });
+    for (let k = -8; k <= 8; k += 2) c.box(u0 + 0.06, fh + 0.008, k * 0.25 * W / 4.25, 0.125, 0.012, 0.25, 0x1d1f22, { collider: false });
+    // Side walls along the floor, then the funnel's slanted walls.
+    const h = R.sideWallHeight, fwH = LINE.feederWallHeight;
+    for (const v of [-1, 1]) {
+      c.box(u0 + fl / 2, fh + h / 2, v * (W / 2 + 0.05), fl, h, 0.1, C.feeder, { friction: 0.1, surface: 'paint' });
+      c.wallSegment(uf, v * (W / 2 + 0.05), uk, v * (mouthHalf + 0.05), fh, fwH, C.feeder);
+      // Posts at the corners.
+      for (const u of [u0 + 0.1, uf]) c.box(u, (fh + h + 0.1) / 2, v * (W / 2 + 0.05), 0.14, fh + h + 0.1, 0.14, 0x1d1f22, { surface: 'paint' });
+    }
+    // Control box with its running light, on the funnel's left.
+    c.box(uk - 0.3, 0.6, -(mouthHalf + 0.7), 0.4, 1.2, 0.35, C.frame, { surface: 'paint' });
+    const lamp = c.box(uk - 0.3, 1.05, -(mouthHalf + 0.52), 0.12, 0.12, 0.02, 0x45e06a, { collider: false });
+    lamp.material = this.lampMat;
+    c.sign(uk - 0.3, 0.75, -(mouthHalf + 0.7) + 0.18, 0.36, 0.2, fr.machines.receiverSign, C.frame, 1);
+    this.incline(c, uk, fh, L / 2);
   }
 }
 
@@ -328,7 +415,7 @@ class PartContext {
     readonly onCollider: (handle: number) => void,
   ) {}
 
-  box(u: number, y: number, v: number, lu: number, ly: number, lv: number, color: number, o: BoxOpts = {}): void {
+  box(u: number, y: number, v: number, lu: number, ly: number, lv: number, color: number, o: BoxOpts = {}): THREE.Mesh {
     const z = v * this.side;
     const mat = o.emissive ? lit(color) : o.surface ? surface('paint', { color, metalness: 0.35 }) : plain(color);
     const mesh = new THREE.Mesh(o.surface ? boxGeo(lu, ly, lv) : new THREE.BoxGeometry(lu, ly, lv), mat);
@@ -337,7 +424,7 @@ class PartContext {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     this.group.add(mesh);
-    if (o.collider === false) return;
+    if (o.collider === false) return mesh;
     const R = this.physics.rapier;
     _q.setFromEuler(_e.set((o.rollU ?? 0) * this.side, 0, o.pitch ?? 0, 'XYZ'));
     const desc = R.ColliderDesc.cuboid(lu / 2, ly / 2, lv / 2)
@@ -347,6 +434,7 @@ class PartContext {
     if (o.friction !== undefined && o.friction < 0.3) desc.setFrictionCombineRule(R.CoefficientCombineRule.Min);
     const col = this.physics.world.createCollider(desc, this.body);
     this.onCollider(col.handle);
+    return mesh;
   }
 
   /**
@@ -382,6 +470,27 @@ class PartContext {
     _q.setFromEuler(_e.set(0, yaw, 0));
     const desc = R.ColliderDesc.cuboid(len / 2, h / 2, 0.03)
       .setTranslation((u0 + u1) / 2, H + h / 2, (z0 + z1) / 2)
+      .setRotation({ x: _q.x, y: _q.y, z: _q.z, w: _q.w })
+      .setFriction(0.1)
+      .setFrictionCombineRule(R.CoefficientCombineRule.Min);
+    this.onCollider(this.physics.world.createCollider(desc, this.body).handle);
+  }
+
+  /** A wall standing on y0, h high, from (u0, v0) to (u1, v1), with its collider. */
+  wallSegment(u0: number, v0: number, u1: number, v1: number, y0: number, h: number, color: number): void {
+    const len = Math.hypot(u1 - u0, v1 - v0);
+    const z0 = v0 * this.side, z1 = v1 * this.side;
+    const yaw = Math.atan2(-(z1 - z0), u1 - u0);
+    const mesh = new THREE.Mesh(boxGeo(len, h, 0.1), surface('paint', { color, metalness: 0.35 }));
+    mesh.position.set((u0 + u1) / 2, y0 + h / 2, (z0 + z1) / 2);
+    mesh.rotation.y = yaw;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    this.group.add(mesh);
+    const R = this.physics.rapier;
+    _q.setFromEuler(_e.set(0, yaw, 0));
+    const desc = R.ColliderDesc.cuboid(len / 2, h / 2, 0.05)
+      .setTranslation((u0 + u1) / 2, y0 + h / 2, (z0 + z1) / 2)
       .setRotation({ x: _q.x, y: _q.y, z: _q.z, w: _q.w })
       .setFriction(0.1)
       .setFrictionCombineRule(R.CoefficientCombineRule.Min);

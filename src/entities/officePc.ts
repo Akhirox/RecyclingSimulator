@@ -44,7 +44,7 @@ export class OfficePc {
     const done = s.requests.filter((r) => r.status !== 'scheduled').length;
     this.display.draw([
       { text: `${formatClock(s.clockMin)} · ${fr.eur(s.money)}`, size: 34, bold: true },
-      { text: fr.hud.vehicles(done, s.requests.length), size: 36, color: done < s.requests.length ? '#f2a33a' : '#8ef08a', bold: true },
+      { text: `${fr.hud.vehicles} ${done}/${s.requests.length}`, size: 36, color: done < s.requests.length ? '#f2a33a' : '#8ef08a', bold: true },
       { text: fr.office.clickToOpen, size: 26, color: '#7fb5e6' },
     ]);
   }

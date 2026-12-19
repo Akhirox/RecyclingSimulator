@@ -9,13 +9,16 @@ import type { GameState, MachineState } from '../state/gameState';
 import { LOCAL_PLAYER_ID, type CommandBus } from '../core/commands';
 import { WORLD } from '../data/world';
 import { PLAYER } from '../data/player';
-import { MACHINES, LINE } from '../data/machines';
+import { MACHINES, MACHINE_ORDER, LINE, type MachineKind } from '../data/machines';
 import { binFootprint, canPlaceBin, moveBin, snap, shelterFootprint, shelterPosts, canPlaceShelter, moveShelter, type Rect } from '../systems/layout';
 import { fr } from '../i18n/fr';
-import { canPlaceMachine, machineFootprint, machinePorts, moveMachine, sellMachine, snapMachine, cycleSorterTarget } from '../systems/machines';
+import {
+  canPlaceMachine, machineFootprint, machinePorts, moveMachine, snapMachine, cycleSorterTarget, placeMachine, storeMachine,
+  stockOf, receiverPose, toWorld,
+} from '../systems/machines';
 
-/** What can be moved: a bin, the shelter or a machine. */
-type Target = { type: 'bin'; id: string } | { type: 'shelter' } | { type: 'machine'; id: string };
+/** What can be moved: a bin, the shelter, a placed machine, or a new piece taken from the inventory. */
+type Target = { type: 'bin'; id: string } | { type: 'shelter' } | { type: 'machine'; id: string } | { type: 'new'; kind: MachineKind };
 
 interface Moving {
   target: Target;
@@ -28,18 +31,18 @@ interface Moving {
   valid: boolean;
   /** Machines: snapped onto another piece's end. */
   linked: boolean;
-  /** Machines: X was pressed once, a second press within the delay sells it. */
-  sellArmedUntil: number;
 }
 
 const _eye = new THREE.Vector3();
 const _dir = new THREE.Vector3();
-const SELL_CONFIRM_MS = 2500;
+/** Hotbar keys: slot i holds MACHINE_ORDER[i]. */
+export const HOTBAR_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'];
 
 /**
  * Yard layout (GDD § 3.4): look at a bin, the shelter or a machine, F to pick it up; it follows the aim on a grid,
  * the wheel rotates it by quarter turns, left click places it (green footprint), right click or F cancels.
- * Machines also snap onto each other's ends, G mirrors them, X (twice) sells them back; E sets an optical sorter.
+ * Machines come from the inventory (keys 1–6), snap onto each other's ends, G mirrors them, X puts them back in the
+ * inventory; E sets an optical sorter. The receiving floor has a single spot, on the unloading zone.
  */
 export class LayoutTool {
   private moving: Moving | null = null;
@@ -50,6 +53,9 @@ export class LayoutTool {
   /** Machines: arrows at the input and the output, showing the flow. */
   private readonly arrows: THREE.Mesh[];
   private readonly arrowMat: THREE.MeshBasicMaterial;
+  /** Rotation and mirroring kept between pieces placed in a row. */
+  private lastRot = 0;
+  private lastMirror = false;
 
   constructor(
     scene: THREE.Scene,
@@ -61,7 +67,7 @@ export class LayoutTool {
     private readonly machines: MachineField,
     private readonly state: GameState,
     private readonly commands: CommandBus,
-    /** After a machine was moved, sold or set. */
+    /** After a machine was placed, moved, put away or set. */
     private readonly onMachinesChanged: (toast?: string) => void,
   ) {
     this.ghost = new THREE.Group();
@@ -95,9 +101,15 @@ export class LayoutTool {
     commands.register('moveMachine', (c) => {
       if (moveMachine(this.state, c.machineId, c.x, c.z, c.rot, c.mirror)) this.onMachinesChanged();
     });
-    commands.register('sellMachine', (c) => {
-      const refund = sellMachine(this.state, c.machineId);
-      if (refund > 0) this.onMachinesChanged(fr.machines.sold(fr.eur0(refund)));
+    commands.register('placeMachine', (c) => {
+      if (placeMachine(this.state, c.kind, c.x, c.z, c.rot, c.mirror)) {
+        this.liftPlayerOff(c.kind, c.x, c.z, c.rot, c.mirror);
+        this.onMachinesChanged();
+      }
+    });
+    commands.register('storeMachine', (c) => {
+      const kind = storeMachine(this.state, c.machineId);
+      if (kind) this.onMachinesChanged(fr.machines.stored(fr.machines.names[kind], MACHINE_ORDER.indexOf(kind) + 1));
     });
     commands.register('setSorter', (c) => {
       const mat = cycleSorterTarget(this.state, c.machineId);
@@ -124,12 +136,14 @@ export class LayoutTool {
     return t?.type === 'machine' ? this.state.machines.find((m) => m.id === t.id) ?? null : null;
   }
 
-  /** The machine being moved, with its pose state (for the prompt). */
-  get movingMachine(): { m: MachineState; linked: boolean; sellArmed: boolean } | null {
+  /** The machine being moved or placed, with its pose state (for the prompt and the hotbar). */
+  get movingMachine(): { kind: MachineKind; isNew: boolean; linked: boolean; valid: boolean } | null {
     const mv = this.moving, t = mv?.target;
-    if (!mv || t?.type !== 'machine') return null;
+    if (!mv || !t) return null;
+    if (t.type === 'new') return { kind: t.kind, isNew: true, linked: mv.linked, valid: mv.valid };
+    if (t.type !== 'machine') return null;
     const m = this.state.machines.find((x) => x.id === t.id);
-    return m ? { m, linked: mv.linked, sellArmed: performance.now() < mv.sellArmedUntil } : null;
+    return m ? { kind: m.kind, isNew: false, linked: mv.linked, valid: mv.valid } : null;
   }
 
   /** Per rendered frame, only while playing. `canStart`: free hands, working hours. */
@@ -137,12 +151,30 @@ export class LayoutTool {
     const inp = this.input;
     this.player.eyePosition(_eye);
     this.player.lookDirection(_dir);
+    // Hotbar: a number key takes a piece of that slot from the inventory (again: put it back).
+    const slot = HOTBAR_KEYS.findIndex((k) => inp.wasPressed(k));
+    if (slot >= 0 && slot < MACHINE_ORDER.length && (canStart || this.moving?.target.type === 'new')) {
+      const kind = MACHINE_ORDER[slot];
+      const cur = this.moving?.target;
+      if (cur?.type === 'new' && cur.kind === kind) {
+        this.cancel();
+        return;
+      }
+      if (stockOf(this.state, kind) <= 0) {
+        this.onMachinesChanged(fr.machines.noStock(fr.machines.names[kind]));
+        return;
+      }
+      if (cur && cur.type !== 'new') this.cancel();
+      this.startNew(kind);
+    }
     const m = this.moving;
     if (!m) {
       this.aimedTarget = canStart ? this.raycast() : null;
       const t = this.aimedTarget;
       if (t && inp.wasPressed('KeyF')) this.start(t);
-      else if (t?.type === 'machine' && inp.wasPressed('KeyE') && this.aimedMachine?.kind === 'sorter') {
+      else if (t?.type === 'machine' && inp.wasPressed('KeyX')) {
+        this.commands.dispatch({ type: 'storeMachine', playerId: LOCAL_PLAYER_ID, machineId: t.id });
+      } else if (t?.type === 'machine' && inp.wasPressed('KeyE') && this.aimedMachine?.kind === 'sorter') {
         this.commands.dispatch({ type: 'setSorter', playerId: LOCAL_PLAYER_ID, machineId: t.id });
       }
       return;
@@ -162,6 +194,7 @@ export class LayoutTool {
     m.z = snap(hz);
     let f: Rect;
     let height = WORLD.bins.rimHeight;
+    let kind: MachineKind | null = null;
     if (t.type === 'shelter') {
       f = shelterFootprint(m.x, m.z, m.rot);
       m.valid = canPlaceShelter(this.state, m.x, m.z, m.rot) && !shelterPosts(m.x, m.z, m.rot).some((p) => this.playerInside(p));
@@ -171,29 +204,31 @@ export class LayoutTool {
       f = binFootprint(m.x, m.z, m.rot);
       m.valid = canPlaceBin(this.state, t.id, m.x, m.z, m.rot) && !this.playerInside(f);
       // The bin itself stays put (solid, its pit closed) until it is dropped: the ghost shows where it will go.
-      // Moving the real bin (and its pit) under the aim used to open a hole under the player's feet.
     } else {
-      const piece = this.state.machines.find((x) => x.id === t.id)!;
-      if (inp.wasPressed('KeyG') && MACHINES[piece.kind].mirrorable) m.mirror = !m.mirror;
-      // Snap onto another piece's end when close.
-      const sp = snapMachine(this.state, t.id, piece.kind, m.x, m.z, m.rot, m.mirror);
-      m.x = sp.x;
-      m.z = sp.z;
-      m.linked = sp.linked;
-      f = machineFootprint(piece.kind, m.x, m.z, m.rot, m.mirror);
-      m.valid = canPlaceMachine(this.state, t.id, piece.kind, m.x, m.z, m.rot, m.mirror) && !this.playerInside(f);
-      height = LINE.beltHeight;
-      this.placeArrows(piece, m);
+      const id = t.type === 'machine' ? t.id : '';
+      kind = t.type === 'machine' ? this.state.machines.find((x) => x.id === t.id)!.kind : t.kind;
+      if (inp.wasPressed('KeyG') && MACHINES[kind].mirrorable) m.mirror = !m.mirror;
+      if (kind === 'receiver') {
+        // A single spot: over the unloading zone.
+        Object.assign(m, receiverPose());
+        m.linked = false;
+      } else {
+        const sp = snapMachine(this.state, id, kind, m.x, m.z, m.rot, m.mirror);
+        m.x = sp.x;
+        m.z = sp.z;
+        m.linked = sp.linked;
+      }
+      f = machineFootprint(kind, m.x, m.z, m.rot, m.mirror);
+      m.valid = canPlaceMachine(this.state, id, kind, m.x, m.z, m.rot, m.mirror) && !this.playerBlocks(kind, m, f);
+      height = kind === 'receiver' ? LINE.receiver.floorHeight + 0.4 : LINE.beltHeight;
+      this.placeArrows(kind, m);
       if (inp.wasPressed('KeyX')) {
-        if (performance.now() < m.sellArmedUntil) {
-          this.cancel();
-          this.commands.dispatch({ type: 'sellMachine', playerId: LOCAL_PLAYER_ID, machineId: t.id });
-          return;
-        }
-        m.sellArmedUntil = performance.now() + SELL_CONFIRM_MS;
+        this.cancel();
+        if (t.type === 'machine') this.commands.dispatch({ type: 'storeMachine', playerId: LOCAL_PLAYER_ID, machineId: t.id });
+        return;
       }
     }
-    for (const a of this.arrows) a.visible = t.type === 'machine';
+    for (const a of this.arrows) a.visible = kind !== null;
     this.ghost.visible = true;
     this.ghostBox.position.set((f.x0 + f.x1) / 2, 0.02, (f.z0 + f.z1) / 2);
     this.ghostBox.scale.set(f.x1 - f.x0, height, f.z1 - f.z0);
@@ -203,9 +238,18 @@ export class LayoutTool {
     if (inp.wasButtonPressed(0) && m.valid) {
       if (t.type === 'shelter') this.commands.dispatch({ type: 'moveShelter', playerId: LOCAL_PLAYER_ID, x: m.x, z: m.z, rot: m.rot });
       else if (t.type === 'bin') this.commands.dispatch({ type: 'moveBin', playerId: LOCAL_PLAYER_ID, binId: t.id, x: m.x, z: m.z, rot: m.rot });
-      else this.commands.dispatch({ type: 'moveMachine', playerId: LOCAL_PLAYER_ID, machineId: t.id, x: m.x, z: m.z, rot: m.rot, mirror: m.mirror });
+      else if (t.type === 'machine') this.commands.dispatch({ type: 'moveMachine', playerId: LOCAL_PLAYER_ID, machineId: t.id, x: m.x, z: m.z, rot: m.rot, mirror: m.mirror });
+      else {
+        this.commands.dispatch({ type: 'placeMachine', playerId: LOCAL_PLAYER_ID, kind: t.kind, x: m.x, z: m.z, rot: m.rot, mirror: m.mirror });
+        if (t.kind !== 'receiver') {
+          this.lastRot = m.rot;
+          this.lastMirror = m.mirror;
+        }
+        // More of the same in stock: keep placing (a row of belts).
+        if (stockOf(this.state, t.kind) > 0 && t.kind !== 'receiver') return;
+      }
       this.finish();
-    } else if (inp.wasButtonPressed(2) || inp.wasPressed('KeyF')) {
+    } else if (inp.wasButtonPressed(2) || (t.type !== 'new' && inp.wasPressed('KeyF'))) {
       this.cancel();
     }
   }
@@ -219,12 +263,21 @@ export class LayoutTool {
     this.finish();
   }
 
+  private startNew(kind: MachineKind): void {
+    const rot = kind === 'receiver' ? receiverPose().rot : this.lastRot;
+    this.moving = {
+      target: { type: 'new', kind }, orig: { x: 0, z: 0, rot }, x: 0, z: 0, rot,
+      mirror: MACHINES[kind].mirrorable && this.lastMirror, valid: false, linked: false,
+    };
+  }
+
   private start(t: Target): void {
+    if (t.type === 'new') return;
     const b = t.type === 'shelter' ? this.state.shelter!
       : t.type === 'bin' ? this.state.bins.find((x) => x.id === t.id)!
         : this.state.machines.find((x) => x.id === t.id)!;
     const mirror = t.type === 'machine' ? (b as MachineState).mirror : false;
-    this.moving = { target: t, orig: { x: b.x, z: b.z, rot: b.rot }, x: b.x, z: b.z, rot: b.rot, mirror, valid: true, linked: false, sellArmedUntil: 0 };
+    this.moving = { target: t, orig: { x: b.x, z: b.z, rot: b.rot }, x: b.x, z: b.z, rot: b.rot, mirror, valid: true, linked: false };
     if (t.type === 'shelter') this.shelter.setCollidersEnabled(false);
   }
 
@@ -242,20 +295,43 @@ export class LayoutTool {
     this.ghost.visible = false;
   }
 
-  /** Arrows on the ghost: into the input, out of the output (the feeder's input is its mouth). */
-  private placeArrows(piece: MachineState, m: Moving): void {
-    const ports = machinePorts({ kind: piece.kind, x: m.x, z: m.z, rot: m.rot, mirror: m.mirror });
-    const L = MACHINES[piece.kind].length;
+  /** Arrows on the ghost: into the input, out of the output (the feeder's and receiver's inputs are their floors). */
+  private placeArrows(kind: MachineKind, m: Moving): void {
+    const ports = machinePorts({ kind, x: m.x, z: m.z, rot: m.rot, mirror: m.mirror });
+    const L = MACHINES[kind].length;
     const out = ports.output;
     const inp = ports.input ?? { x: out.x - out.dx * L, z: out.z - out.dz * L, dx: out.dx, dz: out.dz };
     const y = LINE.beltHeight + 0.15;
-    const put = (a: THREE.Mesh, p: { x: number; z: number; dx: number; dz: number }, back: number) => {
-      a.position.set(p.x - p.dx * back, piece.kind === 'feeder' && a === this.arrows[0] ? 0.15 : y, p.z - p.dz * back);
+    const low = kind === 'feeder' ? 0.15 : kind === 'receiver' ? LINE.receiver.floorHeight + 0.15 : y;
+    const put = (a: THREE.Mesh, p: { x: number; z: number; dx: number; dz: number }, back: number, h: number) => {
+      a.position.set(p.x - p.dx * back, h, p.z - p.dz * back);
       a.rotation.y = Math.atan2(-p.dz, p.dx);
     };
     // One just inside the input, one just past the output (where the items will drop or go on).
-    put(this.arrows[0], inp, -0.7);
-    put(this.arrows[1], out, -0.7);
+    put(this.arrows[0], inp, kind === 'receiver' ? -2 : -0.7, low);
+    put(this.arrows[1], out, -0.7, y);
+  }
+
+  /**
+   * Whether the player stands where the piece would trap them. The receiving floor is low: the player may stand on
+   * its floor (they are lifted onto it), not in its funnel or on its incline.
+   */
+  private playerBlocks(kind: MachineKind, m: Moving, f: Rect): boolean {
+    if (kind !== 'receiver') return this.playerInside(f);
+    const R = LINE.receiver, L = MACHINES.receiver.length;
+    const fr0 = { m: { x: m.x, z: m.z }, c: 0, s: 1, mv: 1 };
+    const a = toWorld(fr0, -L / 2 + R.floorLength - 0.2, -(LINE.feederMouthWidth / 2 + 1.2));
+    const b = toWorld(fr0, L / 2, R.floorWidth / 2 + 0.3);
+    return this.playerInside({ x0: Math.min(a.x, b.x), z0: Math.min(a.z, b.z), x1: Math.max(a.x, b.x), z1: Math.max(a.z, b.z) });
+  }
+
+  /** After the receiving floor appears under the player: put them on top of it. */
+  private liftPlayerOff(kind: MachineKind, x: number, z: number, rot: number, mirror: boolean): void {
+    if (kind !== 'receiver') return;
+    const f = machineFootprint(kind, x, z, rot, mirror);
+    if (!this.playerInside(f)) return;
+    const p = this.player.position;
+    this.player.teleport(p.x, p.y + LINE.receiver.floorHeight + 0.1, p.z);
   }
 
   private playerInside(f: Rect): boolean {

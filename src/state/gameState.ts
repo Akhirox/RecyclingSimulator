@@ -187,6 +187,8 @@ export interface GameState {
   shelter: Placement | null;
   /** Sorting line pieces bought and placed (GDD § 8.5). */
   machines: MachineState[];
+  /** Bought pieces not placed (or put away): how many of each kind. */
+  inventory: Partial<Record<MachineKind, number>>;
   /** Counter for machine ids. */
   machineSeq: number;
   phase: Phase;
@@ -240,6 +242,7 @@ export function createInitialState(seed = Date.now() | 0): GameState {
     upgrades: noUpgrades(),
     shelter: null,
     machines: [],
+    inventory: {},
     machineSeq: 0,
     phase: 'work',
     clockMin: 0,

@@ -2,81 +2,100 @@ import { fr } from '../i18n/fr';
 import type { GameState } from '../state/gameState';
 import { formatClock, realSecondsLeft } from '../systems/day';
 import { ENVIRONMENT, DAY } from '../data/economy';
+import { MACHINE_ORDER, type MachineKind } from '../data/machines';
 import { queuedCount } from '../systems/requests';
 import { payoutFactor } from '../systems/dropoffs';
 import { zoneLimitKg } from '../systems/shop';
+import { stockOf, stockTotal } from '../systems/machines';
 import { goalHtml } from './goalView';
+import { ICONS, MACHINE_ICONS, meter, promptHtml, esc } from './kit';
 
-/** Top HUD: day, clock, money, impact and landfill gauges (GDD § 7, § 12), toasts and the interaction prompt. */
+/**
+ * In-game HUD (GDD § 7, § 12), laid out like a simulator's: day, clock and closing countdown top left; money and the
+ * day's goal top right; alerts top center; site gauges bottom left; the inventory hotbar bottom center; the
+ * interaction prompt (key caps) under the crosshair; notifications on the right.
+ */
 export class HudBar {
-  private readonly bar: HTMLDivElement;
+  private readonly status: HTMLDivElement;
+  private readonly right: HTMLDivElement;
+  private readonly alerts: HTMLDivElement;
+  private readonly gauges: HTMLDivElement;
+  private readonly hotbar: HTMLDivElement;
   private readonly prompt: HTMLDivElement;
   private readonly toasts: HTMLDivElement;
-  private readonly objectives: HTMLDivElement;
-  private readonly timer: HTMLDivElement;
-  private lastTimerKey = '';
   /** Real seconds left at the last update, to announce the warnings once. */
   private lastLeft = Infinity;
-  private lastKey = '';
-  private lastObjKey = '';
+  private readonly keys = new Map<HTMLElement, string>();
+  private lastPrompt = '';
+  private visible = false;
 
   constructor(root: HTMLElement) {
-    this.bar = document.createElement('div');
-    this.bar.className = 'hudbar hidden';
-    root.appendChild(this.bar);
-    this.prompt = document.createElement('div');
-    this.prompt.className = 'prompt hidden';
-    root.appendChild(this.prompt);
+    const div = (cls: string) => {
+      const d = document.createElement('div');
+      d.className = `${cls} hidden`;
+      root.appendChild(d);
+      return d;
+    };
+    this.status = div('hud-status');
+    this.right = div('hud-right');
+    this.alerts = div('hud-alerts');
+    this.gauges = div('hud-gauges');
+    this.hotbar = div('hotbar');
+    this.prompt = div('prompt');
     this.toasts = document.createElement('div');
     this.toasts.className = 'toasts';
     root.appendChild(this.toasts);
-    this.objectives = document.createElement('div');
-    this.objectives.className = 'hud-objectives hidden';
-    root.appendChild(this.objectives);
-    this.timer = document.createElement('div');
-    this.timer.className = 'hud-timer hidden';
-    root.appendChild(this.timer);
   }
 
   setVisible(v: boolean): void {
-    this.bar.classList.toggle('hidden', !v);
-    this.objectives.classList.toggle('hidden', !v);
-    this.timer.classList.toggle('hidden', !v);
+    this.visible = v;
+    for (const el of [this.status, this.right, this.alerts, this.gauges]) el.classList.toggle('hidden', !v);
+    if (!v) this.hotbar.classList.add('hidden');
+  }
+
+  /** Sets the HTML only when it changed (the HUD is updated every frame). */
+  private set(el: HTMLElement, html: string): void {
+    if (this.keys.get(el) === html) return;
+    this.keys.set(el, html);
+    el.innerHTML = html;
   }
 
   /** `wasteKg`: waste still on the site (the day's goal). */
   update(s: GameState, zoneKg: number, wasteKg: number): void {
-    const impact = s.impact;
-    const fill = s.landfill.usedKg / s.landfill.capacityKg;
+    this.updateStatus(s);
+    // Money and goal.
+    const waste = Math.round(wasteKg);
+    this.set(this.right, `
+      <div class="hud-money ${s.money < 0 ? 'neg' : ''}">${ICONS.coin}<span class="num">${fr.eur(s.money)}</span></div>
+      <div class="hud-goal"><div class="head">${ICONS.check}${fr.goal.title}</div><div class="body">${goalHtml(s, waste)}</div></div>`);
+    // Alerts: clients at the gate, drop-off containers, a saturated zone.
     const waiting = queuedCount(s);
-    const done = s.requests.filter((r) => r.status !== 'scheduled').length;
     const zone = Math.min(1, zoneKg / zoneLimitKg(s));
     const drops = s.dropoffs.filter((d) => d.status === 'onPad' || (d.status === 'pickup' && d.emptiedAtMin === null)).map((d) => {
       const left = d.deadlineMin - s.clockMin, n = d.padIndex + 1;
-      if (left > 0) return `<span class="cell drop ${left < 20 ? 'warn' : ''}">${fr.dropoff.hud(n, Math.ceil(left))}</span>`;
-      return `<span class="cell drop neg">${fr.dropoff.hudLate(n, Math.round((1 - payoutFactor(d, s.clockMin)) * 100))}</span>`;
+      if (left > 0) return `<div class="alert ${left < 20 ? 'warn' : ''}">${ICONS.box}${fr.dropoff.hud(n, Math.ceil(left))}</div>`;
+      return `<div class="alert bad">${ICONS.box}${fr.dropoff.hudLate(n, Math.round((1 - payoutFactor(d, s.clockMin)) * 100))}</div>`;
     }).join('');
-    this.updateGoal(s, wasteKg);
-    this.updateTimer(s);
-    const key = `${drops}|${done}/${s.requests.length}|${Math.round(wasteKg)}|${s.day}|${Math.floor(s.clockMin)}|${Math.round(s.money * 100)}|${impact.toFixed(1)}|${fill.toFixed(3)}|${waiting}|${zone.toFixed(2)}`;
-    if (key === this.lastKey) return;
-    this.lastKey = key;
-    const impactColor = impact >= ENVIRONMENT.fineThreshold ? '#ff6b5b' : impact >= ENVIRONMENT.fineThreshold * 0.6 ? '#f2c230' : '#8ef08a';
-    this.bar.innerHTML = `
-      <span class="cell"><b>${fr.hud.day(s.day)}</b></span>
-      <span class="cell clock">${formatClock(s.clockMin)}</span>
-      <span class="cell money ${s.money < 0 ? 'neg' : ''}">${fr.eur(s.money)}</span>
-      <span class="cell">${fr.hud.vehicles(done, s.requests.length)}</span>
-      <span class="cell ${wasteKg > 0 ? '' : 'pos'}">${fr.hud.waste(fr.kg(Math.round(wasteKg)))}</span>
-      ${waiting > 0 ? `<span class="cell clients">${fr.hud.waiting(waiting)}</span>` : ''}
-      ${drops}
-      <span class="cell gauge"><label>${zone >= 1 ? `<b class="neg">${fr.hud.zoneFull}</b>` : fr.hud.zone}</label><span class="track"><span class="fill" style="width:${(zone * 100).toFixed(0)}%;background:${zone >= 1 ? '#ff6b5b' : '#f2c230'}"></span></span></span>
-      <span class="cell gauge"><label>${fr.hud.impact}</label><span class="track"><span class="fill" style="width:${impact}%;background:${impactColor}"></span><span class="mark" style="left:${ENVIRONMENT.fineThreshold}%"></span></span><span>${impact.toFixed(0)}</span></span>
-      <span class="cell gauge"><label>${fr.hud.landfill}</label><span class="track"><span class="fill" style="width:${(fill * 100).toFixed(1)}%;background:#c9a27a"></span></span><span>${Math.round(fill * 100)} %</span></span>`;
+    this.set(this.alerts, `
+      ${waiting > 0 ? `<div class="alert warn">${ICONS.truck}${fr.hud.waiting(waiting)}</div>` : ''}
+      ${zone >= 1 ? `<div class="alert bad">${ICONS.zone}${fr.hud.zoneFull}</div>` : ''}
+      ${drops}`);
+    // Gauges.
+    const impact = s.impact;
+    const fill = s.landfill.usedKg / s.landfill.capacityKg;
+    const impactColor = impact >= ENVIRONMENT.fineThreshold ? 'var(--bad)' : impact >= ENVIRONMENT.fineThreshold * 0.6 ? 'var(--accent)' : 'var(--good)';
+    const g = (icon: string, name: string, ratio: number, color: string, val: string, full = false, mark?: number) =>
+      `<div class="gauge ${full ? 'full' : ''}">${icon}<span class="name">${name}</span>${meter(ratio, color, mark)}<span class="val">${val}</span></div>`;
+    this.set(this.gauges, `
+      ${g(ICONS.truck, fr.hud.vehicles, s.requests.length ? s.requests.filter((r) => r.status !== 'scheduled').length / s.requests.length : 0, 'var(--info)',
+        `${s.requests.filter((r) => r.status !== 'scheduled').length}/${s.requests.length}`)}
+      ${g(ICONS.zone, fr.hud.zone, zone, zone >= 1 ? 'var(--bad)' : 'var(--accent)', `${Math.round(zone * 100)} %`, zone >= 1)}
+      ${g(ICONS.leaf, fr.hud.impact, impact / 100, impactColor, impact.toFixed(0), false, ENVIRONMENT.fineThreshold / 100)}
+      ${g(ICONS.pit, fr.hud.landfill, fill, '#c9a27a', `${Math.round(fill * 100)} %`)}`);
   }
 
-  /** Closing countdown (real time), under the top bar: orange, then red and blinking near the end. */
-  private updateTimer(s: GameState): void {
+  /** Day, clock and the closing countdown (real time): orange, then red and blinking near the end. */
+  private updateStatus(s: GameState): void {
     const left = realSecondsLeft(s);
     if (s.phase === 'work') {
       for (const t of [DAY.warnS, DAY.urgentS]) {
@@ -86,34 +105,44 @@ export class HudBar {
     this.lastLeft = left;
     const level = left <= DAY.urgentS ? 'urgent' : left <= DAY.warnS ? 'warn' : '';
     const done = 1 - left / DAY.realDurationS;
-    const key = `${Math.ceil(left)}|${level}|${done.toFixed(3)}`;
-    if (key === this.lastTimerKey) return;
-    this.lastTimerKey = key;
-    this.timer.className = `hud-timer ${level} ${this.timer.classList.contains('hidden') ? 'hidden' : ''}`;
-    this.timer.innerHTML = `<span class="label">${fr.hud.closing}</span><span class="time">${mmss(Math.ceil(left))}</span>
-      <span class="track"><span class="fill" style="width:${(done * 100).toFixed(1)}%"></span></span>`;
+    this.set(this.status, `
+      <div class="top"><div class="day"><small>${fr.hud.dayLabel}</small><b>${s.day}</b></div>
+        <div class="clock">${ICONS.clock}<span class="num">${formatClock(s.clockMin)}</span></div></div>
+      <div class="closing ${level}"><div class="row"><span>${fr.hud.closing}</span><span class="time num">${mmss(Math.ceil(left))}</span></div>
+        <div class="bar"><span style="width:${(done * 100).toFixed(1)}%"></span></div></div>`);
   }
 
-  /** The day's goal, top right. */
-  private updateGoal(s: GameState, wasteKg: number): void {
-    const html = `<div class="title">${fr.goal.title}</div>${goalHtml(s, Math.round(wasteKg))}`;
-    if (html === this.lastObjKey) return;
-    this.lastObjKey = html;
-    this.objectives.innerHTML = html;
+  /**
+   * Inventory hotbar: shown while something waits in the inventory or a piece is being placed. `selected`: the kind
+   * being placed from the inventory.
+   */
+  updateHotbar(s: GameState, selected: MachineKind | null): void {
+    const show = this.visible && (stockTotal(s) > 0 || selected !== null);
+    this.hotbar.classList.toggle('hidden', !show);
+    if (!show) return;
+    const slots = MACHINE_ORDER.map((k, i) => {
+      const n = stockOf(s, k);
+      return `<div class="slot ${n === 0 ? 'empty' : ''} ${selected === k ? 'sel' : ''}"><span class="key">${i + 1}</span>
+        ${n > 0 ? `<span class="qty">×${n}</span>` : ''}${MACHINE_ICONS[k]}<span class="nm">${fr.machines.short[k]}</span></div>`;
+    }).join('');
+    this.set(this.hotbar, `<div class="title">${fr.machines.hotbarTitle}</div><div class="slots">${slots}</div>`);
   }
 
   setPrompt(text: string | null): void {
     this.prompt.classList.toggle('hidden', !text);
-    if (text) this.prompt.textContent = text;
+    if (!text || text === this.lastPrompt) return;
+    this.lastPrompt = text;
+    this.prompt.innerHTML = promptHtml(text);
   }
 
   toast(text: string): void {
     const t = document.createElement('div');
     t.className = 'toast';
-    t.textContent = text;
+    t.innerHTML = esc(text);
     this.toasts.appendChild(t);
-    setTimeout(() => t.classList.add('out'), 3200);
-    setTimeout(() => t.remove(), 3800);
+    while (this.toasts.children.length > 5) this.toasts.firstElementChild!.remove();
+    setTimeout(() => t.classList.add('out'), 3800);
+    setTimeout(() => t.remove(), 4400);
   }
 }
 

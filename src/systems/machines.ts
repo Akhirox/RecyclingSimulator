@@ -2,7 +2,7 @@ import { MACHINES, LINE, SORTER_TARGETS, type MachineKind } from '../data/machin
 import { WORLD } from '../data/world';
 import type { MaterialId } from '../data/materials';
 import type { GameState, MachineState } from '../state/gameState';
-import { binFootprint, findFreeSpot, overlaps, shelterPosts, type Rect } from './layout';
+import { binFootprint, overlaps, shelterPosts, type Rect } from './layout';
 
 /**
  * Sorting line (GDD § 8.5): pure rules (placement, ports, snapping, purchase) and the belts' velocity field.
@@ -83,7 +83,17 @@ export interface Port {
   dz: number;
 }
 
-/** Input and output of a piece. The feeder's input is its mouth on the ground: nothing connects to it. */
+/**
+ * The receiving floor's only spot: over the unloading zone, its back edge on the zone's back edge (vehicle side, +Z),
+ * flowing toward the yard (−Z, one quarter turn).
+ */
+export function receiverPose(): { x: number; z: number; rot: number; mirror: boolean } {
+  const zone = WORLD.unloadingZone;
+  const back = zone.z + zone.d / 2 - 0.1;
+  return { x: zone.x, z: back - MACHINES.receiver.length / 2, rot: 1, mirror: false };
+}
+
+/** Input and output of a piece. The feeder's and the receiver's inputs are open floors: nothing connects to them. */
 export function machinePorts(m: Pick<MachineState, 'kind' | 'x' | 'z' | 'rot' | 'mirror'>): { input: Port | null; output: Port } {
   const f = { m, ...rotOf(m.rot), mv: m.mirror ? -1 : 1 };
   const L = MACHINES[m.kind].length;
@@ -91,25 +101,56 @@ export function machinePorts(m: Pick<MachineState, 'kind' | 'x' | 'z' | 'rot' | 
     const p = toWorld(f, u, v), d = dirToWorld(f, du, dv);
     return { x: p.x, z: p.z, dx: d.x, dz: d.z };
   };
-  const input = m.kind === 'feeder' ? null : port(-L / 2, 0, 1, 0);
+  const input = m.kind === 'feeder' || m.kind === 'receiver' ? null : port(-L / 2, 0, 1, 0);
   // A corner turns to the right of the flow (to the left when mirrored), around a pivot at (−L/2, R).
   const R = LINE.cornerRadius;
   const output = m.kind === 'corner' ? port(-L / 2 + R, R, 0, 1) : port(L / 2, 0, 1, 0);
   return { input, output };
 }
 
-/** The no-build areas, with the landfill's cut back to its rail: a line may end over the pit. */
-function machineNoBuild(): Rect[] {
-  const lf = WORLD.landfill;
-  return WORLD.layout.noBuild.map((r) => {
+/**
+ * The no-build areas, with the landfill's cut back to its rail: a line may end over the pit. The receiving floor
+ * stands on the unloading zone: the zone's own area is left out for it.
+ */
+function machineNoBuild(kind: MachineKind): Rect[] {
+  const lf = WORLD.landfill, zone = WORLD.unloadingZone;
+  const rects = kind === 'receiver'
+    ? WORLD.layout.noBuild.filter((r) => !(r.x0 <= zone.x && r.x1 >= zone.x && r.z0 <= zone.z && r.z1 >= zone.z))
+    : WORLD.layout.noBuild;
+  return rects.flatMap((r) => {
     const isLandfill = r.x0 < lf.x && r.x1 > lf.x && r.z0 < lf.z && r.z1 > lf.z;
-    return isLandfill ? { ...r, x1: Math.min(r.x1, LINE.landfillEdgeX) } : r;
+    if (!isLandfill) return [r];
+    // Up to the rail; over the opening, up to the overhang.
+    const edge = LINE.landfillEdgeX, inner = edge - LINE.landfillOverhang;
+    const o0 = lf.z - lf.opening / 2, o1 = lf.z + lf.opening / 2;
+    return [
+      { ...r, x1: inner },
+      { x0: inner, z0: r.z0, x1: edge, z1: o0 },
+      { x0: inner, z0: o1, x1: edge, z1: r.z1 },
+    ];
   });
 }
 
-/** Footprints of the placed machines, except `exceptId`. */
-export function machineFootprints(state: GameState, exceptId?: string): Rect[] {
-  return state.machines.filter((m) => m.id !== exceptId).map((m) => machineFootprint(m.kind, m.x, m.z, m.rot, m.mirror));
+/**
+ * The ground a piece really takes, as rectangles (its footprint is their bounding box): the receiving floor is a wide
+ * floor and funnel, then a narrow incline, so bins and machines may stand along its incline.
+ */
+export function machineRects(kind: MachineKind, x: number, z: number, rot: number, mirror: boolean, withOverhang = false): Rect[] {
+  if (kind !== 'receiver') return [machineFootprint(kind, x, z, rot, mirror, withOverhang)];
+  const R = LINE.receiver, L = MACHINES.receiver.length, d = MACHINES.receiver;
+  const f = { m: { x, z }, ...rotOf(rot), mv: mirror ? -1 : 1 };
+  const rect = (u0: number, v0: number, u1: number, v1: number): Rect => {
+    const a = toWorld(f, u0, v0), b = toWorld(f, u1, v1);
+    return { x0: Math.min(a.x, b.x), z0: Math.min(a.z, b.z), x1: Math.max(a.x, b.x), z1: Math.max(a.z, b.z) };
+  };
+  const t0 = -L / 2 + R.floorLength + R.funnelLength;
+  const inclineHalf = LINE.feederMouthWidth / 2 + 0.2;
+  return [rect(-L / 2, -d.left, t0, d.right), rect(t0, -inclineHalf, L / 2, inclineHalf)];
+}
+
+/** Ground taken by the placed machines, except `exceptId`. */
+export function machineFootprints(state: GameState, exceptId?: string, withOverhang = false): Rect[] {
+  return state.machines.filter((m) => m.id !== exceptId).flatMap((m) => machineRects(m.kind, m.x, m.z, m.rot, m.mirror, withOverhang));
 }
 
 /**
@@ -117,15 +158,22 @@ export function machineFootprints(state: GameState, exceptId?: string): Rect[] {
  * be above a bin, not above another machine.
  */
 export function canPlaceMachine(state: GameState, id: string, kind: MachineKind, x: number, z: number, rot: number, mirror: boolean): boolean {
-  const f = machineFootprint(kind, x, z, rot, mirror);
-  const reach = machineFootprint(kind, x, z, rot, mirror, true);
+  if (kind === 'receiver') {
+    const p = receiverPose();
+    if (Math.abs(x - p.x) > 1e-3 || Math.abs(z - p.z) > 1e-3 || rot !== p.rot || mirror) return false;
+  }
+  const fs = machineRects(kind, x, z, rot, mirror);
+  const reach = machineRects(kind, x, z, rot, mirror, true);
   const B = WORLD.layout.bound;
-  if (reach.x0 < -B || reach.x1 > B || reach.z0 < -B || reach.z1 > B) return false;
-  if (machineNoBuild().some((r) => overlaps(reach, r))) return false;
-  if (state.bins.some((b) => overlaps(f, binFootprint(b.x, b.z, b.rot)))) return false;
+  if (reach.some((r) => r.x0 < -B || r.x1 > B || r.z0 < -B || r.z1 > B)) return false;
+  const noBuild = machineNoBuild(kind);
+  if (reach.some((a) => noBuild.some((r) => overlaps(a, r)))) return false;
+  const bins = state.bins.map((b) => binFootprint(b.x, b.z, b.rot));
+  if (fs.some((a) => bins.some((b) => overlaps(a, b)))) return false;
   const sh = state.shelter;
-  if (sh && shelterPosts(sh.x, sh.z, sh.rot).some((p) => overlaps(reach, p))) return false;
-  return state.machines.every((o) => o.id === id || !overlaps(reach, machineFootprint(o.kind, o.x, o.z, o.rot, o.mirror, true)));
+  if (sh && shelterPosts(sh.x, sh.z, sh.rot).some((p) => reach.some((a) => overlaps(a, p)))) return false;
+  const others = machineFootprints(state, id, true);
+  return reach.every((a) => others.every((o) => !overlaps(a, o)));
 }
 
 const round3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -169,33 +217,71 @@ export function feedsInto(state: GameState, m: MachineState): MachineState | nul
   return null;
 }
 
-// --- Purchase, resale, settings ---
+// --- Purchase, inventory, settings ---
 
 export function canBuyMachine(state: GameState, kind: MachineKind): boolean {
   return state.money >= MACHINES[kind].price && (state.phase === 'work' || state.phase === 'evening');
 }
 
-/** Where a new machine is put: the first free spot near here. */
-export const MACHINE_DELIVERY_SPOT = { x: 21, z: -12 };
+const MACHINE_KINDS = Object.keys(MACHINES) as MachineKind[];
 
-/** Buys a machine and puts it at a free spot (rotation 0). Returns its id, or null (no money, no room). */
-export function buyMachine(state: GameState, kind: MachineKind, near = MACHINE_DELIVERY_SPOT): string | null {
-  if (!canBuyMachine(state, kind)) return null;
-  const id = `m${state.machineSeq + 1}`;
-  const spot = findFreeSpot((x, z) => canPlaceMachine(state, id, kind, x, z, 0, false), near);
-  if (!spot) return null;
-  state.machineSeq += 1;
+/** How many pieces of this kind wait in the inventory. */
+export function stockOf(state: GameState, kind: MachineKind): number {
+  return state.inventory[kind] ?? 0;
+}
+
+/** Total pieces in the inventory. */
+export function stockTotal(state: GameState): number {
+  return MACHINE_KINDS.reduce((a, k) => a + stockOf(state, k), 0);
+}
+
+function addStock(state: GameState, kind: MachineKind, n: number): void {
+  const v = stockOf(state, kind) + n;
+  if (v > 0) state.inventory[kind] = v;
+  else delete state.inventory[kind];
+}
+
+/** Buys a piece: it goes to the inventory, to be placed from there. */
+export function buyMachine(state: GameState, kind: MachineKind): boolean {
+  if (!canBuyMachine(state, kind)) return false;
   state.money -= MACHINES[kind].price;
-  state.machines.push({ id, kind, ...spot, rot: 0, mirror: false, ...(kind === 'sorter' ? { target: SORTER_TARGETS[1] } : {}) });
+  addStock(state, kind, 1);
+  return true;
+}
+
+/** Places a piece from the inventory. Returns its id, or null (none in stock, spot not free). */
+export function placeMachine(state: GameState, kind: MachineKind, x: number, z: number, rot: number, mirror: boolean): string | null {
+  if (stockOf(state, kind) <= 0) return null;
+  const r = ((rot % 4) + 4) % 4;
+  const mir = mirror && MACHINES[kind].mirrorable;
+  const id = `m${state.machineSeq + 1}`;
+  if (!canPlaceMachine(state, id, kind, x, z, r, mir)) return null;
+  state.machineSeq += 1;
+  addStock(state, kind, -1);
+  state.machines.push({ id, kind, x, z, rot: r, mirror: mir, ...(kind === 'sorter' ? { target: SORTER_TARGETS[1] } : {}) });
   return id;
 }
 
-/** Sells a machine back (part of its price). */
-export function sellMachine(state: GameState, id: string): number {
+/** Puts a placed piece back in the inventory. */
+export function storeMachine(state: GameState, id: string): MachineKind | null {
   const i = state.machines.findIndex((m) => m.id === id);
-  if (i < 0) return 0;
-  const refund = Math.round(MACHINES[state.machines[i].kind].price * LINE.resaleFactor);
+  if (i < 0) return null;
+  const kind = state.machines[i].kind;
   state.machines.splice(i, 1);
+  addStock(state, kind, 1);
+  return kind;
+}
+
+/** Resale price of one piece. */
+export function resaleValue(kind: MachineKind): number {
+  return Math.round(MACHINES[kind].price * LINE.resaleFactor);
+}
+
+/** Sells one piece from the inventory (part of its price). Returns the refund, 0 if none in stock. */
+export function sellStock(state: GameState, kind: MachineKind): number {
+  if (stockOf(state, kind) <= 0) return 0;
+  addStock(state, kind, -1);
+  const refund = resaleValue(kind);
   state.money += refund;
   return refund;
 }
@@ -246,6 +332,15 @@ export interface BeltSample {
   u: number;
   /** In a separator's eject zone. */
   inEjectZone: boolean;
+  /** Speed the belt carries items at here (m/s). */
+  speed: number;
+  /** Sideways velocity the belt steers items to (m/s, toward positive `offset`). */
+  latTarget: number;
+  /**
+   * Whether the jam guard watches items here: not on the receiving floor, where items wait their turn in a heap
+   * (hops there would make the heap boil).
+   */
+  guard: boolean;
   /**
    * Yaw rate (rad/s, around +Y) the item should turn at: on a corner, items turn with the flow like on a curved belt
    * (a long item stays lengthwise); elsewhere 0 (no spinning).
@@ -267,12 +362,39 @@ export function sampleBelt(f: MachineFrame, px: number, py: number, pz: number, 
   if (u < -L / 2 || u > L / 2) return false;
 
   let surfaceY = H, half = LINE.beltWidth / 2, du = 1, dv = 0, offset = v, rx = 0, rv = 1, slope = 0;
-  if (kind === 'feeder') {
+  let speed = LINE.speed, guard = true, latTarget = NaN;
+  if (kind === 'receiver') {
+    const R = LINE.receiver;
+    const t = u + L / 2;
+    const mouthHalf = LINE.feederMouthWidth / 2, floorHalf = R.floorWidth / 2;
+    if (t < R.floorLength) {
+      surfaceY = R.floorHeight;
+      half = floorHalf;
+      speed = R.floorSpeed;
+      guard = false;
+      latTarget = -(Math.max(-1, Math.min(1, v / half))) * R.floorDrift * speed;
+    } else if (t < R.floorLength + R.funnelLength) {
+      const k = (t - R.floorLength) / R.funnelLength;
+      surfaceY = R.floorHeight;
+      half = floorHalf + (mouthHalf - floorHalf) * k;
+      speed = R.floorSpeed + (LINE.speed - R.floorSpeed) * k;
+      // The walls close in at `taper` m per m: an item keeps its share of the width, a bit faster.
+      const taper = (floorHalf - mouthHalf) / R.funnelLength;
+      latTarget = -(Math.max(-1.2, Math.min(1.2, v / half))) * taper * speed * R.funnelSqueeze;
+    } else {
+      const t0 = R.floorLength + R.funnelLength;
+      half = mouthHalf;
+      slope = Math.atan2(H - R.floorHeight, L - t0);
+      surfaceY = R.floorHeight + ((t - t0) / (L - t0)) * (H - R.floorHeight);
+      latTarget = inclineSqueeze(v, (t - t0) / (L - t0), L - t0);
+    }
+  } else if (kind === 'feeder') {
     half = LINE.feederMouthWidth / 2;
     const u0 = -L / 2 + LINE.feederMouth;
     if (u > u0) {
       slope = Math.atan2(H, L / 2 - u0);
       surfaceY = ((u - u0) / (L / 2 - u0)) * H;
+      latTarget = inclineSqueeze(v, (u - u0) / (L / 2 - u0), L / 2 - u0);
     } else surfaceY = 0;
   } else if (kind === 'corner') {
     // Quarter circle of radius R around the pivot at (−L/2, R): from the input edge to the right-hand edge.
@@ -305,9 +427,24 @@ export function sampleBelt(f: MachineFrame, px: number, py: number, pz: number, 
   out.surfaceY = surfaceY;
   out.u = u;
   out.inEjectZone = (kind === 'magnet' || kind === 'sorter') && Math.abs(u) <= LINE.ejectZone;
+  out.speed = speed;
+  out.latTarget = Number.isNaN(latTarget) ? Math.max(-LINE.maxCenteringSpeed, Math.min(LINE.maxCenteringSpeed, -LINE.centering * offset)) : latTarget;
+  out.guard = guard;
   // Turning from +u to +v is a negative rotation around +Y (mirrored: positive).
   out.yawRate = kind === 'corner' ? (-f.mv * LINE.speed) / LINE.cornerRadius : 0;
   return true;
+}
+
+/**
+ * Sideways velocity on an incline, `k` (0..1) of the way up a `len` m incline: the allowed width shrinks from the
+ * mouth to LINE.inclineTopHalf at the top, and items close in at least as fast (plain centering if that is faster).
+ */
+function inclineSqueeze(v: number, k: number, len: number): number {
+  const mouthHalf = LINE.feederMouthWidth / 2, top = LINE.inclineTopHalf;
+  const allowed = mouthHalf + (top - mouthHalf) * k;
+  const squeeze = -(Math.max(-1.5, Math.min(1.5, v / allowed))) * ((mouthHalf - top) / len) * LINE.speed * 1.3;
+  const center = Math.max(-LINE.maxCenteringSpeed, Math.min(LINE.maxCenteringSpeed, -LINE.centering * v));
+  return Math.abs(squeeze) > Math.abs(center) ? squeeze : center;
 }
 
 /**
@@ -345,9 +482,8 @@ export function ejectDirection(f: MachineFrame): { x: number; z: number } {
 export function beltVelocity(s: BeltSample, v: { x: number; y: number; z: number }): { x: number; y: number; z: number } {
   const along = v.x * s.ax + v.y * s.ay + v.z * s.az;
   const lat = v.x * s.lx + v.z * s.lz;
-  const target = Math.max(-LINE.maxCenteringSpeed, Math.min(LINE.maxCenteringSpeed, -LINE.centering * s.offset));
-  const dA = (LINE.speed - along) * LINE.alongBlend;
-  const dL = (target - lat) * LINE.lateralBlend;
+  const dA = (s.speed - along) * LINE.alongBlend;
+  const dL = (s.latTarget - lat) * LINE.lateralBlend;
   return {
     x: v.x + dA * s.ax + dL * s.lx,
     y: v.y + dA * s.ay,

@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { createInitialState, deserializeState, serializeState, type GameState, type MachineState } from '../src/state/gameState';
 import {
   machineFootprint, machinePorts, snapMachine, canPlaceMachine, machineFrame, sampleBelt, beltVelocity, ejects,
-  beltYawRate, buyMachine, sellMachine, moveMachine, cycleSorterTarget, machinesDailyCost, feedsInto, type BeltSample,
+  beltYawRate, buyMachine, moveMachine, cycleSorterTarget, machinesDailyCost, feedsInto, placeMachine, storeMachine,
+  sellStock, stockOf, stockTotal, receiverPose, machineRects, type BeltSample,
 } from '../src/systems/machines';
 import { canPlaceBin, canPlaceShelter } from '../src/systems/layout';
 import { closeDay, beginDay } from '../src/systems/day';
@@ -22,7 +23,7 @@ function piece(kind: MachineState['kind'], x: number, z: number, rot = 0, mirror
   return { id, kind, x, z, rot, mirror, ...(kind === 'sorter' ? { target: 'aluminium' as const } : {}) };
 }
 
-const sample = (): BeltSample => ({ ax: 0, ay: 0, az: 0, lx: 0, lz: 0, offset: 0, surfaceY: 0, u: 0, inEjectZone: false, yawRate: 0 });
+const sample = (): BeltSample => ({ ax: 0, ay: 0, az: 0, lx: 0, lz: 0, offset: 0, surfaceY: 0, u: 0, inEjectZone: false, speed: 0, latTarget: 0, guard: true, yawRate: 0 });
 
 describe('sorting line: geometry', () => {
   it('footprints follow the rotation and the chute side', () => {
@@ -84,10 +85,15 @@ describe('sorting line: geometry', () => {
     expect(canPlaceMachine(s, 'x', 'belt', 0, 0, 0, false)).toBe(false);
     expect(canPlaceMachine(s, 'x', 'belt', 0, 20, 0, false)).toBe(false);
     expect(canPlaceMachine(s, 'x', 'belt', 22, -14, 0, false)).toBe(true);
-    // A belt flowing west whose end is on the landfill's rail.
+    // A belt flowing west whose end is on the landfill's rail; over the opening it may overhang the pit a bit.
     const x = LINE.landfillEdgeX + MACHINES.belt.length / 2;
     expect(canPlaceMachine(s, 'x', 'belt', x, WORLD.landfill.z, 2, false)).toBe(true);
-    expect(canPlaceMachine(s, 'x', 'belt', x - 0.5, WORLD.landfill.z, 2, false)).toBe(false);
+    expect(canPlaceMachine(s, 'x', 'belt', x - LINE.landfillOverhang, WORLD.landfill.z, 2, false)).toBe(true);
+    expect(canPlaceMachine(s, 'x', 'belt', x - LINE.landfillOverhang - 0.5, WORLD.landfill.z, 2, false)).toBe(false);
+    // Not across the rail, beside the opening.
+    const railZ = WORLD.landfill.z - WORLD.landfill.opening / 2 - 0.5;
+    expect(canPlaceMachine(s, 'x', 'belt', x, railZ, 2, false)).toBe(true);
+    expect(canPlaceMachine(s, 'x', 'belt', x - 0.5, railZ, 2, false)).toBe(false);
     // Bins and the shelter's posts can't go on a machine either.
     s.machines.push(piece('belt', 22, -14, 0, false, 'a'));
     expect(canPlaceMachine(s, 'y', 'belt', 22.5, -14, 0, false)).toBe(false);
@@ -149,6 +155,21 @@ describe('sorting line: velocity field', () => {
     expect(o.surfaceY).toBeCloseTo(H * (2.9 - (-3 + LINE.feederMouth)) / (3 - (-3 + LINE.feederMouth)));
     expect(o.ay).toBeGreaterThan(0.2);
     expect(Math.hypot(o.ax, o.ay, o.az)).toBeCloseTo(1);
+  });
+
+  it('feeder incline: items close in toward the middle as they climb, enough to enter the next belt', () => {
+    const f = machineFrame(piece('feeder', 0, 0));
+    const o = sample();
+    // Walk an item from the edge of the mouth up the incline.
+    let z = 1.1, x = -3 + LINE.feederMouth + 0.05;
+    while (x < 3) {
+      const y = H * Math.max(0, (x - (-3 + LINE.feederMouth)) / (3 - (-3 + LINE.feederMouth))) + 0.1;
+      if (!sampleBelt(f, x, y, z, o)) break;
+      x += o.speed / 60;
+      z += o.latTarget / 60;
+    }
+    expect(x).toBeGreaterThan(2.9);
+    expect(Math.abs(z)).toBeLessThanOrEqual(LINE.inclineTopHalf + 0.05);
   });
 
   it('corner: the flow turns from the input direction to the output direction', () => {
@@ -229,37 +250,119 @@ describe('sorting line: velocity field', () => {
 });
 
 describe('sorting line: economy and save', () => {
-  it('buys, sells back at half price, moves and sets machines', () => {
+  it('buys into the inventory, places from it, puts back, sells from it at half price', () => {
     const s = fresh();
     s.money = 5000;
-    const id = buyMachine(s, 'sorter')!;
-    expect(id).toBeTruthy();
+    expect(buyMachine(s, 'sorter')).toBe(true);
     expect(s.money).toBe(5000 - MACHINES.sorter.price);
+    expect(stockOf(s, 'sorter')).toBe(1);
+    expect(s.machines).toHaveLength(0);
+    // Not on the road; then in the yard.
+    expect(placeMachine(s, 'sorter', 0, 20, 0, false)).toBeNull();
+    expect(stockOf(s, 'sorter')).toBe(1);
+    const id = placeMachine(s, 'sorter', 22, -14, 1, true)!;
+    expect(id).toBeTruthy();
+    expect(stockOf(s, 'sorter')).toBe(0);
+    expect(stockTotal(s)).toBe(0);
+    expect(s.inventory).toEqual({});
     const m = s.machines.find((x) => x.id === id)!;
-    expect(canPlaceMachine(s, id, m.kind, m.x, m.z, m.rot, m.mirror)).toBe(true);
-    expect(m.target).toBe('aluminium');
+    expect(m).toMatchObject({ kind: 'sorter', x: 22, z: -14, rot: 1, mirror: true, target: 'aluminium' });
     expect(cycleSorterTarget(s, id)).toBe('copper');
-    expect(moveMachine(s, id, 22, -14, 1, true)).toBe(true);
-    expect(m).toMatchObject({ x: 22, z: -14, rot: 1, mirror: true });
+    // None left to place.
+    expect(placeMachine(s, 'sorter', 22, -20, 0, false)).toBeNull();
+    expect(moveMachine(s, id, 20, -20, 0, false)).toBe(true);
     expect(moveMachine(s, id, 0, 0, 0, false)).toBe(false);
     // Belts can't be mirrored.
-    const b = buyMachine(s, 'belt')!;
-    const bx = s.machines.find((x) => x.id === b)!;
-    moveMachine(s, b, bx.x, bx.z, 0, true);
-    expect(bx.mirror).toBe(false);
-    const before = s.money;
-    expect(sellMachine(s, id)).toBe(MACHINES.sorter.price * LINE.resaleFactor);
-    expect(s.money).toBe(before + MACHINES.sorter.price * LINE.resaleFactor);
+    buyMachine(s, 'belt');
+    const b = placeMachine(s, 'belt', 22, -10, 0, true)!;
+    expect(s.machines.find((x) => x.id === b)!.mirror).toBe(false);
+    // Put away: back in the inventory, ids never reused.
+    expect(storeMachine(s, id)).toBe('sorter');
     expect(s.machines.some((x) => x.id === id)).toBe(false);
+    expect(stockOf(s, 'sorter')).toBe(1);
+    expect(storeMachine(s, 'nope')).toBeNull();
+    const again = placeMachine(s, 'sorter', 20, -20, 0, false)!;
+    expect(again).not.toBe(id);
+    storeMachine(s, again);
+    const before = s.money;
+    expect(sellStock(s, 'sorter')).toBe(MACHINES.sorter.price * LINE.resaleFactor);
+    expect(s.money).toBe(before + MACHINES.sorter.price * LINE.resaleFactor);
+    expect(sellStock(s, 'sorter')).toBe(0);
   });
 
-  it('refuses without the money, and new machines never overlap', () => {
+  it('refuses without the money; placed machines never overlap', () => {
     const s = fresh();
     s.money = 100;
-    expect(buyMachine(s, 'feeder')).toBeNull();
+    expect(buyMachine(s, 'feeder')).toBe(false);
+    expect(s.inventory).toEqual({});
     s.money = 100000;
-    for (let i = 0; i < 12; i++) expect(buyMachine(s, i % 2 ? 'feeder' : 'magnet')).toBeTruthy();
-    for (const m of s.machines) expect(canPlaceMachine(s, m.id, m.kind, m.x, m.z, m.rot, m.mirror)).toBe(true);
+    buyMachine(s, 'belt');
+    buyMachine(s, 'belt');
+    expect(placeMachine(s, 'belt', 22, -14, 0, false)).toBeTruthy();
+    expect(placeMachine(s, 'belt', 22.5, -14, 0, false)).toBeNull();
+    expect(stockOf(s, 'belt')).toBe(1);
+  });
+
+  it('receiving floor: only on the unloading zone, other pieces and bins may stand along its incline', () => {
+    const s = fresh();
+    s.money = 100000;
+    buyMachine(s, 'receiver');
+    const p = receiverPose();
+    expect(placeMachine(s, 'receiver', 22, -14, 0, false)).toBeNull();
+    expect(placeMachine(s, 'receiver', p.x, p.z, 0, false)).toBeNull();
+    const id = placeMachine(s, 'receiver', p.x, p.z, p.rot, false)!;
+    expect(id).toBeTruthy();
+    // It covers the unloading zone, its back edge on the vehicles' side.
+    const zone = WORLD.unloadingZone;
+    const [floor, incline] = machineRects('receiver', p.x, p.z, p.rot, false);
+    expect(floor.x0).toBeLessThanOrEqual(zone.x - zone.w / 2 + 0.5);
+    expect(floor.x1).toBeGreaterThanOrEqual(zone.x + zone.w / 2 - 0.5);
+    expect(floor.z1).toBeCloseTo(zone.z + zone.d / 2 - 0.1, 3);
+    expect(floor.z0).toBeLessThan(zone.z - zone.d / 2);
+    expect(incline.x1 - incline.x0).toBeLessThan(3);
+    // A belt from its output; a bin beside its incline, not on it.
+    const out = machinePorts(s.machines[0]).output;
+    expect(out).toMatchObject({ dx: 0, dz: -1 });
+    buyMachine(s, 'belt');
+    const sp = snapMachine(s, '', 'belt', out.x, out.z - 1.4, 1, false);
+    expect(sp.linked).toBe(true);
+    expect(placeMachine(s, 'belt', sp.x, sp.z, 1, false)).toBeTruthy();
+    const bin = s.bins[0];
+    const midZ = (incline.z0 + incline.z1) / 2;
+    expect(canPlaceBin(s, bin.id, incline.x1 + 2.4, midZ, 0)).toBe(true);
+    expect(canPlaceBin(s, bin.id, incline.x1 + 1.5, midZ, 0)).toBe(false);
+  });
+
+  it('receiving floor: dumped items ride slowly, squeeze into the funnel, climb to the belt height', () => {
+    const p = receiverPose();
+    const m = piece('receiver', p.x, p.z, p.rot, false, 'r');
+    const f = machineFrame(m);
+    const R = LINE.receiver;
+    const o = sample();
+    // On the floor, near its side: slow, toward the yard (−Z), drifting to the middle, no jam guard.
+    expect(sampleBelt(f, 3.5, R.floorHeight + 0.2, 0, o)).toBe(true);
+    expect(o.speed).toBeCloseTo(R.floorSpeed, 5);
+    expect(o.az).toBeCloseTo(-1, 5);
+    expect(o.guard).toBe(false);
+    expect(Math.sign(o.latTarget * o.lx)).toBe(-1);
+    // Walk items from all over the floor through the field: they all reach the output, inside the incline's walls.
+    for (const x0 of [-4, -2, 0, 2.5, 4]) {
+      let q = { x: x0, y: R.floorHeight + 0.2, z: 1.2 }, v = { x: 0, y: 0, z: 0 };
+      let maxOff = 0;
+      for (let i = 0; i < 60 * 60; i++) {
+        if (!sampleBelt(f, q.x, q.y, q.z, o)) break;
+        const half = o.surfaceY > R.floorHeight + 0.01 || q.z < p.z + MACHINES.receiver.length / 2 - R.floorLength - R.funnelLength
+          ? LINE.feederMouthWidth / 2 : Infinity;
+        if (half !== Infinity) maxOff = Math.max(maxOff, Math.abs(o.offset));
+        v = beltVelocity(o, v);
+        q = { x: q.x + v.x / 60, y: 0, z: q.z + v.z / 60 };
+        sampleBelt(f, q.x, o.surfaceY + 0.2, q.z, o);
+        q.y = o.surfaceY + 0.2;
+      }
+      const out = machinePorts(m).output;
+      expect(q.z, `from x ${x0}`).toBeLessThan(out.z + 0.1);
+      expect(maxOff, `from x ${x0}`).toBeLessThan(LINE.feederMouthWidth / 2 - 0.3);
+    }
   });
 
   it('bills electricity and upkeep each evening', () => {
@@ -267,6 +370,10 @@ describe('sorting line: economy and save', () => {
     s.money = 10000;
     buyMachine(s, 'feeder');
     buyMachine(s, 'magnet');
+    buyMachine(s, 'belt');
+    // Only placed machines run: the one in the inventory costs nothing.
+    placeMachine(s, 'feeder', 22, -14, 0, false);
+    placeMachine(s, 'magnet', 20, -24, 0, false);
     const cost = MACHINES.feeder.dailyCost + MACHINES.magnet.dailyCost;
     expect(machinesDailyCost(s)).toBe(cost);
     const before = s.money;
@@ -279,14 +386,19 @@ describe('sorting line: economy and save', () => {
     const s = fresh();
     s.money = 10000;
     buyMachine(s, 'belt');
+    buyMachine(s, 'belt');
+    placeMachine(s, 'belt', 22, -14, 0, false);
     const back = deserializeState(serializeState(s));
     expect(back.machines).toEqual(s.machines);
+    expect(back.inventory).toEqual({ belt: 1 });
     const old = JSON.parse(serializeState(createInitialState(1)));
     delete old.machines;
     delete old.machineSeq;
+    delete old.inventory;
     const loaded = deserializeState(JSON.stringify(old));
     expect(loaded.machines).toEqual([]);
     expect(loaded.machineSeq).toBe(0);
+    expect(loaded.inventory).toEqual({});
   });
 });
 
@@ -300,17 +412,20 @@ describe('sorting line: demo line (F3)', () => {
     for (const b of s.bins) expect(canPlaceBin(s, b.id, b.x, b.z, b.rot), b.id).toBe(true);
     // Every piece feeds the next one; the last one ends on the landfill's rail, inside its opening.
     for (let i = 0; i < s.machines.length - 1; i++) expect(feedsInto(s, s.machines[i])?.id).toBe(s.machines[i + 1].id);
+    expect(s.machines[0].kind).toBe('receiver');
     const end = machinePorts(s.machines[s.machines.length - 1]).output;
-    expect(end.x).toBeCloseTo(LINE.landfillEdgeX, 3);
+    expect(end.x).toBeLessThan(LINE.landfillEdgeX);
+    expect(end.x).toBeGreaterThanOrEqual(LINE.landfillEdgeX - LINE.landfillOverhang);
     expect(Math.abs(end.z - WORLD.landfill.z)).toBeLessThan(WORLD.landfill.opening / 2 - 0.8);
-    // Each separator's bin touches the chute side of its footprint and spans its eject zone.
+    // Each separator's bin touches the chute side of its footprint (the lip above its wall) and spans its eject zone.
     for (const m of s.machines.filter((x) => x.kind === 'magnet' || x.kind === 'sorter')) {
       const mat = m.kind === 'magnet' ? 'steel' : m.target!;
       const bin = s.bins.find((b) => b.accepts === mat)!;
       const bf = binFootprint(bin.x, bin.z, bin.rot), mf = machineFootprint(m.kind, m.x, m.z, m.rot, m.mirror);
-      expect(bf.z1).toBeCloseTo(mf.z0, 3);
-      expect(bf.x0).toBeLessThan(m.x - LINE.ejectZone - 0.5);
-      expect(bf.x1).toBeGreaterThan(m.x + LINE.ejectZone + 0.5);
+      // Flow north, chute east.
+      expect(bf.x0).toBeCloseTo(mf.x1, 3);
+      expect(bf.z0).toBeLessThan(m.z - LINE.ejectZone - 0.5);
+      expect(bf.z1).toBeGreaterThan(m.z + LINE.ejectZone + 0.5);
     }
   });
 });

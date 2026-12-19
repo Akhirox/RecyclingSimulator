@@ -17,7 +17,9 @@ export type Command =
   | { type: 'buyUpgrade'; playerId: number; upgrade: UpgradeId; material?: MaterialId }
   | { type: 'buyMachine'; playerId: number; kind: MachineKind }
   | { type: 'moveMachine'; playerId: number; machineId: string; x: number; z: number; rot: number; mirror: boolean }
-  | { type: 'sellMachine'; playerId: number; machineId: string }
+  | { type: 'placeMachine'; playerId: number; kind: MachineKind; x: number; z: number; rot: number; mirror: boolean }
+  | { type: 'storeMachine'; playerId: number; machineId: string }
+  | { type: 'sellStock'; playerId: number; kind: MachineKind }
   | { type: 'setSorter'; playerId: number; machineId: string }
   | { type: 'placeOrder'; playerId: number; offerId: string }
   | { type: 'endDay'; playerId: number };

@@ -22,7 +22,7 @@ import { Broom } from './player/broom';
 import { Hands } from './player/hands';
 import { MachineField } from './entities/machines';
 import { ConveyorSystem } from './entities/conveyors';
-import { MACHINES, LINE } from './data/machines';
+import { MACHINES } from './data/machines';
 import { buildDemoLine } from './systems/demoLine';
 import { carryMinSpeedFactor } from './systems/shop';
 import { dropPile } from './entities/spawn';
@@ -155,9 +155,9 @@ async function bootstrap(): Promise<void> {
   const layoutPrompt = (): string => {
     const mm = layout.movingMachine;
     if (!mm) return fr.layout.moving;
-    const refund = fr.eur0(Math.round(MACHINES[mm.m.kind].price * LINE.resaleFactor));
-    if (mm.sellArmed) return fr.machines.sellConfirm(refund);
-    return `${mm.linked ? `✓ ${fr.machines.linked} · ` : ''}${fr.machines.moving(refund, MACHINES[mm.m.kind].mirrorable)}`;
+    const linked = mm.linked ? `✓ ${fr.machines.linked} · ` : '';
+    if (mm.kind === 'receiver') return mm.valid ? fr.machines.placingReceiver(mm.isNew) : fr.machines.receiverBlocked;
+    return `${linked}${mm.isNew ? fr.machines.placing(MACHINES[mm.kind].mirrorable) : fr.machines.moving(MACHINES[mm.kind].mirrorable)}`;
   };
   const aimedPrompt = (): string => {
     const m = layout.aimedMachine;
@@ -219,7 +219,10 @@ async function bootstrap(): Promise<void> {
       else layout.cancel();
       if (isPlaying && !layout.isActive && !broom.active) carry.frameUpdate(renderer.camera, frameDt);
       broom.frameUpdate(renderer.camera, frameDt);
-      if (isPlaying) machineField.frameUpdate(frameDt);
+      if (isPlaying) {
+        const rec = state.machines.find((m) => m.kind === 'receiver');
+        machineField.frameUpdate(frameDt, !rec || conveyors.floorRunning(rec.id));
+      }
       hands.update({
         held: carry.heldItem,
         broom: broom.grips(gripTop, gripLow) ? { top: gripTop, low: gripLow } : null,
@@ -242,6 +245,8 @@ async function bootstrap(): Promise<void> {
       hud.update(input.isLocked, screens.isOpen);
       hudBar.setVisible(state.phase === 'work' && !screens.isOpen);
       hudBar.update(state, zoneKg(), wasteKg());
+      const mm = layout.movingMachine;
+      hudBar.updateHotbar(state, mm?.isNew ? mm.kind : null);
       reticle.updateGauge(isPlaying ? carry.throwChargeLevel : null);
       reticle.update(carry.aimed?.def ?? null, carry.heldItem?.def ?? null, isPlaying);
       renderer.render();

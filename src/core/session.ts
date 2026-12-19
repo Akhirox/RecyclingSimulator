@@ -20,7 +20,8 @@ import { beginDay, advanceClock, canEndDay, closeDay, startNextDay, isCleared } 
 import { spawnArrivals, nextToUnload, startUnloading, finishUnloading, placeOrder, makeClient, arrivalWeights } from '../systems/requests';
 import { fr } from '../i18n/fr';
 import { buyUpgrade } from '../systems/shop';
-import { buyMachine, canBuyMachine } from '../systems/machines';
+import { buyMachine, canBuyMachine, sellStock } from '../systems/machines';
+import { MACHINE_ORDER } from '../data/machines';
 import { pickWeighted } from '../systems/rng';
 import { VEHICLES, type CategoryId } from '../data/economy';
 
@@ -77,14 +78,16 @@ export class Session {
     });
     d.commands.register('buyMachine', (cmd) => {
       if (!canBuyMachine(this.state, cmd.kind)) return;
-      const name = fr.machines.names[cmd.kind];
-      if (!buyMachine(this.state, cmd.kind)) {
-        this.d.hudBar.toast(fr.machines.noRoom);
-        return;
-      }
-      this.d.syncWorld();
+      if (!buyMachine(this.state, cmd.kind)) return;
       saveGame(this.state);
-      this.d.hudBar.toast(fr.machines.delivered(name));
+      this.d.hudBar.toast(fr.machines.delivered(fr.machines.names[cmd.kind], MACHINE_ORDER.indexOf(cmd.kind) + 1));
+      if (this.d.screens.isOpen) this.openShop();
+    });
+    d.commands.register('sellStock', (cmd) => {
+      const refund = sellStock(this.state, cmd.kind);
+      if (refund <= 0) return;
+      saveGame(this.state);
+      this.d.hudBar.toast(fr.machines.sold(fr.eur0(refund)));
       if (this.d.screens.isOpen) this.openShop();
     });
   }
@@ -290,6 +293,7 @@ export class Session {
     this.d.screens.showShop(s, {
       buy: (upgrade, material) => cmd.dispatch({ type: 'buyUpgrade', playerId: LOCAL_PLAYER_ID, upgrade, material }),
       buyMachine: (kind) => cmd.dispatch({ type: 'buyMachine', playerId: LOCAL_PLAYER_ID, kind }),
+      sellStock: (kind) => cmd.dispatch({ type: 'sellStock', playerId: LOCAL_PLAYER_ID, kind }),
       next: () => {
         if (s.phase === 'work') return this.openOffice();
         startNextDay(s);

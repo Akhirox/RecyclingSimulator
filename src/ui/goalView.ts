@@ -15,7 +15,7 @@ export function goalHtml(state: GameState, wasteKg: number): string {
   const processed = state.ledger.recycling.totalKg;
   const next = state.requests.filter((r) => r.status === 'scheduled').sort((a, b) => a.arrivalMin - b.arrivalMin)[0];
   const line = (ok: boolean, label: string, value: string, ratio: number) => `<div class="obj ${ok ? 'done' : ''}">
-      <span class="mark">${ok ? '✓' : '○'}</span><span class="label">${label}</span><span class="state">${value}</span>
+      <span class="mark"></span><span class="label">${label}</span><span class="state">${value}</span>
       <span class="bar"><span style="width:${Math.round(Math.max(0, Math.min(1, ratio)) * 100)}%"></span></span></div>`;
   const nextText = next
     ? fr.goal.next(formatClock(next.arrivalMin), next.kind === 'order' ? fr.planning.order : `${fr.vehicles[next.vehicle]} ${fr.offers.approxKg(next.nominalKg)}`)
