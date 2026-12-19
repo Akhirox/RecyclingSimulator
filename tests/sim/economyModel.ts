@@ -60,11 +60,12 @@ const LINE_MODEL = {
 
 /**
  * Sorting robots, as measured in the browser (one robot, its dock between the unloading zone and bins 13 m away):
- * items per minute, never wrong. With a receiving floor they only reach what lies still along its edges.
+ * items per minute, never wrong. Next to a receiving floor with its overflow gates open, they take the metals the
+ * full line can't (two robots beside the gate: 3.6 a minute each).
  */
 export const ROBOT_MODEL = {
   itemsPerMin: 3.9,
-  onReceiverPerMin: 0.8,
+  overflowPerMin: 3.6,
   maxMassKg: 30,
   maxRobots: 4,
 };
@@ -222,11 +223,13 @@ export function simulate(o: SimOptions): SimResult {
         }
         if (zone.length === 0) lineAcc = Math.min(lineAcc, 1);
       }
-      // Robots: what lies on the floor (only the edges of a receiving floor), light enough; what the line won't sort first.
-      if (robots > 0) {
-        robotAcc += (robots * (lineTakesAll ? ROBOT_MODEL.onReceiverPerMin : ROBOT_MODEL.itemsPerMin)) / 60;
+      // Robots: what lies on the floor, light enough; with a receiving floor, the metals its overflow gates let out
+      // (only once the line is full: the zone still holds a backlog), what the line won't sort first.
+      if (robots > 0 && (!lineTakesAll || zone.length > 0)) {
+        robotAcc += (robots * (lineTakesAll ? ROBOT_MODEL.overflowPerMin : ROBOT_MODEL.itemsPerMin)) / 60;
         while (robotAcc >= 1) {
-          const ok = zone.map((id, i) => ({ id, i })).filter((x) => ITEMS[x.id].massKg <= ROBOT_MODEL.maxMassKg);
+          const ok = zone.map((id, i) => ({ id, i }))
+            .filter((x) => ITEMS[x.id].massKg <= ROBOT_MODEL.maxMassKg && (!lineTakesAll || ITEMS[x.id].material !== 'waste'));
           if (ok.length === 0) { robotAcc = Math.min(robotAcc, 1); break; }
           const first = ok.find((x) => lineTakesAll && !lineSorts(x.id)) ?? ok[ok.length - 1];
           robotAcc--;
@@ -304,8 +307,8 @@ export function simulate(o: SimOptions): SimResult {
       const gear = line === 'none' ? GEAR_FIRST : [...GEAR_FIRST, ...GEAR_LATER];
       for (const id of gear) if ((state.upgrades[id] ?? 0) === 0 && buy(id)) { got = true; break; }
       const robotPrice = MACHINES.robot.price;
-      // Robots only on the robot path: next to a receiving floor they reach too little to pay off.
-      const wantRobot = !got && !report.cleared && robots < ROBOT_MODEL.maxRobots && o.automation === 'robots';
+      // Robots: instead of the line, or after the full line (beside its overflow gates).
+      const wantRobot = !got && !report.cleared && robots < ROBOT_MODEL.maxRobots && (o.automation === 'robots' || line === 'full');
       if (wantRobot && state.money - robotPrice >= reserve) {
         state.money -= robotPrice;
         robots++;

@@ -327,7 +327,7 @@ export const fr = {
       robot: 'Robot',
     } as Record<string, string>,
     effects: {
-      receiver: 'Un fond mouvant de 8,6 × 7,6 m qui couvre la zone de déchargement : les véhicules vident dessus, il avance doucement, se resserre en entonnoir et monte tout sur un seul tapis. Une seule place possible : la zone de déchargement.',
+      receiver: 'Un fond mouvant de 8,6 × 7,6 m qui couvre la zone de déchargement : les véhicules vident dessus, il avance doucement, se resserre en entonnoir et monte tout sur un seul tapis. Quand la ligne est pleine, il s\'arrête ; E ouvre ses trappes de débord pour les robots. Une seule place possible : la zone de déchargement.',
       feeder: 'Une bouche au ras du sol où pousser les déchets au balai, puis un tapis qui les monte à 1,1 m. Pour une deuxième entrée, ou sans plateau.',
       belt: 'Prolonge la ligne. Ce qui tombe au bout atterrit dans la benne ou la décharge placée dessous.',
       corner: 'Tourne la ligne d\'un quart de tour (G pour tourner de l\'autre côté).',
@@ -361,13 +361,16 @@ export const fr = {
     linked: 'raccordée',
     sold: (refund: string) => `Machine revendue : ${refund}`,
     sorterSet: (mat: string) => `Trieuse optique réglée sur : ${mat}`,
+    pickReceiver: (overflow: boolean) => `F : déplacer · X : ranger · E : ${overflow ? 'fermer' : 'ouvrir'} les trappes de débord`,
+    overflowOpen: 'Trappes de débord ouvertes : ligne pleine, le plateau pousse le surplus sur les côtés, pour les robots',
+    overflowClosed: 'Trappes de débord fermées : ligne pleine, le plateau s\'arrête',
     hotbarTitle: 'Inventaire',
     slot: (n: number) => `Touche ${n} pour la poser`,
   },
   robots: {
     title: 'Robots',
-    intro: 'Une autre façon d\'automatiser : au lieu d\'une ligne de tri, des robots qui ramassent ce qui traîne au sol et portent chaque objet dans la bonne benne. Moins chers et sans montage, mais plus lents qu\'une ligne ; plusieurs robots travaillent ensemble. Chacun vit sur sa borne de recharge : posez-la près de la zone de déchargement, les bennes à portée. Sur un plateau de réception, un robot n\'attrape que ce qui est au bord, quand le plateau est à l\'arrêt. Il travaille aux heures d\'ouverture et rentre à sa borne quand il n\'a plus rien à faire.',
-    howTo: 'Un robot acheté va dans votre inventaire : touche 7 pour poser sa borne. E sur la borne choisit ce qu\'il ramasse. Entretien facturé chaque soir.',
+    intro: 'Des robots qui ramassent ce qui traîne au sol et portent chaque objet dans la bonne benne. Sans ligne, ils trient à votre place, plus lentement qu\'une ligne mais pour moins cher. Avec une ligne complète, ils prennent le relais quand elle déborde : ouvrez les trappes de débord du plateau de réception (E sur le plateau). Quand la ligne est pleine, les métaux en trop sortent sur le côté où attend un robot, au lieu d\'arrêter le plateau ; le tout-venant continue vers la ligne. Chaque robot vit sur sa borne de recharge, travaille aux heures d\'ouverture et rentre à sa borne quand il n\'a plus rien à faire.',
+    howTo: 'Un robot acheté va dans votre inventaire : touche 7 pour poser sa borne, près des trappes ou de la zone de déchargement, avec un chemin jusqu\'aux bennes. E sur la borne choisit ce qu\'il ramasse. Entretien facturé chaque soir.',
     name: (n: number) => `R-${String(n).padStart(2, '0')}`,
     status: {
       idle: 'En attente',

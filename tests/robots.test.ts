@@ -2,11 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { createInitialState } from '../src/state/gameState';
 import {
   buildNavGrid, findPath, isFree, lineOfSight, pathLength, binSpots, landfillSpots, dropSpotsFor, chooseDrop, chooseItem,
-  dockPark, robotObstacles, type ItemView,
+  dockPark, robotObstacles, connected, type ItemView,
 } from '../src/systems/robots';
 import { ROBOT, robotTakes } from '../src/data/robots';
 import { WORLD } from '../src/data/world';
-import { buyMachine, placeMachine, cycleRobotFilter, snapMachine, feedsInto, machinesDailyCost, canPlaceMachine, receiverPose } from '../src/systems/machines';
+import { buyMachine, placeMachine, cycleRobotFilter, snapMachine, feedsInto, machinesDailyCost, canPlaceMachine, receiverPose, toggleOverflow, overflowSides, overflowGate } from '../src/systems/machines';
 import { MACHINES } from '../src/data/machines';
 import { LANDFILL_ID } from '../src/systems/containers';
 
@@ -188,5 +188,41 @@ describe('robots: the dock as a machine', () => {
     expect(robotObstacles(s).length).toBe(ROBOT.noGo.length + s.bins.length + 1);
     expect(findPath(g, { x: 0, z: -2 }, park)).not.toBeNull();
     expect(canPlaceMachine(s, 'y', 'robot', 0, 8, 0, false)).toBe(false); // not in the bay
+  });
+});
+
+describe('robots: receiving floor overflow', () => {
+  const withReceiver = () => {
+    const s = fresh();
+    buyMachine(s, 'receiver');
+    const p = receiverPose();
+    placeMachine(s, 'receiver', p.x, p.z, p.rot, p.mirror);
+    return { s, rec: s.machines[0] };
+  };
+
+  it('opens the gates with E, toward the robots near them', () => {
+    const { s, rec } = withReceiver();
+    expect(overflowSides(s, rec)).toEqual({ pos: false, neg: false });
+    expect(toggleOverflow(s, rec.id)).toBe(true);
+    // No robot near: both gates.
+    expect(overflowSides(s, rec)).toEqual({ pos: true, neg: true });
+    // A dock beside the +v gate: only that one.
+    const gp = overflowGate(rec, 1);
+    buyMachine(s, 'robot');
+    const out = { x: gp.x + Math.sign(gp.x - rec.x) * 3, z: gp.z };
+    expect(placeMachine(s, 'robot', out.x, out.z, 0, false)).toBeTruthy();
+    expect(overflowSides(s, rec)).toEqual({ pos: true, neg: false });
+    expect(toggleOverflow(s, rec.id)).toBe(false);
+    expect(overflowSides(s, rec)).toEqual({ pos: false, neg: false });
+  });
+
+  it('leaves an item it could not deliver anywhere it can drive to', () => {
+    const s = fresh();
+    const g = buildNavGrid(s);
+    // The landfill's stand points are reachable from the yard; the road is not.
+    const lf = landfillSpots()[0];
+    expect(connected(g, { x: 6, z: -12 }, lf.stand)).toBe(true);
+    // Wall the robot in: a ring of bins around a point would do; simpler, a point inside the vehicle bay.
+    expect(connected(g, { x: 6, z: -12 }, { x: 0, z: 20 })).toBe(false);
   });
 });

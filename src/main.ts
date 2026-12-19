@@ -192,7 +192,11 @@ async function bootstrap(): Promise<void> {
       const r = robots.info(m.id);
       if (r) return fr.machines.pickRobot(fr.robots.name(r.num), fr.robots.status[r.status], fr.robots.filters[m.filter ?? 'all']);
     }
-    if (m) return m.kind === 'sorter' ? fr.machines.pickSorter(fr.materials[m.target ?? 'aluminium']) : fr.machines.pick(fr.machines.names[m.kind]);
+    if (m) {
+      if (m.kind === 'sorter') return fr.machines.pickSorter(fr.materials[m.target ?? 'aluminium']);
+      if (m.kind === 'receiver') return fr.machines.pickReceiver(!!m.overflow);
+      return fr.machines.pick(fr.machines.names[m.kind]);
+    }
     return layout.aimedIsShelter ? fr.layout.pickShelter : fr.layout.pick;
   };
 
@@ -262,7 +266,7 @@ async function bootstrap(): Promise<void> {
       broom.frameUpdate(renderer.camera, frameDt);
       if (isPlaying) {
         const rec = state.machines.find((m) => m.kind === 'receiver');
-        machineField.frameUpdate(frameDt, !rec || conveyors.floorRunning(rec.id));
+        machineField.frameUpdate(frameDt, !rec || conveyors.floorRunning(rec.id), !!rec?.overflow);
       }
       robots.frameUpdate(isPlaying ? frameDt : 0);
       hands.update({

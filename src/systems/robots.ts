@@ -127,6 +127,50 @@ export function lineOfSight(g: NavGrid, a: P2, b: P2): boolean {
  * end may stand on a blocked cell (a robot at a bin's edge, a stand point by the landfill): the route then starts or
  * ends at the nearest free cell, and the leg to the exact point is a short straight move. Null if there is no way.
  */
+/**
+ * Connected areas of the grid's free cells (a label per cell, −1 for blocked cells), computed once per grid. Two
+ * points are connected if their (nearest free) cells share a label: a line of machines can cut the yard in two.
+ */
+const regionCache = new WeakMap<NavGrid, Int32Array>();
+function regions(g: NavGrid): Int32Array {
+  let r = regionCache.get(g);
+  if (r) return r;
+  const n = g.n;
+  r = new Int32Array(n * n).fill(-1);
+  const stack: number[] = [];
+  let label = 0;
+  for (let k = 0; k < n * n; k++) {
+    if (g.blocked[k] || r[k] >= 0) continue;
+    r[k] = label;
+    stack.push(k);
+    while (stack.length > 0) {
+      const c = stack.pop()!;
+      const i = Math.floor(c / n), j = c % n;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const a = i + di, b = j + dj;
+        if (a < 0 || b < 0 || a >= n || b >= n) continue;
+        const m = a * n + b;
+        if (g.blocked[m] || r[m] >= 0) continue;
+        r[m] = label;
+        stack.push(m);
+      }
+    }
+    label++;
+  }
+  regionCache.set(g, r);
+  return r;
+}
+
+/** Whether a robot can drive from one point to the other (each snapped to its nearest free cell). */
+export function connected(g: NavGrid, a: P2, b: P2): boolean {
+  const s = isFree(g, a) ? a : nearestFree(g, a);
+  const e = isFree(g, b) ? b : nearestFree(g, b, 1.2);
+  if (!s || !e) return false;
+  const r = regions(g);
+  const [si, sj] = cellOf(g, s), [ei, ej] = cellOf(g, e);
+  return r[si * g.n + sj] === r[ei * g.n + ej];
+}
+
 export function findPath(g: NavGrid, from: P2, to: P2, avoid: P2[] = []): P2[] | null {
   if (avoid.length > 0) g = withDisks(g, avoid, ROBOT.radius * 2 + ROBOT.clearance);
   const s = isFree(g, from) ? from : nearestFree(g, from);
@@ -366,7 +410,10 @@ export function pickStand(g: NavGrid, item: P2): P2 | null {
  */
 export function chooseItem(
   state: GameState, g: NavGrid, items: ItemView[], robot: P2, dock: P2, filter: RobotFilter, skip: (id: number) => boolean,
+  /** Where other robots work (their pick spots): no stand that close, so two robots don't share a pile's edge. */
+  busy: P2[] = [],
 ): { item: ItemView; stand: P2 } | null {
+  const near = ROBOT.radius * 2 + ROBOT.clearance + 0.2;
   let best: { item: ItemView; stand: P2 } | null = null, bd = Infinity;
   const R2 = ROBOT.workRadius * ROBOT.workRadius;
   for (const it of items) {
@@ -377,9 +424,11 @@ export function chooseItem(
     const d = (it.x - robot.x) ** 2 + (it.z - robot.z) ** 2;
     if (d >= bd) continue;
     if (overStructure(state, it)) continue;
-    if (dropSpotsFor(state, it.material, it.massKg).length === 0) continue;
     const stand = pickStand(g, it);
-    if (!stand) continue;
+    if (!stand || !connected(g, dock, stand)) continue;
+    if (busy.some((p) => Math.hypot(p.x - stand.x, p.z - stand.z) < near)) continue;
+    // Somewhere to take it that the robot can drive to.
+    if (!dropSpotsFor(state, it.material, it.massKg).some((s) => connected(g, stand, s.stand))) continue;
     bd = d;
     best = { item: it, stand };
   }

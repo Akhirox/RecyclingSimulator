@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { PhysicsWorld } from '../physics/physicsWorld';
 import type { GameState, MachineState } from '../state/gameState';
+import { overflowSides } from '../systems/machines';
 import { MACHINES, LINE } from '../data/machines';
 import { ROBOT } from '../data/robots';
 import { MATERIALS } from '../data/materials';
@@ -120,21 +121,25 @@ export class MachineField {
     const keep = new Set<string>();
     for (const m of state.machines) {
       keep.add(m.id);
-      const sig = `${m.kind}|${m.x}|${m.z}|${m.rot}|${m.mirror}|${m.target ?? ''}`;
+      const gates = overflowSides(state, m);
+      const sig = `${m.kind}|${m.x}|${m.z}|${m.rot}|${m.mirror}|${m.target ?? ''}|${gates.pos ? 1 : 0}${gates.neg ? 1 : 0}`;
       const b = this.built.get(m.id);
       if (b && b.sig === sig) continue;
       if (b) this.destroy(m.id);
-      this.build(m, sig);
+      this.build(m, sig, gates);
       changed.push(m);
     }
     for (const id of [...this.built.keys()]) if (!keep.has(id)) this.destroy(id);
     return changed;
   }
 
-  /** Per rendered frame while playing: the belts run; the receiving floor only while its sensor lets it. */
-  frameUpdate(dt: number, floorRunning: boolean): void {
+  /**
+   * Per rendered frame while playing: the belts run; the receiving floor while its sensor lets it, or always with its
+   * overflow gates open (the lamp turns orange either way when the funnel is full).
+   */
+  frameUpdate(dt: number, floorRunning: boolean, overflow = false): void {
     this.beltTex.offset.x -= (LINE.speed * dt) / this.tile;
-    if (floorRunning) this.slatTex.offset.x -= (LINE.receiver.floorSpeed * dt) / this.slatTile;
+    if (floorRunning || overflow) this.slatTex.offset.x -= (LINE.receiver.floorSpeed * dt) / this.slatTile;
     const c = floorRunning ? 0x45e06a : 0xff9a2e;
     if (this.lampMat.color.getHex() !== c) {
       this.lampMat.color.setHex(c);
@@ -154,7 +159,7 @@ export class MachineField {
     this.built.delete(id);
   }
 
-  private build(m: MachineState, sig: string): void {
+  private build(m: MachineState, sig: string, gates: { pos: boolean; neg: boolean }): void {
     const R = this.physics.rapier;
     const yaw = (m.rot * Math.PI) / 2;
     const group = new THREE.Group();
@@ -191,7 +196,7 @@ export class MachineField {
         this.feeder(ctx, L);
         break;
       case 'receiver':
-        this.receiver(ctx, L);
+        this.receiver(ctx, L, gates);
         break;
       case 'robot':
         this.dock(ctx);
@@ -372,7 +377,7 @@ export class MachineField {
    * Receiving floor: a wide slatted floor on the unloading zone (open on the vehicles' side), side walls, a funnel
    * whose walls close in to the feeder's width, then the feeder's incline up to the belt height.
    */
-  private receiver(c: PartContext, L: number): void {
+  private receiver(c: PartContext, L: number, gates: { pos: boolean; neg: boolean }): void {
     const R = LINE.receiver;
     const fh = R.floorHeight, W = R.floorWidth, fl = R.floorLength, fn = R.funnelLength;
     const u0 = -L / 2, uf = u0 + fl, uk = uf + fn;
@@ -385,11 +390,21 @@ export class MachineField {
     for (let k = -8; k <= 8; k += 2) c.box(u0 + 0.06, fh + 0.008, k * 0.25 * W / 4.25, 0.125, 0.012, 0.25, 0x1d1f22, { collider: false });
     // Side walls along the floor, then the funnel's slanted walls.
     const h = R.sideWallHeight, fwH = LINE.feederWallHeight;
+    // The side walls stop short of the funnel: the overflow gates fill the gap, lowered (closed) or raised (open).
+    const ol = R.overflowLength, wl = fl - ol;
     for (const v of [-1, 1]) {
-      c.box(u0 + fl / 2, fh + h / 2, v * (W / 2 + 0.05), fl, h, 0.1, C.feeder, { friction: 0.1, surface: 'paint' });
+      const overflow = v > 0 ? gates.pos : gates.neg;
+      c.box(u0 + wl / 2, fh + h / 2, v * (W / 2 + 0.05), wl, h, 0.1, C.feeder, { friction: 0.1, surface: 'paint' });
+      const gy = overflow ? fh + h + 0.75 : fh + h / 2;
+      c.box(uf - ol / 2, gy, v * (W / 2 + 0.05), ol - 0.16, h, 0.08, 0xe8c22a, { friction: 0.1, surface: 'paint', collider: !overflow });
+      for (let k = 0; k < 3; k++) c.box(uf - ol + 0.3 + k * 0.55, gy, v * (W / 2 + 0.1), 0.22, h * 0.9, 0.012, 0x1d1f22, { collider: false });
+      // Guide posts the gate slides in, tall enough to hold it raised.
+      for (const u of [uf - ol + 0.04]) c.box(u, (fh + h + 1.2) / 2, v * (W / 2 + 0.05), 0.1, fh + h + 1.2, 0.12, 0x1d1f22, { surface: 'paint' });
+      c.box(uf - ol / 2, fh + h + 1.25, v * (W / 2 + 0.05), ol, 0.08, 0.12, 0x1d1f22, { collider: false });
       c.wallSegment(uf, v * (W / 2 + 0.05), uk, v * (mouthHalf + 0.05), fh, fwH, C.feeder);
       // Posts at the corners.
-      for (const u of [u0 + 0.1, uf]) c.box(u, (fh + h + 0.1) / 2, v * (W / 2 + 0.05), 0.14, fh + h + 0.1, 0.14, 0x1d1f22, { surface: 'paint' });
+      c.box(u0 + 0.1, (fh + h + 0.1) / 2, v * (W / 2 + 0.05), 0.14, fh + h + 0.1, 0.14, 0x1d1f22, { surface: 'paint' });
+      c.box(uf, (fh + h + 1.2) / 2, v * (W / 2 + 0.05), 0.14, fh + h + 1.2, 0.14, 0x1d1f22, { surface: 'paint' });
     }
     // Control box with its running light, on the funnel's left.
     c.box(uk - 0.3, 0.6, -(mouthHalf + 0.7), 0.4, 1.2, 0.35, C.frame, { surface: 'paint' });

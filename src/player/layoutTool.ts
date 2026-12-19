@@ -13,7 +13,7 @@ import { MACHINES, MACHINE_ORDER, LINE, isLinePiece, type MachineKind } from '..
 import { binFootprint, canPlaceBin, moveBin, snap, shelterFootprint, shelterPosts, canPlaceShelter, moveShelter, type Rect } from '../systems/layout';
 import { fr } from '../i18n/fr';
 import {
-  canPlaceMachine, machineFootprint, machinePorts, moveMachine, snapMachine, cycleSorterTarget, cycleRobotFilter, placeMachine, storeMachine,
+  canPlaceMachine, machineFootprint, machinePorts, moveMachine, snapMachine, cycleSorterTarget, cycleRobotFilter, toggleOverflow, placeMachine, storeMachine,
   stockOf, receiverPose, toWorld,
 } from '../systems/machines';
 
@@ -115,6 +115,10 @@ export class LayoutTool {
       const mat = cycleSorterTarget(this.state, c.machineId);
       if (mat) this.onMachinesChanged(fr.machines.sorterSet(fr.materials[mat]));
     });
+    commands.register('setOverflow', (c) => {
+      const open = toggleOverflow(this.state, c.machineId);
+      if (open !== null) this.onMachinesChanged(open ? fr.machines.overflowOpen : fr.machines.overflowClosed);
+    });
     commands.register('setRobot', (c) => {
       const f = cycleRobotFilter(this.state, c.machineId);
       const n = this.state.machines.filter((m) => m.kind === 'robot').findIndex((m) => m.id === c.machineId) + 1;
@@ -181,6 +185,8 @@ export class LayoutTool {
         this.commands.dispatch({ type: 'storeMachine', playerId: LOCAL_PLAYER_ID, machineId: t.id });
       } else if (t?.type === 'machine' && inp.wasPressed('KeyE') && this.aimedMachine?.kind === 'sorter') {
         this.commands.dispatch({ type: 'setSorter', playerId: LOCAL_PLAYER_ID, machineId: t.id });
+      } else if (t?.type === 'machine' && inp.wasPressed('KeyE') && this.aimedMachine?.kind === 'receiver') {
+        this.commands.dispatch({ type: 'setOverflow', playerId: LOCAL_PLAYER_ID, machineId: t.id });
       } else if (t?.type === 'machine' && inp.wasPressed('KeyE') && this.aimedMachine?.kind === 'robot') {
         this.commands.dispatch({ type: 'setRobot', playerId: LOCAL_PLAYER_ID, machineId: t.id });
       }

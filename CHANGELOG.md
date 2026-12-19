@@ -2,6 +2,17 @@
 
 ## [Non publié] — v0.1 en cours
 
+### Trappes de débord : les robots après la ligne
+- **Nouveau : les trappes de débord du plateau de réception** (E sur le plateau). Quand la ligne est pleine, le plateau ne s'arrête plus : un détecteur fait sortir les **métaux** en trop par une trappe sur le côté, au sol, où les robots les prennent et les portent aux bennes. Le tout-venant continue vers la ligne. Les trappes s'ouvrent du côté où une borne de robot est posée.
+- **Mesuré dans le navigateur** : sur trois lots, la cour traite environ deux fois plus d'objets avec deux robots à côté de la trappe (143 objets en 3 minutes, contre 74 pour la ligne seule). Les robots n'ont fait aucune erreur.
+- **Robots plus malins** : ils ne prennent plus un objet qu'ils ne peuvent porter nulle part (benne pleine, ou benne de l'autre côté d'une ligne qui coupe la cour). Deux robots ne vont plus chercher au même endroit d'un tas. Deux robots qui se touchent ne s'attendent plus l'un l'autre indéfiniment.
+- **Modèle économique** : le joueur moyen achète la ligne complète vers le jour 25, se retrouve débordé, achète deux robots (jours 26 et 28) et vide de nouveau son centre au jour 30. 101 tests.
+
+### Décisions (trappes)
+- Les trappes ne laissent sortir que les métaux. Le tout-venant va à la décharge par la ligne, car un robot du côté des bennes n'a souvent pas de chemin jusqu'à la décharge.
+- La ligne garde la priorité : les trappes ne servent que quand l'entonnoir est plein.
+- Le côté s'ouvre selon les bornes de robots proches ; s'il n'y en a aucune, les deux côtés s'ouvrent (tas à trier à la main).
+
 ### Robots trieurs
 - **Nouveau : le robot trieur** (boutique, onglet Robots, 1 500 €, 12 €/jour). Il arrive avec sa borne de recharge (touche 7). Posé, il ramasse tout seul les objets qui traînent à moins de 12 m de sa borne (30 kg au plus) et porte chacun dans la bonne benne, le tout-venant à la décharge. Il ne se trompe jamais. Quand il n'a plus rien à faire, il rentre à sa borne.
 - **E sur la borne ou le robot** : il ramasse tout, les métaux ou le tout-venant. L'écran de la borne affiche son numéro, ce qu'il fait, son réglage et ce qu'il a trié dans la journée.
@@ -14,7 +25,7 @@
 - Un robot s'achète comme une machine (inventaire, pose, rangement, revente) : sa borne est une machine qui ne se raccorde à rien.
 - Les robots passent au travers des objets au sol au lieu de les pousser : un corps qui avance sans céder envoyait des objets voler hors de la cour.
 - Pas de batterie à gérer pour l'instant : le robot travaille toute la journée.
-- **Limite connue** : à côté d'un plateau de réception, un robot n'attrape que ce qui est sur les bords, quand le plateau est arrêté (environ 1 objet par minute). Les robots sont donc une autre façon d'automatiser, pas une étape après la ligne complète. Les faire travailler sur le plateau même demande de revoir le plateau : à décider.
+- ~~Limite connue : à côté d'un plateau de réception, un robot n'attrape que ce qui est sur les bords.~~ Réglé par les trappes de débord (voir plus haut).
 - Échap ne peut pas toujours reprendre le jeu : la plupart des navigateurs refusent de recapturer la souris sur cette touche.
 
 ### Son et retours

@@ -1,5 +1,5 @@
 import { MACHINES, LINE, SORTER_TARGETS, isLinePiece, type MachineKind } from '../data/machines';
-import { ROBOT_FILTERS, type RobotFilter } from '../data/robots';
+import { ROBOT, ROBOT_FILTERS, type RobotFilter } from '../data/robots';
 import { WORLD } from '../data/world';
 import type { MaterialId } from '../data/materials';
 import type { GameState, MachineState } from '../state/gameState';
@@ -312,7 +312,39 @@ export function cycleSorterTarget(state: GameState, id: string): MaterialId | nu
   return m.target;
 }
 
-/** Electricity and upkeep of all the machines (€ per day). */
+/** Receiving floor: opens or closes its overflow gates. Returns the new setting, null if not a receiving floor. */
+export function toggleOverflow(state: GameState, id: string): boolean | null {
+  const m = state.machines.find((x) => x.id === id);
+  if (!m || m.kind !== 'receiver') return null;
+  m.overflow = !m.overflow;
+  return m.overflow;
+}
+
+/** Middle of a receiving floor's overflow gate on the given side (+1: toward positive v), in the world. */
+export function overflowGate(m: MachineState, side: 1 | -1): { x: number; z: number } {
+  const R = LINE.receiver;
+  const u = -MACHINES.receiver.length / 2 + R.floorLength - R.overflowLength / 2;
+  return toWorld(machineFrame(m), u, side * (R.floorWidth / 2 + 0.05));
+}
+
+/**
+ * Which overflow gates open, with the gates set open: those on the side of a robot's dock within its work radius
+ * (each dock counts for the nearer gate); both if no dock is near. Closed: neither.
+ */
+export function overflowSides(state: GameState, m: MachineState): { pos: boolean; neg: boolean } {
+  if (m.kind !== 'receiver' || !m.overflow) return { pos: false, neg: false };
+  const gp = overflowGate(m, 1), gn = overflowGate(m, -1);
+  let pos = false, neg = false;
+  for (const d of state.machines) {
+    if (d.kind !== 'robot') continue;
+    const dp = Math.hypot(d.x - gp.x, d.z - gp.z), dn = Math.hypot(d.x - gn.x, d.z - gn.z);
+    if (Math.min(dp, dn) > ROBOT.workRadius) continue;
+    if (dp <= dn) pos = true;
+    else neg = true;
+  }
+  return pos || neg ? { pos, neg } : { pos: true, neg: true };
+}
+
 /** Robot's dock: the next setting of what its robot picks up. */
 export function cycleRobotFilter(state: GameState, id: string): RobotFilter | null {
   const m = state.machines.find((x) => x.id === id);

@@ -265,9 +265,16 @@ export class RobotSystem {
     b.scanT = ROBOT.scanS;
     const park = dockPark(dock);
     const taken = new Set<number>();
-    for (const o of this.bots.values()) if (o !== b && o.itemId !== null) taken.add(o.itemId);
+    const busy: P2[] = [];
+    for (const o of this.bots.values()) {
+      if (o === b) continue;
+      if (o.itemId !== null) taken.add(o.itemId);
+      // Where it is picking, or headed to pick.
+      if (o.task === 'pick') busy.push({ x: o.x, z: o.z });
+      else if (o.task === 'toItem' && o.path.length > 0) busy.push(o.path[o.path.length - 1]);
+    }
     const list = views();
-    const pick = chooseItem(this.state, g, list, b, park, dock.filter ?? 'all', (id) => taken.has(id) || this.ignored.has(id));
+    const pick = chooseItem(this.state, g, list, b, park, dock.filter ?? 'all', (id) => taken.has(id) || this.ignored.has(id), busy);
     if (pick) {
       const path = findPath(g, b, pick.stand);
       if (path) {
@@ -497,7 +504,12 @@ export class RobotSystem {
     const pp = this.playerPos();
     let wait = ahead(pp.x, pp.z);
     const inWay: Bot[] = [];
-    if (b.yieldT < ROBOT.maxYieldS) for (const o of this.bots.values()) if (o !== b && ahead(o.x, o.z)) inWay.push(o);
+    if (b.yieldT < ROBOT.maxYieldS) for (const o of this.bots.values()) {
+      if (o === b || !ahead(o.x, o.z)) continue;
+      // Already touching: waiting can't help both; the larger number drives on out of it.
+      if (Math.hypot(o.x - b.x, o.z - b.z) < ROBOT.radius * 2 && b.num > o.num) continue;
+      inWay.push(o);
+    }
     if (inWay.length > 0) wait = true;
     if (wait) {
       target = 0;

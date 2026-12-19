@@ -133,6 +133,21 @@ export const LINE = {
      */
     throatCap: 4,
     resumeAt: 2,
+    /**
+     * Overflow gates (E on the floor): openings at the front end of both side walls. With them open, a full funnel no
+     * longer stops the floor: the last `overflowLength` m of floor push their items sideways (`overflowPush` m/s, the
+     * floor creeping forward at `overflowCreep`) and out through the gates, thrown clear of the floor
+     * (`overflowThrow`, `overflowLift` m/s) onto the ground beside it, where robots pick them up.
+     */
+    overflowLength: 1.8,
+    overflowPush: 1.4,
+    overflowCreep: 0.03,
+    /** With the gates open, what isn't metal goes on toward the funnel this fast (m/s), gathered in the middle. */
+    overflowWasteSpeed: 0.15,
+    overflowThrow: 2.0,
+    overflowLift: 0.9,
+    /** How long (s) a thrown item is left alone by the floor. */
+    overflowFreeS: 1.2,
   },
   /**
    * Incline (feeder and receiver): items close in toward the middle as they climb, to at most this far off the

@@ -163,6 +163,8 @@ export interface MachineState {
   target?: MaterialId;
   /** Robot's dock: what its robot picks up. */
   filter?: RobotFilter;
+  /** Receiving floor: overflow gates open (a full funnel sends items out sideways instead of stopping the floor). */
+  overflow?: boolean;
 }
 
 export interface GameState {

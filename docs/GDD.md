@@ -372,7 +372,7 @@ Un réticule au centre de l'écran affiche le nom de l'objet visé, sa masse et 
 
 ### 8.6 Rythme de la progression (mesuré)
 
-La progression suit quatre phases : **tri à la main** avec quelques équipements, puis **automatisation** (ligne de tri ou robots, § 8.7), puis *(à venir)* **agrandissement et gestion des équipes**. Chaque phase fait disparaître une corvée de la précédente.
+La progression suit quatre phases : **tri à la main** avec quelques équipements, puis **machines** (la ligne de tri), puis **robots** (§ 8.7), qui prennent le relais quand la ligne déborde, puis *(à venir)* **agrandissement et gestion des équipes**. Chaque phase fait disparaître une corvée de la précédente.
 
 Un modèle économique (`tests/sim/economyModel.ts`) joue 30 jours avec les vraies règles (clients, lots, marché, bilan, boutique). Il remplace le tri physique par un temps par objet (lent : 9 s par métal, 4 s par déchet ; moyen : 7 s et 3 s ; bon : 5 s et 2 s) et la ligne par le débit mesuré dans le navigateur (16 objets par minute). Le joueur simulé achète le chariot et la tablette, ne prend plus de clients qu'après deux journées confortables de suite, et économise pour la ligne quand il est débordé.
 
@@ -393,15 +393,18 @@ Avec la ligne complète, un joueur qui grandit est de nouveau débordé vers 13 
 | 4e robot | 26 | 19 | 17 |
 | Caisse au jour 30 : ligne / robots | 2 733 € / 2 949 € | 7 812 € / 8 555 € | 12 916 € / 13 110 € |
 
-Les deux chemins se valent sur 30 jours : les robots arrivent plus tôt et coûtent moins cher, la ligne traite plus d'un coup. Un test garde le chemin des robots viable (1er robot entre les jours 5 et 15 pour le joueur moyen, ni faillite ni amende). Posés à côté d'un plateau de réception, les robots n'attrapent que ce qui est sur ses bords : ils ne sont pas rentables après une ligne complète, le modèle n'en achète donc pas sur ce chemin.
+Les deux chemins se valent sur 30 jours : les robots arrivent plus tôt et coûtent moins cher, la ligne traite plus d'un coup. Un test garde le chemin des robots viable (1er robot entre les jours 5 et 15 pour le joueur moyen, ni faillite ni amende).
+
+**Robots après la ligne.** Sur le chemin de la ligne, le modèle achète des robots une fois la ligne complète, quand le joueur ne suit plus. Ils prennent alors les métaux que les trappes de débord du plateau font sortir (§ 8.7), à 3,6 objets par minute chacun (mesuré : deux robots à côté de la trappe). Joueur moyen, graine 1 : ligne complète au jour 25, à 13 clients et débordé (charge 2,4 à 3,9) ; robots aux jours 26 et 28 ; centre de nouveau vidé au jour 30, avec 27 % de temps libre.
 
 ### 8.7 Robots trieurs
 
 - **Achat** : boutique, onglet Robots, 1 500 € et 12 €/jour une fois posé. Le robot arrive dans l'inventaire avec sa **borne de recharge** (touche 7). On pose la borne comme une machine (F pour la déplacer, X pour la ranger), n'importe où dans la cour.
 - **Travail** : aux heures d'ouverture, le robot cherche l'objet le plus proche qui est posé au sol et immobile, à moins de **12 m de sa borne** et de **30 kg** au plus. Il va le chercher, l'attrape avec son bras, le porte à la **bonne benne** (le tout-venant à la décharge) et le lâche dedans. Les bennes le comptent comme n'importe quel objet. Il ne se trompe jamais. Quand il n'a plus rien à faire, il rentre à sa borne.
 - **Réglage** : E sur la borne ou sur le robot choisit ce qu'il ramasse : **tout**, les **métaux** ou le **tout-venant**. On peut ainsi se partager le travail entre robots, ou avec le joueur.
+- **Après la ligne : les trappes de débord.** E sur le plateau de réception ouvre ses trappes, au bout de ses deux parois latérales. Quand la ligne est pleine (l'entonnoir déborde), le plateau ne s'arrête plus : sur ses derniers 1,8 m, un détecteur pousse les **métaux** vers une trappe et les fait tomber au sol à côté, où les robots les prennent. Le tout-venant se regroupe au milieu et continue vers la ligne, qui l'emmène à la décharge. Les trappes s'ouvrent du côté où une borne de robot est à moins de 12 m (chaque borne compte pour la trappe la plus proche), ou des deux côtés s'il n'y en a aucune. La ligne garde la priorité : les trappes ne servent que quand elle est pleine. Mesuré : avec deux robots à côté d'une trappe, la cour traite environ deux fois plus d'objets que la ligne seule.
 - **Limites** : il ne prend rien sur une machine (sauf, par-dessus le bord, ce qui est posé sur le fond d'un plateau de réception arrêté), ni dans une benne, ni sur les emplacements des bennes déposées, ni sur le passage des véhicules. Si une benne est pleine, il laisse ces objets et l'écran de sa borne affiche « Bennes pleines ». À la fermeture, il lâche ce qu'il porte et rentre.
-- **Déplacement** : il calcule son chemin sur une grille de la cour (bennes, machines, poteaux du préau, décharge, passage des véhicules). Il attend le joueur qui lui barre la route, contourne un autre robot arrêté sur son chemin, et passe au travers des objets au sol au lieu de les pousser.
+- **Déplacement** : il calcule son chemin sur une grille de la cour (bennes, machines, poteaux du préau, décharge, passage des véhicules). Il ne prend que les objets qu'il peut porter jusqu'à une benne ou à la décharge par un chemin libre : une ligne peut couper la cour en deux. Il attend le joueur qui lui barre la route, contourne un autre robot arrêté sur son chemin, et passe au travers des objets au sol au lieu de les pousser. Deux robots ne vont pas chercher au même endroit d'un tas.
 - **Écran de la borne** : numéro du robot (R-01…), ce qu'il fait, son réglage, les objets et les kilos triés dans la journée. Le viseur sur la borne ou le robot affiche les mêmes informations.
 - **Son** : moteur électrique dont le sifflement suit la vitesse, servomoteur du bras et clic de la pince.
 
@@ -516,6 +519,7 @@ Chaque étape doit rester jouable et testable.
 - [x] Robot trieur avec sa borne : ramassage, portage, dépôt dans la bonne benne, réglage, écran (§ 8.7)
 - [x] Chemins sur une grille de la cour, attente du joueur, contournement entre robots
 - [x] Chemin « robots » dans le modèle économique, prix réglé pour valoir la ligne sur 30 jours (§ 8.6)
+- [x] Trappes de débord du plateau de réception : les robots prennent le relais d'une ligne pleine (§ 8.7)
 
 **Son et retours**
 - [x] Sons procéduraux spatialisés : chocs, joueur, machines, véhicules, journée, ambiance, interface (§ 10)
