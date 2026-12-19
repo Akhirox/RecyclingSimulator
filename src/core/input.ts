@@ -13,6 +13,8 @@ export class Input {
   private mouseDy = 0;
   private locked = false;
   private lockListeners: ((locked: boolean) => void)[] = [];
+  /** When the pointer was last freed (ms): the Échap that frees it must not also resume. */
+  private unlockedAt = -1e9;
 
   constructor(private readonly element: HTMLElement) {
     window.addEventListener('keydown', (e) => {
@@ -46,6 +48,7 @@ export class Input {
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === this.element;
       if (!this.locked) {
+        this.unlockedAt = performance.now();
         this.down.clear();
         for (const b of this.buttons) this.buttonsReleased.add(b);
         this.buttons.clear();
@@ -54,10 +57,20 @@ export class Input {
     });
   }
 
-  requestLock(): void {
-    // Chrome may reject if called too soon after an exit; ignore the error.
-    const res = this.element.requestPointerLock() as unknown;
-    if (res instanceof Promise) res.catch(() => {});
+  /** `onRefused`: the browser said no (some refuse a lock asked from the Échap key). */
+  requestLock(onRefused?: () => void): void {
+    // Chrome may reject if called too soon after an exit.
+    try {
+      const res = this.element.requestPointerLock() as unknown;
+      if (res instanceof Promise) res.catch(() => onRefused?.());
+    } catch {
+      onRefused?.();
+    }
+  }
+
+  /** The pointer was freed long enough ago for a new Échap to mean "resume". */
+  get escapeCanResume(): boolean {
+    return !this.locked && performance.now() - this.unlockedAt > 250;
   }
 
   onLockChange(fn: (locked: boolean) => void): void {

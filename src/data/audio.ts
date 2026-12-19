@@ -14,6 +14,9 @@ export const AUDIO = {
   refM: 3,
   maxM: 70,
   rolloff: 1.1,
+  /** Wind level while playing, and behind the pause screen (the testers found 1 / 0.3 too loud). */
+  wind: 0.4,
+  windPaused: 0.12,
 };
 
 /** Impacts: detected from a sudden velocity change of a loose item (the physics has no contact events here). */

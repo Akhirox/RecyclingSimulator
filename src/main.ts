@@ -103,6 +103,19 @@ async function bootstrap(): Promise<void> {
   });
   const hudBar = new HudBar(uiRoot);
   hudBarRef = hudBar;
+  // Échap on the pause screen resumes (windows handle their own Échap).
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'Escape' || e.repeat || screens.isOpen || state.phase !== 'work' || !input.escapeCanResume) return;
+    const hint = document.querySelector('.overlay:not(.hidden) .resume-hint');
+    if (!hint) return;
+    sound?.unlock();
+    // If the browser refuses, the "click to resume" button flashes.
+    input.requestLock(() => {
+      hint.classList.remove('flash');
+      void (hint as HTMLElement).offsetWidth;
+      hint.classList.add('flash');
+    });
+  });
   const reticle = new Reticle(uiRoot);
   const popups = new Popups(uiRoot);
   const screens = new Screens(uiRoot);

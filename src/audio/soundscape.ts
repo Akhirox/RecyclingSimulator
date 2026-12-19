@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { IMPACT, PLAYER_SOUND, DAY_SOUND, VEHICLE_SOUND, ITEM_SOUND, COMBO_SCALE } from '../data/audio';
+import { AUDIO, IMPACT, PLAYER_SOUND, DAY_SOUND, VEHICLE_SOUND, ITEM_SOUND, COMBO_SCALE } from '../data/audio';
 import { PHYSICS } from '../data/physics';
 import { MACHINES } from '../data/machines';
 import type { GameState } from '../state/gameState';
@@ -188,7 +188,7 @@ export class Soundscape {
     this.engine.setListener(_pos, _fwd, _up);
     this.ensureLoops();
     const world = playing ? 1 : 0;
-    this.wind?.level(playing ? 1 : 0.3, 0.5);
+    this.wind?.level(playing ? AUDIO.wind : AUDIO.windPaused, 0.5);
 
     this.player(dt, playing);
     this.machines(world);
