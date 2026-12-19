@@ -342,7 +342,22 @@ Un réticule au centre de l'écran affiche le nom de l'objet visé, sa masse et 
 - Code couleur strict par matériau, partagé par les objets et les bennes (§ 5.1). Chaque benne est peinte de sa couleur, avec le nom du matériau sur ses flancs.
 - Une lumière directionnelle chaude, une lumière d'ambiance et des ombres simples.
 - Le terrain : une cour bétonnée, des bennes que l'on place où l'on veut, des emplacements pour les bennes déposées, une zone de déchargement marquée au sol, la fosse de décharge, le bureau (cabane de chantier avec écran).
-- Retours visuels et sonores : un petit « pop » de texte quand un objet entre dans une benne (« +6 kg cuivre »), des sons d'impact métalliques et sourds. *(Les sons sont générés ou libres de droits ; la WebAudio API suffit en v0.1.)*
+- **Sons** : tous générés par le code (WebAudio), aucun fichier. Ils sont spatialisés : on entend d'où vient le bruit.
+  - Chocs : chaque objet a une famille de son (métal plein, tôle, tube, canettes, câble, bois, plastique, caoutchouc, sac, carton, gravats…). Le volume suit la force du choc et le poids de l'objet. Un choc est repéré par un brusque changement de vitesse de l'objet.
+  - Joueur : pas (plus lourds en portant), réception d'un saut, prise, lâcher, lancer, charge du lancer qui monte, balai qui racle.
+  - Tri : quand un objet que le joueur vient de manipuler tombe dans la bonne benne, un « ding » dont la note monte à chaque bon tri enchaîné en moins de 5 s ; un buzz en cas d'erreur. Les objets arrivés par la ligne ou poussés au hasard font seulement un bruit de chute dans la benne.
+  - Machines : ronronnement des tapis (venant de la machine la plus proche), roulement du plateau quand il avance, jet d'air des trieuses, claquement de l'aimant.
+  - Véhicules : moteur dont le régime suit la vitesse, bip de recul des fourgons et camions, vérins du porte-benne.
+  - Journée : 2 bips à 2 min de la fermeture, 3 bips à 1 min, tic-tac les 10 dernières secondes, klaxon à la fermeture, petite fanfare quand l'objectif est atteint.
+  - Ambiance : vent léger et oiseaux. Interface : clic, ouverture et fermeture des fenêtres, caisse à la vente, achat, refus, notification.
+  - Volume réglable dans l'écran de pause (gardé d'une partie à l'autre), touche **M** pour couper le son.
+- **Retours visuels** :
+  - un « pop » de texte quand un objet entre dans une benne (« +6 kg cuivre »). Pour un objet trié par le joueur, il est plus gros et donne la valeur au cours du jour et la série (« +3 kg cuivre · 18 € ×2 ») ;
+  - une marque autour du viseur : verte pour un bon tri (avec la série), rouge pour une erreur ;
+  - la benne s'écrase un peu quand un objet tombe dedans ;
+  - un nuage de poussière quand un objet lourd tape le sol ;
+  - le compteur d'argent défile jusqu'à sa nouvelle valeur, et chaque gain ou dépense s'affiche en dessous (« +120 € ») ;
+  - un grand tampon « Site propre ! » quand l'objectif du jour est atteint.
 
 **Interface** (refonte de la quatrième série) : un habillage de jeu de simulation industriel, pas de site web. Police condensée du système (Bahnschrift, sinon Arial Narrow), majuscules espacées, jaune de sécurité sur fond anthracite, angles coupés, bandes de signalisation jaunes et noires. En jeu : jour et heure en haut à gauche avec le compte à rebours, argent et objectif en haut à droite, jauges segmentées en bas à gauche (véhicules, zone, impact, décharge), inventaire au centre en bas, touches dessinées comme des touches de clavier. L'ordinateur et la boutique sont des fenêtres à onglets (Site / Ventes / Commandes ; Ligne de tri / Équipement / Développer le centre). Le bilan est un livre de comptes avec un verdict. Toujours sans fichier externe : icônes en SVG dans le code.
 
@@ -475,6 +490,11 @@ Chaque étape doit rester jouable et testable.
 
 **Équilibrage mesuré**
 - [x] Modèle économique sur 30 jours et rythme des phases (§ 8.6)
+
+**Son et retours**
+- [x] Sons procéduraux spatialisés : chocs, joueur, machines, véhicules, journée, ambiance, interface (§ 10)
+- [x] Retours visuels : valeur et série du tri, marque du viseur, benne qui rebondit, poussière, compteur d'argent, tampon d'objectif (§ 10)
+- [x] Volume dans l'écran de pause, touche M
 
 ### v0.2 — Progression et élimination
 - ~~Boutique du soir et premières machines : chariot, benne supplémentaire, aimant + convoyeur~~ (aimant et convoyeur livrés avec la ligne de tri)

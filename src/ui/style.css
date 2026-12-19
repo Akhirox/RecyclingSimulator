@@ -80,6 +80,48 @@ kbd.mouse { background: linear-gradient(#ffe08a, var(--accent)); box-shadow: 0 3
 .popup.good { color: #8ef08a; }
 .popup.bad { color: #ff6b5b; }
 .popup.neutral { color: #e8cfa8; }
+.popup.big { font-size: 30px; }
+
+/* Hit marker around the crosshair */
+.hitmark { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; opacity: 0; pointer-events: none; }
+.hitmark i { position: absolute; left: 50%; top: 50%; width: 12px; height: 3px; margin: -1.5px 0 0 -6px; background: currentColor;
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.5); }
+.hitmark i:nth-child(1) { transform: rotate(45deg) translateX(-15px); }
+.hitmark i:nth-child(2) { transform: rotate(135deg) translateX(-15px); }
+.hitmark i:nth-child(3) { transform: rotate(225deg) translateX(-15px); }
+.hitmark i:nth-child(4) { transform: rotate(315deg) translateX(-15px); }
+.hitmark b { position: absolute; left: 34px; top: -14px; font-size: 22px; font-weight: 900; text-shadow: 0 2px 0 rgba(0,0,0,0.7); }
+.hitmark.good { color: #8ef08a; }
+.hitmark.bad { color: #ff6b5b; }
+.hitmark.on { animation: hitmark 0.6s ease-out; }
+@keyframes hitmark { 0% { opacity: 1; transform: scale(0.6); } 25% { opacity: 1; transform: scale(1.15); } 100% { opacity: 0; transform: scale(1.3); } }
+
+/* Money: rolling counter and floating changes */
+.hud-money.rolling.up .num { color: #8ef08a; }
+.hud-money.rolling.down .num { color: #ffb0a6; }
+.money-deltas { position: relative; height: 0; }
+.money-delta { position: absolute; right: 12px; top: 4px; font-weight: 900; font-size: 20px; text-shadow: 0 2px 0 rgba(0,0,0,0.7);
+  animation: money-delta 1.8s ease-out forwards; pointer-events: none; }
+.money-delta.up { color: #8ef08a; }
+.money-delta.down { color: #ff8a7a; }
+@keyframes money-delta { 0% { opacity: 0; transform: translateY(-6px) scale(1.2); } 12% { opacity: 1; transform: translateY(0) scale(1); }
+  75% { opacity: 1; } 100% { opacity: 0; transform: translateY(26px); } }
+
+/* Big centered stamp (day's goal) */
+.banner { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%) rotate(-3deg); padding: 14px 40px 18px; text-align: center;
+  background: var(--panel); border: 3px solid var(--good); clip-path: var(--chamfer); animation: banner-in 0.45s cubic-bezier(.2,1.6,.4,1);
+  transition: opacity 0.5s, transform 0.5s; pointer-events: none; }
+.banner .stripe { height: 8px; margin: -14px -40px 12px; background: repeating-linear-gradient(-45deg, var(--good) 0 14px, #0d1a0c 14px 28px); }
+.banner .t { font-size: 54px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; color: #8ef08a; line-height: 1; }
+.banner .s { font-size: 16px; text-transform: uppercase; letter-spacing: 3px; color: var(--muted); margin-top: 8px; }
+.banner.out { opacity: 0; transform: translate(-50%, -60%) rotate(-3deg); }
+@keyframes banner-in { from { opacity: 0; transform: translate(-50%, -50%) rotate(-3deg) scale(2.2); } to { opacity: 1; transform: translate(-50%, -50%) rotate(-3deg) scale(1); } }
+
+/* Volume in the pause screen */
+.volume { display: flex; align-items: center; gap: 12px; margin-top: 18px; padding: 10px 14px; background: var(--panel); clip-path: var(--chamfer-s);
+  font-weight: 700; text-transform: uppercase; letter-spacing: 1px; font-size: 13px; }
+.volume input { flex: 1; accent-color: var(--accent); }
+.volume .val { width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* --- HUD: status (top left) --- */
 .hud-status { position: absolute; top: 14px; left: 14px; width: 280px; }

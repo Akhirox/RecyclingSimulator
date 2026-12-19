@@ -1,0 +1,106 @@
+import type { ItemId } from './items';
+
+/** Sound (GDD § 10): every sound is synthesized with the WebAudio API, no audio file. */
+
+export const AUDIO = {
+  /** Saved settings (separate from the game save). */
+  settingsKey: 'recycling-sim-audio',
+  defaultVolume: 0.8,
+  /** Bus levels under the master volume. */
+  bus: { sfx: 0.9, ambience: 0.35, ui: 0.6 },
+  /** One-shot sounds playing at once; beyond, new world sounds are dropped (UI sounds always play). */
+  maxVoices: 28,
+  /** Spatial sounds: full level within refM, then 1/distance; silent past maxM. */
+  refM: 3,
+  maxM: 70,
+  rolloff: 1.1,
+};
+
+/** Impacts: detected from a sudden velocity change of a loose item (the physics has no contact events here). */
+export const IMPACT = {
+  /** Velocity change in one physics step (m/s) that counts as a hit, besides gravity. */
+  minDv: 1.3,
+  /** Change giving the loudest hit. */
+  fullDv: 7,
+  /** An item can't sound again before this (s). */
+  cooldownS: 0.09,
+  /** Hits heavier than this intensity raise a dust puff on the ground. */
+  dustIntensity: 0.55,
+  /** Mass giving full weight to a hit (kg). */
+  fullMassKg: 18,
+};
+
+/** Player sounds. */
+export const PLAYER_SOUND = {
+  /** Distance between two robot steps (m). */
+  stepM: 1.15,
+  /** Falling faster than this when touching the ground: a landing clunk (m/s). */
+  landSpeed: 3.5,
+  /** An item released faster than this was thrown (m/s). */
+  throwSpeed: 3.5,
+  /** A deposit counts as the player's own if they held the item this recently (s). */
+  handledS: 8,
+  /** Correct deposits of the player within this time chain into a combo (s). */
+  comboS: 5,
+};
+
+/** Day sounds: closing warnings at these real seconds left, ticks over the last ones. */
+export const DAY_SOUND = {
+  warnS: 120,
+  urgentS: 60,
+  ticksFromS: 10,
+};
+
+/** Vehicles: engine pitch, reverse beeper. */
+export const VEHICLE_SOUND = {
+  idleHz: 32,
+  hzPerMps: 9,
+  beepEveryS: 0.55,
+  /** Vehicles with a reverse beeper (pros' vehicles). */
+  beeper: ['van', 'dumpTruck', 'hookTruck'] as string[],
+};
+
+export type ImpactSound =
+  | 'metalSolid' | 'metalHollow' | 'metalSheet' | 'metalPipe' | 'cans' | 'wire'
+  | 'wood' | 'plastic' | 'rubber' | 'bag' | 'soft' | 'cardboard' | 'rubble';
+
+/** How each item sounds when it hits something. */
+export const ITEM_SOUND: Record<ItemId, ImpactSound> = {
+  beam: 'metalSolid',
+  electricMotor: 'metalSolid',
+  rim: 'metalSolid',
+  drum: 'metalHollow',
+  radiator: 'metalHollow',
+  hotWaterTank: 'metalHollow',
+  cookingPot: 'metalHollow',
+  barbecue: 'metalHollow',
+  toolbox: 'metalHollow',
+  crumpledSheet: 'metalSheet',
+  fencePanel: 'metalSheet',
+  copperPipe: 'metalPipe',
+  scaffoldTube: 'metalPipe',
+  windowProfile: 'metalPipe',
+  ladder: 'metalPipe',
+  gardenChair: 'metalPipe',
+  bikeFrame: 'metalPipe',
+  bikeWheel: 'metalPipe',
+  canBag: 'cans',
+  wireCoil: 'wire',
+  cableReel: 'wood',
+  plank: 'wood',
+  pallet: 'wood',
+  woodenChair: 'wood',
+  plasticChair: 'plastic',
+  bucket: 'plastic',
+  pvcPipe: 'plastic',
+  tire: 'rubber',
+  trashBag: 'bag',
+  mattress: 'soft',
+  carpetRoll: 'soft',
+  sofa: 'soft',
+  cardboardBox: 'cardboard',
+  rubbleBag: 'rubble',
+};
+
+/** Correct deposits chain up a pentatonic scale (semitones above the base note). */
+export const COMBO_SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];

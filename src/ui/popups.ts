@@ -17,9 +17,9 @@ export class Popups {
 
   constructor(private readonly root: HTMLElement) {}
 
-  spawn(pos: { x: number; y: number; z: number }, text: string, kind: PopupKind): void {
+  spawn(pos: { x: number; y: number; z: number }, text: string, kind: PopupKind, big = false): void {
     const el = document.createElement('div');
-    el.className = `popup ${kind}`;
+    el.className = `popup ${kind}${big ? ' big' : ''}`;
     el.textContent = text;
     this.root.appendChild(el);
     // Stack simultaneous popups so they do not overlap.

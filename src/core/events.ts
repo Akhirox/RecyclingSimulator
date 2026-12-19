@@ -27,7 +27,7 @@ export class EventBus<Events extends Record<string, unknown>> {
 export type GameEvents = {
   pointerLockChanged: { locked: boolean };
   /** An item was counted in a bin or the landfill and removed from the world. */
-  itemDeposited: DepositResult & { position: { x: number; y: number; z: number } };
+  itemDeposited: DepositResult & { itemId: number; position: { x: number; y: number; z: number } };
   /** An item landed in a full bin (or a full landfill) and was refused. */
   containerFull: { containerId: string; position: { x: number; y: number; z: number } };
 };

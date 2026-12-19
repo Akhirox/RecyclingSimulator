@@ -2,6 +2,25 @@
 
 ## [Non publié] — v0.1 en cours
 
+### Son et retours
+- **Le jeu a du son**, entièrement généré par le code (aucun fichier) et spatialisé :
+  - chocs différents selon l'objet (métal plein, tôle, tube, canettes, câble, bois, plastique, caoutchouc, sac, carton, gravats), plus forts selon la violence du choc et le poids ;
+  - pas, réception de saut, prise, lâcher, lancer, charge du lancer, balai qui racle ;
+  - « ding » de bon tri dont la note monte quand on enchaîne, buzz d'erreur ;
+  - tapis, plateau de réception, jets d'air des trieuses, aimant ;
+  - moteurs des véhicules selon leur vitesse, bip de recul, vérins du porte-benne ;
+  - bips à 2 min et 1 min de la fermeture, tic-tac des 10 dernières secondes, klaxon, fanfare de l'objectif atteint ;
+  - vent, oiseaux, et sons de l'interface (clics, fenêtres, caisse, achat, refus, notifications).
+- **Retours visuels** : le « pop » d'un objet trié par le joueur donne sa valeur au cours du jour et la série ; marque verte ou rouge autour du viseur ; la benne rebondit ; poussière sous les gros chocs ; compteur d'argent qui défile avec les gains et dépenses affichés en dessous ; tampon « Site propre ! » à l'objectif.
+- **Volume** réglable dans l'écran de pause, touche **M** pour couper. Le panneau F3 affiche le nombre de sons en cours.
+- **Vérifié dans le navigateur** : tous les sons sortent à un niveau proche ; un lot de 300 kg qui tombe fait environ 120 chocs, puis le tas au repos ne fait plus aucun bruit ; bons tris enchaînés (série ×2), erreur, poussière, rebond des bennes et tampon contrôlés. 85 tests.
+
+### Décisions (son)
+- Les chocs ne passent pas par la physique : un choc est un brusque changement de vitesse d'un objet entre deux pas de calcul. C'est simple et ne coûte presque rien.
+- Le « ding » et la marque du viseur ne concernent que les objets que le joueur a eus en main dans les 8 dernières secondes, pour que la ligne de tri ne sonne pas comme une machine à sous.
+- 28 sons en même temps au plus ; au-delà, les nouveaux chocs sont ignorés (les sons de l'interface passent toujours).
+- Le son démarre au premier clic (les navigateurs l'exigent).
+
 ### Équilibrage mesuré
 - **Modèle économique** : il joue 30 jours avec les vraies règles du jeu et un joueur simulé (lent, moyen, bon), pour mesurer quand chaque achat devient possible. Des tests gardent le rythme obtenu.
 - **Avant** : impact qui montait sans fin (amendes dès le jour 17, fermeture vers le jour 35), première ligne de tri jamais achetée en 30 jours par un joueur moyen, spirale de faillite pour un joueur débordé.

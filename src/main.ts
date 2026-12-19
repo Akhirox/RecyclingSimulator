@@ -32,7 +32,9 @@ import { Reticle } from './ui/reticle';
 import { Popups } from './ui/popups';
 import { Screens } from './ui/screens';
 import { DebugPanel } from './ui/debugPanel';
-import { Sfx } from './render/sfx';
+import { Soundscape } from './audio/soundscape';
+import { Dust } from './render/dust';
+import { currentPrice } from './systems/market';
 import { createInitialState } from './state/gameState';
 import { LANDFILL_ID } from './systems/containers';
 import { drawLot } from './systems/lots';
@@ -51,7 +53,6 @@ async function bootstrap(): Promise<void> {
   const input = new Input(renderer.canvas);
   const commands = new CommandBus();
   const events = new EventBus<GameEvents>();
-  const sfx = new Sfx();
 
   buildYard(renderer.scene, physics);
   const items = new ItemManager(renderer.scene, physics);
@@ -94,8 +95,12 @@ async function bootstrap(): Promise<void> {
     return kg;
   };
 
-  const play = () => { sfx.unlock(); input.requestLock(); };
-  const hud = new Hud(uiRoot, play);
+  let sound: Soundscape | null = null;
+  const play = () => { sound?.unlock(); input.requestLock(); };
+  const hud = new Hud(uiRoot, play, {
+    get: () => sound?.engine.settings ?? { volume: 1, muted: false },
+    setVolume: (v) => sound?.engine.setVolume(v),
+  });
   const hudBar = new HudBar(uiRoot);
   hudBarRef = hudBar;
   const reticle = new Reticle(uiRoot);
@@ -116,15 +121,20 @@ async function bootstrap(): Promise<void> {
     },
   });
 
-  // "+X kg" feedback and sound when an item is counted.
+  const dust = new Dust(renderer.scene);
+  renderer.aoHidden.push(...dust.objects);
+  // Feedback when an item is counted: sound, "+X kg" (with its value and the combo when the player sorted it),
+  // the crosshair's hit marker, the bin's bounce.
   events.on('itemDeposited', (e) => {
-    const kg = fr.kg(e.kg);
-    const mat = fr.materialsLower[e.material];
-    let text = fr.popup.deposit(kg, mat);
+    const fb = sound?.deposit(e) ?? { own: false, combo: 0 };
+    let text = fr.popup.deposit(fr.kg(e.kg), fr.materialsLower[e.material]);
     if (!e.correct) text += ` — ${e.containerId === LANDFILL_ID ? fr.popup.lost : fr.popup.wrongBin}`;
+    else if (fb.own && e.material !== 'waste') text += fr.popup.value(fr.eur(e.kg * currentPrice(state.market, e.material)));
+    if (fb.own && e.correct && fb.combo >= 2) text += fr.popup.combo(fb.combo);
     const kind = !e.correct ? 'bad' : e.containerId === LANDFILL_ID ? 'neutral' : 'good';
-    popups.spawn(e.position, text, kind);
-    sfx.deposit(e.material, e.kg);
+    popups.spawn(e.position, text, kind, fb.own);
+    if (fb.own) reticle.hit(e.correct, fb.combo);
+    if (e.containerId !== LANDFILL_ID) binField.pulse(e.containerId);
   });
   events.on('containerFull', (e) => popups.spawn(e.position, e.containerId === LANDFILL_ID ? fr.toast.landfillFull : fr.toast.binFull, 'bad'));
 
@@ -191,6 +201,14 @@ async function bootstrap(): Promise<void> {
   const hands = new Hands(renderer.scene, renderer.camera, player);
   const gripTop = new THREE.Vector3(), gripLow = new THREE.Vector3();
   const playing = () => input.isLocked && !screens.isOpen;
+  sound = new Soundscape({
+    state, items, carry, player, broom, conveyors, traffic, commands, camera: renderer.camera,
+    onHeavyImpact: (p, k) => dust.spawn(p, k),
+  });
+  hudBar.onToast = () => sound?.toast();
+  hud.refreshVolume();
+  let screenWasOpen = false;
+  let wasCleared = false;
   const loop = new GameLoop({
     fixedUpdate(dt) {
       if (!playing()) return;
@@ -200,6 +218,7 @@ async function bootstrap(): Promise<void> {
       conveyors.fixedUpdate(dt);
       physics.step();
       rescueFallen();
+      sound?.fixedUpdate(dt);
       containers.fixedUpdate(dt);
       session.fixedUpdate(dt);
     },
@@ -242,6 +261,21 @@ async function bootstrap(): Promise<void> {
 
       containers.frameUpdate();
       popups.update(renderer.camera, frameDt);
+      dust.update(isPlaying ? frameDt : 0);
+      binField.frameUpdate(frameDt);
+      // Sound: M mutes; windows open and close; the day's goal gets its stamp.
+      if (input.wasPressed('KeyM') && sound) {
+        hudBar.toast(sound.engine.toggleMute() ? fr.sound.muted : fr.sound.on);
+        hud.refreshVolume();
+      }
+      if (screens.isOpen !== screenWasOpen) {
+        screenWasOpen = screens.isOpen;
+        sound?.screen(screenWasOpen);
+      }
+      const cleared = state.phase === 'work' && state.ledger.clearedAtMin !== null;
+      if (cleared && !wasCleared) hudBar.banner(fr.goal.bannerTitle, fr.goal.bannerSub);
+      wasCleared = cleared;
+      sound?.frameUpdate(frameDt, isPlaying);
       hud.update(input.isLocked, screens.isOpen);
       hudBar.setVisible(state.phase === 'work' && !screens.isOpen);
       hudBar.update(state, zoneKg(), wasteKg());
@@ -256,6 +290,7 @@ async function bootstrap(): Promise<void> {
         fps,
         activeBodies: physics.activeCount,
         totalBodies: physics.dynamicCount,
+        voices: sound?.voices ?? 0,
         items: items.count,
         held: carry.heldItem ? fr.items[carry.heldItem.def.id] : '—',
         money: state.money,
@@ -272,7 +307,7 @@ async function bootstrap(): Promise<void> {
 
   if (import.meta.env.DEV) {
     (window as unknown as { __game: unknown }).__game = {
-      state, physics, player, input, renderer, items, carry, broom, hands, machineField, conveyors, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, shelter, billboard,
+      state, physics, player, input, renderer, items, carry, broom, hands, machineField, conveyors, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, shelter, billboard, sound, dust, hudBar,
     };
   }
 }

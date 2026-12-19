@@ -48,6 +48,29 @@ export class BinField {
     this.ground.build(holes);
   }
 
+  /** Bins squashing after a deposit: time since the hit (s). */
+  private readonly bounce = new Map<string, number>();
+
+  /** Something landed in this bin: a short squash. */
+  pulse(id: string): void {
+    this.bounce.set(id, 0);
+  }
+
+  frameUpdate(dt: number): void {
+    for (const [id, t0] of this.bounce) {
+      const t = t0 + dt;
+      const v = this.views.find((x) => x.id === id);
+      if (!v || t > 0.45) {
+        v?.group.scale.set(1, 1, 1);
+        this.bounce.delete(id);
+        continue;
+      }
+      this.bounce.set(id, t);
+      const e = Math.sin(t * 28) * Math.exp(-t * 9);
+      v.group.scale.set(1 + 0.025 * e, 1 - 0.045 * e, 1 + 0.025 * e);
+    }
+  }
+
   get(id: string): BinView {
     return this.views.find((v) => v.id === id)!;
   }

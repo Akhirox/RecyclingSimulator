@@ -287,6 +287,21 @@ export class Traffic {
     return false;
   }
 
+  /**
+   * For the sound: each vehicle's position, signed speed (m/s, negative when reversing), whether it is waiting in the
+   * queue, and whether its hydraulics run (bed tipping, hook arm).
+   */
+  *audioSources(): Generator<{ id: string; kind: VehicleKind; x: number; z: number; v: number; idle: boolean; hydraulics: boolean }> {
+    for (const v of this.vehicles.values()) {
+      const p = v.model.root.position;
+      yield {
+        id: v.id, kind: v.kind, x: p.x, z: p.z, v: v.dyn?.v ?? 0,
+        idle: v.state === 'queue' || v.state === 'dumping' || v.state === 'waitingPad',
+        hydraulics: v.state === 'opening' || v.state === 'closing' || v.state === 'dropping' || v.state === 'loading',
+      };
+    }
+  }
+
   update(dt: number): void {
     const t = WORLD.traffic;
     // Queue: each vehicle rolls up to its slot.

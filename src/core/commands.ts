@@ -27,8 +27,16 @@ export type Command =
 export type CommandType = Command['type'];
 type Handler<T extends CommandType> = (cmd: Extract<Command, { type: T }>) => void;
 
+/** Watches commands (sound, feedback): called before the handler, may return a callback run after it. */
+export type CommandObserver = (cmd: Command) => (() => void) | void;
+
 export class CommandBus {
   private handlers = new Map<CommandType, (cmd: Command) => void>();
+  private observers: CommandObserver[] = [];
+
+  observe(fn: CommandObserver): void {
+    this.observers.push(fn);
+  }
 
   register<T extends CommandType>(type: T, handler: Handler<T>): void {
     this.handlers.set(type, handler as unknown as (cmd: Command) => void);
@@ -40,7 +48,9 @@ export class CommandBus {
       console.warn(`No handler for command ${cmd.type}`);
       return;
     }
+    const after = this.observers.map((o) => o(cmd));
     h(cmd);
+    for (const a of after) a?.();
   }
 }
 

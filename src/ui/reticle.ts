@@ -11,9 +11,14 @@ export class Reticle {
   private lastKey = '';
   private readonly gauge: HTMLDivElement;
   private readonly gaugeFill: HTMLDivElement;
+  private readonly hitmark: HTMLDivElement;
 
   constructor(root: HTMLElement) {
     this.crosshair = root.querySelector('.crosshair')!;
+    this.hitmark = document.createElement('div');
+    this.hitmark.className = 'hitmark';
+    this.hitmark.innerHTML = '<i></i><i></i><i></i><i></i><b></b>';
+    root.appendChild(this.hitmark);
     this.gauge = document.createElement('div');
     this.gauge.className = 'throw-gauge hidden';
     this.gauge.innerHTML = '<div class="fill"></div>';
@@ -22,6 +27,15 @@ export class Reticle {
     this.el = document.createElement('div');
     this.el.className = 'reticle hidden';
     root.appendChild(this.el);
+  }
+
+  /** Flash around the crosshair: the player's item landed in the right container (with the combo), or the wrong one. */
+  hit(ok: boolean, combo: number): void {
+    const h = this.hitmark;
+    h.classList.remove('good', 'bad', 'on');
+    void h.offsetWidth;
+    h.classList.add(ok ? 'good' : 'bad', 'on');
+    h.querySelector('b')!.textContent = ok && combo >= 2 ? `×${combo}` : ok ? '' : '✕';
   }
 
   /** Throw power gauge, shown while the right button is held. */

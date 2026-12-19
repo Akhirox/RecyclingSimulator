@@ -3,6 +3,11 @@ export const fr = {
   gameTitle: 'Centre de recyclage',
   clickToPlay: 'Cliquer pour reprendre',
   paused: 'Pause',
+  sound: {
+    volume: 'Volume',
+    muted: 'Son coupé',
+    on: 'Son remis',
+  },
   loading: 'Chargement…',
   controls: [
     ['ZQSD / WASD', 'Se déplacer'],
@@ -19,6 +24,7 @@ export const fr = {
     ['G', 'En posant une machine : l\'inverser'],
     ['X', 'Ranger la machine visée dans l\'inventaire'],
     ['Tab', 'Tablette (une fois achetée)'],
+    ['M', 'Couper / remettre le son'],
     ['F3', 'Debug'],
     ['Échap', 'Pause / fermer le menu ouvert'],
   ] as [string, string][],
@@ -85,6 +91,9 @@ export const fr = {
   },
   popup: {
     deposit: (kg: string, material: string) => `+${kg} ${material}`,
+    /** Value of the player's sorted item at today's price, and the combo. */
+    value: (eur: string) => ` · ${eur}`,
+    combo: (n: number) => ` ×${n}`,
     wrongBin: 'mauvaise benne',
     lost: 'perdu',
   },
@@ -164,6 +173,8 @@ export const fr = {
     noneLeft: 'Plus aucun véhicule prévu',
     cleared: (time: string) => `Tout est traité (à ${time}) !`,
     clearedToast: 'Tout est traité ! Vous pouvez fermer le centre au bureau.',
+    bannerTitle: 'Site propre !',
+    bannerSub: 'Objectif du jour atteint',
     streak: (n: number) => n > 0 ? `Série : ${n} jour${n > 1 ? 's' : ''} réussi${n > 1 ? 's' : ''}` : 'Série : —',
     closeWarning: (kg: string, eur: string) => `Il reste ${kg} sur le site : fermer maintenant, c'est une journée ratée (pénalité ≈ ${eur}).`,
     notYet: 'Des véhicules doivent encore venir ou décharger : impossible de fermer.',
@@ -426,6 +437,7 @@ export const fr = {
     fps: 'FPS',
     activeBodies: 'Corps actifs',
     totalBodies: 'Corps dynamiques',
+    voices: 'Sons en cours',
     items: 'Objets',
     held: 'Porté',
     money: 'Argent',

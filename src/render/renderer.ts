@@ -21,6 +21,11 @@ export class Renderer {
   private readonly ao: GTAOPass;
   private readonly sunDir = new THREE.Vector3(...LOOK.sun.dir).normalize();
   aoEnabled = LOOK.ao.enabled;
+  /**
+   * Objects the AO must not see (transparent effects such as dust): the AO pass draws the scene with its own opaque
+   * material, so a soft sprite would become a dark square.
+   */
+  readonly aoHidden: THREE.Object3D[] = [];
   /** Frame time watch: the AO turns itself off once if the game runs too slowly. */
   private readonly perf = { start: performance.now(), last: 0, sum: 0, n: 0, decided: false };
 
@@ -77,6 +82,13 @@ export class Renderer {
     });
     this.ao.updatePdMaterial({ samples: LOOK.ao.denoiseSamples, rings: 2, radius: 6 });
     this.ao.blendIntensity = 1;
+    const aoRender = this.ao.render.bind(this.ao);
+    this.ao.render = (...args: Parameters<GTAOPass['render']>) => {
+      const shown = this.aoHidden.filter((o) => o.visible);
+      for (const o of shown) o.visible = false;
+      aoRender(...args);
+      for (const o of shown) o.visible = true;
+    };
     this.composer.addPass(this.ao);
     this.composer.addPass(new OutputPass());
     this.composer.addPass(new ShaderPass(gradeShader()));

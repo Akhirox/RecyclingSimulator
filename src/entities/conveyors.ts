@@ -44,6 +44,8 @@ export class ConveyorSystem {
   private readonly axes = new Map<string, THREE.Vector3 | null>();
   /** For the debug panel. */
   readonly stats = { carried: 0, ejected: 0, jams: 0 };
+  /** Ejections since the sound last looked (where, and by which kind of separator). */
+  readonly ejections: { x: number; y: number; z: number; magnet: boolean }[] = [];
   /** Receiving floors: items counted in the funnel and incline this step, and whether the floor runs. */
   private readonly throat = new Map<string, number>();
   private readonly floorOn = new Map<string, boolean>();
@@ -125,6 +127,10 @@ export class ConveyorSystem {
         this.ejecting.set(it.id, { f: frame, until: this.time + LINE.ejectMaxS });
         this.track.delete(it.id);
         this.stats.ejected++;
+        if (this.ejections.length < 16) {
+          const p = body.translation();
+          this.ejections.push({ x: p.x, y: p.y, z: p.z, magnet: frame.m.kind === 'magnet' });
+        }
         continue;
       }
       body.setLinvel(beltVelocity(s, body.linvel()), true);

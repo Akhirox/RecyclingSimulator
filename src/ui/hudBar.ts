@@ -28,8 +28,18 @@ export class HudBar {
   private readonly keys = new Map<HTMLElement, string>();
   private lastPrompt = '';
   private visible = false;
+  private readonly moneyEl: HTMLDivElement;
+  private readonly goalEl: HTMLDivElement;
+  private readonly deltas: HTMLDivElement;
+  private shownMoney: number | null = null;
+  private moneyTarget = 0;
+  private lastMoneyT = 0;
+  /** Called on each toast (its sound). */
+  onToast: (() => void) | null = null;
+  private readonly root: HTMLElement;
 
   constructor(root: HTMLElement) {
+    this.root = root;
     const div = (cls: string) => {
       const d = document.createElement('div');
       d.className = `${cls} hidden`;
@@ -38,6 +48,11 @@ export class HudBar {
     };
     this.status = div('hud-status');
     this.right = div('hud-right');
+    this.moneyEl = document.createElement('div');
+    this.goalEl = document.createElement('div');
+    this.deltas = document.createElement('div');
+    this.deltas.className = 'money-deltas';
+    this.right.append(this.moneyEl, this.deltas, this.goalEl);
     this.alerts = div('hud-alerts');
     this.gauges = div('hud-gauges');
     this.hotbar = div('hotbar');
@@ -65,9 +80,8 @@ export class HudBar {
     this.updateStatus(s);
     // Money and goal.
     const waste = Math.round(wasteKg);
-    this.set(this.right, `
-      <div class="hud-money ${s.money < 0 ? 'neg' : ''}">${ICONS.coin}<span class="num">${fr.eur(s.money)}</span></div>
-      <div class="hud-goal"><div class="head">${ICONS.check}${fr.goal.title}</div><div class="body">${goalHtml(s, waste)}</div></div>`);
+    this.updateMoney(s.money);
+    this.set(this.goalEl, `<div class="hud-goal"><div class="head">${ICONS.check}${fr.goal.title}</div><div class="body">${goalHtml(s, waste)}</div></div>`);
     // Alerts: clients at the gate, drop-off containers, a saturated zone.
     const waiting = queuedCount(s);
     const zone = Math.min(1, zoneKg / zoneLimitKg(s));
@@ -128,6 +142,41 @@ export class HudBar {
     this.set(this.hotbar, `<div class="title">${fr.machines.hotbarTitle}</div><div class="slots">${slots}</div>`);
   }
 
+  /** The money counter rolls to its new value; each change floats under it as +X € / −X €. */
+  private updateMoney(money: number): void {
+    const now = performance.now() / 1000;
+    const dt = Math.min(0.1, now - this.lastMoneyT);
+    this.lastMoneyT = now;
+    if (this.shownMoney === null) {
+      this.shownMoney = money;
+      this.moneyTarget = money;
+    }
+    const delta = money - this.moneyTarget;
+    if (Math.abs(delta) >= 0.5) {
+      const d = document.createElement('div');
+      d.className = `money-delta ${delta > 0 ? 'up' : 'down'}`;
+      d.textContent = `${delta > 0 ? '+' : '−'}${fr.eur(Math.abs(delta))}`;
+      this.deltas.prepend(d);
+      while (this.deltas.children.length > 4) this.deltas.lastElementChild!.remove();
+      setTimeout(() => d.remove(), 1800);
+    }
+    this.moneyTarget = money;
+    this.shownMoney += (money - this.shownMoney) * Math.min(1, dt * 7);
+    if (Math.abs(money - this.shownMoney) < 0.01) this.shownMoney = money;
+    const moving = money !== this.shownMoney ? (money > this.shownMoney ? 'rolling up' : 'rolling down') : '';
+    this.set(this.moneyEl, `<div class="hud-money ${money < 0 ? 'neg' : ''} ${moving}">${ICONS.coin}<span class="num">${fr.eur(this.shownMoney)}</span></div>`);
+  }
+
+  /** A big stamp in the middle of the screen (the day's goal reached). */
+  banner(title: string, sub: string): void {
+    const b = document.createElement('div');
+    b.className = 'banner';
+    b.innerHTML = `<div class="stripe"></div><div class="t">${esc(title)}</div><div class="s">${esc(sub)}</div>`;
+    this.root.appendChild(b);
+    setTimeout(() => b.classList.add('out'), 2600);
+    setTimeout(() => b.remove(), 3200);
+  }
+
   setPrompt(text: string | null): void {
     this.prompt.classList.toggle('hidden', !text);
     if (!text || text === this.lastPrompt) return;
@@ -136,6 +185,7 @@ export class HudBar {
   }
 
   toast(text: string): void {
+    this.onToast?.();
     const t = document.createElement('div');
     t.className = 'toast';
     t.innerHTML = esc(text);

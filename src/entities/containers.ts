@@ -141,7 +141,7 @@ export class ContainerSystem {
       this.items.despawn(item);
       this.inside.delete(item.id);
       this.dirty = true;
-      this.events.emit('itemDeposited', { ...res, position: { x: t.x, y: t.y, z: t.z } });
+      this.events.emit('itemDeposited', { ...res, itemId: item.id, position: { x: t.x, y: t.y, z: t.z } });
     }
     for (const id of this.inside.keys()) if (!seen.has(id)) this.inside.delete(id);
   }
