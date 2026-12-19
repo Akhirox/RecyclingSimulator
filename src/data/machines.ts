@@ -9,7 +9,7 @@ import type { MaterialId } from './materials';
  * systems/machines.ts), not by friction: the belt surfaces themselves are frictionless.
  */
 
-export type MachineKind = 'receiver' | 'feeder' | 'belt' | 'corner' | 'magnet' | 'sorter';
+export type MachineKind = 'receiver' | 'feeder' | 'belt' | 'corner' | 'magnet' | 'sorter' | 'robot';
 
 export interface MachineDef {
   kind: MachineKind;
@@ -40,10 +40,21 @@ export const MACHINES: Record<MachineKind, MachineDef> = {
   // Separators: their housing stands on posts 1.25 m left of the center line, clear of items riding on the rails.
   magnet: { kind: 'magnet', price: 600, dailyCost: 5, length: 3, left: 1.35, right: 1.8, mirrorable: true },
   sorter: { kind: 'sorter', price: 1200, dailyCost: 8, length: 3, left: 1.35, right: 1.8, mirrorable: true },
+  // Sorting robot (GDD § 8.7): its dock, a charging pad; the robot drives out from it (see data/robots.ts).
+  robot: { kind: 'robot', price: 1500, dailyCost: 12, length: 1.4, left: 0.7, right: 0.7, mirrorable: false },
 };
 
-/** Order in the shop. */
-export const MACHINE_ORDER: MachineKind[] = ['receiver', 'feeder', 'belt', 'corner', 'magnet', 'sorter'];
+/** The sorting line's pieces, in the shop's order. */
+export const LINE_ORDER: MachineKind[] = ['receiver', 'feeder', 'belt', 'corner', 'magnet', 'sorter'];
+/** Robots, in the shop's order. */
+export const ROBOT_ORDER: MachineKind[] = ['robot'];
+/** Inventory order: hotbar slot i holds MACHINE_ORDER[i]. */
+export const MACHINE_ORDER: MachineKind[] = [...LINE_ORDER, ...ROBOT_ORDER];
+
+/** Pieces of the sorting line (belts and separators), as opposed to robots' docks. */
+export function isLinePiece(kind: MachineKind): boolean {
+  return kind !== 'robot';
+}
 
 /** What the optical sorter can be set to eject, in the order E cycles through. */
 export const SORTER_TARGETS: MaterialId[] = ['steel', 'aluminium', 'copper', 'waste'];

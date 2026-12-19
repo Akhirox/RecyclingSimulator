@@ -500,6 +500,40 @@ export class Voices {
     });
   }
 
+  /** A sorting robot driving: electric whine rising with speed, soft tyre hiss. Param `speed` 0..1. */
+  robotLoop(pos: Vec3): Loop | null {
+    return this.loop('sfx', pos, (ctx, out, params) => {
+      const o = ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.value = 220;
+      const g = ctx.createGain();
+      g.gain.value = 0.05;
+      o.connect(g).connect(out);
+      const n = this.e.noise(false, true);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 700;
+      bp.Q.value = 0.8;
+      const ng = ctx.createGain();
+      ng.gain.value = 0.04;
+      n.connect(bp).connect(ng).connect(out);
+      params.speed = (v, t) => {
+        o.frequency.setTargetAtTime(220 + 380 * v, t, 0.08);
+        g.gain.setTargetAtTime(0.015 + 0.05 * v, t, 0.08);
+        ng.gain.setTargetAtTime(0.01 + 0.05 * v, t, 0.08);
+      };
+      return [o, n];
+    });
+  }
+
+  /** A robot's arm moving (up: lifting a load), with a click of its gripper at the end. */
+  servo(pos: Vec3, up: boolean): void {
+    const s = this.start('sfx', 0.7, pos);
+    if (!s) return;
+    this.tone(s.o, s.t, up ? 300 : 520, 0.45, 0.05, 'sawtooth', up ? 520 : 300, 0.05);
+    this.burst(s.o, s.t + 0.42, 0.03, 0.18, { type: 'bandpass', freq: 2600, q: 2 });
+  }
+
   /** Throw charge: a servo winding up. */
   chargeLoop(): Loop | null {
     return this.loop('sfx', undefined, (ctx, out, params) => {

@@ -35,7 +35,18 @@ describe('balance model', () => {
     }
   });
 
-  it.runIf(!!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.ECON_SIM)('prints the curves', () => {
+  it('robots are another way to automate: the first comes about when the first line would, and nobody goes under', () => {
+    const rs = [1, 2, 3, 4, 5].map((seed) => simulate({ profile: PROFILES.average, days: 30, seed, automation: 'robots' }));
+    const first = median(rs.map((r) => r.firstBuy.robot1 ?? 99));
+    expect(first).toBeGreaterThanOrEqual(5);
+    expect(first).toBeLessThanOrEqual(15);
+    for (const r of rs) {
+      expect(r.gameOver).toBeNull();
+      expect(r.rows[r.rows.length - 1].impact).toBeLessThan(50);
+    }
+  });
+
+  it.runIf(!!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.ECON_SIM)('prints the curves', { timeout: 60000 }, () => {
     console.log(`Ligne aimant : ${lineCost('magnet')} €, ligne complète : ${lineCost('full')} € (+${lineCost('full', 'magnet')} € depuis l'aimant)`);
     for (const p of Object.values(PROFILES)) {
       const r = simulate({ profile: p, days: 30, seed: 1 });
@@ -44,6 +55,16 @@ describe('balance model', () => {
       const keys = [...new Set(firsts.flatMap((f) => Object.keys(f)))];
       console.log(`Jour médian du premier achat (${SEEDS.length} graines) : ` +
         keys.map((k) => `${k} ${median(firsts.map((f) => f[k] ?? 99))}`).join(' · '));
+    }
+    // Robots instead of the line: money and clients on day 30, against the line.
+    for (const p of Object.values(PROFILES)) {
+      const end = (automation: 'line' | 'robots') => {
+        const rs = SEEDS.map((seed) => simulate({ profile: p, days: 30, seed, automation }));
+        return `${Math.round(median(rs.map((r) => r.rows[r.rows.length - 1].money)))} €, ${median(rs.map((r) => r.rows[r.rows.length - 1].clients))} clients`;
+      };
+      console.log(`Joueur ${p.name}, jour 30 (médiane) : ligne ${end('line')} · robots ${end('robots')}`);
+      const rf = SEEDS.map((seed) => simulate({ profile: p, days: 30, seed, automation: 'robots' }).firstBuy);
+      console.log(`  achats côté robots : ${['robot1', 'robot2', 'robot3', 'robot4'].map((k) => `${k} ${median(rf.map((f) => f[k] ?? 99))}`).join(' · ')}`);
     }
   });
 });

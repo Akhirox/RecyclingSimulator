@@ -11,7 +11,7 @@ import { goalHtml, rateText } from './goalView';
 import { zoneLimitKg, nextPrice, upgradeLevel, canBuy, isAvailable, EXTRA_BIN_MATERIALS } from '../systems/shop';
 import { UPGRADES, type UpgradeDef, type UpgradeId } from '../data/shop';
 import type { MaterialId } from '../data/materials';
-import { MACHINES, MACHINE_ORDER, type MachineKind } from '../data/machines';
+import { MACHINES, MACHINE_ORDER, LINE_ORDER, ROBOT_ORDER, type MachineKind } from '../data/machines';
 import { canBuyMachine, machineCount, stockOf, resaleValue } from '../systems/machines';
 import { ICONS, MACHINE_ICONS, hex, keycap } from './kit';
 import { controlsCard } from './hud';
@@ -36,7 +36,7 @@ export interface ShopHandlers {
 }
 
 type OfficeTab = 'site' | 'sell' | 'orders';
-type ShopTab = 'line' | 'gear' | 'growth';
+type ShopTab = 'line' | 'robots' | 'gear' | 'growth';
 
 interface WindowOpts {
   icon: string;
@@ -328,7 +328,8 @@ export class Screens {
         <div class="card-foot"><div class="cost">${price === null ? '' : fr.eur0(price)}${u.id === 'extraBin' && price !== null ? `<small>${t.pickMaterial}</small>` : ''}</div>${action}</div></div>`;
     };
     const mt = fr.machines;
-    const machineCards = MACHINE_ORDER.map((k, i) => {
+    const machineCards = (kinds: MachineKind[]) => kinds.map((k) => {
+      const i = MACHINE_ORDER.indexOf(k);
       const d = MACHINES[k], placed = machineCount(state, k), stock = stockOf(state, k), ok = canBuyMachine(state, k);
       const chore = mt.chores[k] ? `<div class="chore">${t.chore(mt.chores[k])}</div>` : '';
       return `<div class="card ${placed + stock > 0 ? 'owned' : ''}">
@@ -340,13 +341,15 @@ export class Screens {
           <button class="primary" data-machine="${k}" ${ok ? '' : 'disabled'}>${ok ? t.buyShort : t.noCash}</button></div></div></div>`;
     }).join('');
     let body: string;
-    if (tab === 'line') body = `<p class="help">${mt.intro}<br><b>${mt.howTo}</b></p><div class="cards">${machineCards}</div>`;
+    if (tab === 'line') body = `<p class="help">${mt.intro}<br><b>${mt.howTo}</b></p><div class="cards">${machineCards(LINE_ORDER)}</div>`;
+    else if (tab === 'robots') body = `<p class="help">${fr.robots.intro}<br><b>${fr.robots.howTo}</b></p><div class="cards">${machineCards(ROBOT_ORDER)}</div>`;
     else if (tab === 'gear') body = `<p class="help">${t.gearIntro} ${t.intro}</p><div class="cards">${UPGRADES.filter((u) => u.group === 'gear').map(card).join('')}</div>`;
     else body = `<p class="help">${t.growthIntro}<br><b>${t.tomorrow(dailyClientCount(state))}</b></p><div class="cards">${UPGRADES.filter((u) => u.group === 'growth').map(card).join('')}</div>`;
     this.window('shop', {
       icon: ICONS.cart, title: day ? t.dayTitle : t.title(state.day + 1), sub: t.sub, money: state.money, closable: day,
       tabs: [
         { id: 'line', label: mt.title, icon: MACHINE_ICONS.belt },
+        { id: 'robots', label: fr.robots.title, icon: MACHINE_ICONS.robot },
         { id: 'gear', label: t.gearTitle, icon: ICONS.gear },
         { id: 'growth', label: t.growthTitle, icon: ICONS.grow },
       ],

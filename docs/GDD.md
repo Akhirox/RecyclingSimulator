@@ -372,7 +372,7 @@ Un réticule au centre de l'écran affiche le nom de l'objet visé, sa masse et 
 
 ### 8.6 Rythme de la progression (mesuré)
 
-La progression suit quatre phases : **tri à la main** avec quelques équipements, puis **machines**, puis *(à venir)* **robots**, puis *(à venir)* **agrandissement et gestion des équipes**. Chaque phase fait disparaître une corvée de la précédente.
+La progression suit quatre phases : **tri à la main** avec quelques équipements, puis **automatisation** (ligne de tri ou robots, § 8.7), puis *(à venir)* **agrandissement et gestion des équipes**. Chaque phase fait disparaître une corvée de la précédente.
 
 Un modèle économique (`tests/sim/economyModel.ts`) joue 30 jours avec les vraies règles (clients, lots, marché, bilan, boutique). Il remplace le tri physique par un temps par objet (lent : 9 s par métal, 4 s par déchet ; moyen : 7 s et 3 s ; bon : 5 s et 2 s) et la ligne par le débit mesuré dans le navigateur (16 objets par minute). Le joueur simulé achète le chariot et la tablette, ne prend plus de clients qu'après deux journées confortables de suite, et économise pour la ligne quand il est débordé.
 
@@ -380,9 +380,30 @@ Un modèle économique (`tests/sim/economyModel.ts`) joue 30 jours avec les vrai
 |---|---|---|---|
 | Chariot, tablette | 1–2 | 1–2 | 1–3 |
 | Première ligne (plateau + aimant + tapis, 2 790 €) | 15 | 10 | 9 |
-| Ligne complète (+ 2 trieuses, 5 070 € en tout) | 27 | 21 | 16 |
+| Ligne complète (+ 2 trieuses, 5 070 € en tout) | 27 | 20 | 16 |
 
-Avec la ligne complète, un joueur qui grandit est de nouveau débordé vers 13 clients par jour (la ligne traite environ 200 objets par jour) : c'est la place des robots. Des tests gardent ce rythme (première ligne entre les jours 7 et 15 pour le joueur moyen, ni faillite ni amende en 30 jours). Pour afficher les tableaux : `ECON_SIM=1 npx vitest run tests/balance.test.ts`.
+Avec la ligne complète, un joueur qui grandit est de nouveau débordé vers 13 clients par jour (la ligne traite environ 200 objets par jour). Des tests gardent ce rythme (première ligne entre les jours 7 et 15 pour le joueur moyen, ni faillite ni amende en 30 jours). Pour afficher les tableaux : `ECON_SIM=1 npx vitest run tests/balance.test.ts`.
+
+**Robots au lieu de la ligne.** Le modèle joue aussi le chemin des robots (3,9 objets par minute chacun, mesuré dans le navigateur, sans erreur) : il en achète un dès qu'il ne suit plus, jusqu'à 4.
+
+| Jour médian (8 parties) | Lent | Moyen | Bon |
+|---|---|---|---|
+| 1er robot (1 500 €) | 8 | 6 | 7 |
+| 2e robot | 15 | 11 | 13 |
+| 4e robot | 26 | 19 | 17 |
+| Caisse au jour 30 : ligne / robots | 2 733 € / 2 949 € | 7 812 € / 8 555 € | 12 916 € / 13 110 € |
+
+Les deux chemins se valent sur 30 jours : les robots arrivent plus tôt et coûtent moins cher, la ligne traite plus d'un coup. Un test garde le chemin des robots viable (1er robot entre les jours 5 et 15 pour le joueur moyen, ni faillite ni amende). Posés à côté d'un plateau de réception, les robots n'attrapent que ce qui est sur ses bords : ils ne sont pas rentables après une ligne complète, le modèle n'en achète donc pas sur ce chemin.
+
+### 8.7 Robots trieurs
+
+- **Achat** : boutique, onglet Robots, 1 500 € et 12 €/jour une fois posé. Le robot arrive dans l'inventaire avec sa **borne de recharge** (touche 7). On pose la borne comme une machine (F pour la déplacer, X pour la ranger), n'importe où dans la cour.
+- **Travail** : aux heures d'ouverture, le robot cherche l'objet le plus proche qui est posé au sol et immobile, à moins de **12 m de sa borne** et de **30 kg** au plus. Il va le chercher, l'attrape avec son bras, le porte à la **bonne benne** (le tout-venant à la décharge) et le lâche dedans. Les bennes le comptent comme n'importe quel objet. Il ne se trompe jamais. Quand il n'a plus rien à faire, il rentre à sa borne.
+- **Réglage** : E sur la borne ou sur le robot choisit ce qu'il ramasse : **tout**, les **métaux** ou le **tout-venant**. On peut ainsi se partager le travail entre robots, ou avec le joueur.
+- **Limites** : il ne prend rien sur une machine (sauf, par-dessus le bord, ce qui est posé sur le fond d'un plateau de réception arrêté), ni dans une benne, ni sur les emplacements des bennes déposées, ni sur le passage des véhicules. Si une benne est pleine, il laisse ces objets et l'écran de sa borne affiche « Bennes pleines ». À la fermeture, il lâche ce qu'il porte et rentre.
+- **Déplacement** : il calcule son chemin sur une grille de la cour (bennes, machines, poteaux du préau, décharge, passage des véhicules). Il attend le joueur qui lui barre la route, contourne un autre robot arrêté sur son chemin, et passe au travers des objets au sol au lieu de les pousser.
+- **Écran de la borne** : numéro du robot (R-01…), ce qu'il fait, son réglage, les objets et les kilos triés dans la journée. Le viseur sur la borne ou le robot affiche les mêmes informations.
+- **Son** : moteur électrique dont le sifflement suit la vitesse, servomoteur du bras et clic de la pince.
 
 ## 12. Feuille de route
 
@@ -490,6 +511,11 @@ Chaque étape doit rester jouable et testable.
 
 **Équilibrage mesuré**
 - [x] Modèle économique sur 30 jours et rythme des phases (§ 8.6)
+
+**Robots**
+- [x] Robot trieur avec sa borne : ramassage, portage, dépôt dans la bonne benne, réglage, écran (§ 8.7)
+- [x] Chemins sur une grille de la cour, attente du joueur, contournement entre robots
+- [x] Chemin « robots » dans le modèle économique, prix réglé pour valoir la ligne sur 30 jours (§ 8.6)
 
 **Son et retours**
 - [x] Sons procéduraux spatialisés : chocs, joueur, machines, véhicules, journée, ambiance, interface (§ 10)

@@ -2,6 +2,21 @@
 
 ## [Non publié] — v0.1 en cours
 
+### Robots trieurs
+- **Nouveau : le robot trieur** (boutique, onglet Robots, 1 500 €, 12 €/jour). Il arrive avec sa borne de recharge (touche 7). Posé, il ramasse tout seul les objets qui traînent à moins de 12 m de sa borne (30 kg au plus) et porte chacun dans la bonne benne, le tout-venant à la décharge. Il ne se trompe jamais. Quand il n'a plus rien à faire, il rentre à sa borne.
+- **E sur la borne ou le robot** : il ramasse tout, les métaux ou le tout-venant. L'écran de la borne affiche son numéro, ce qu'il fait, son réglage et ce qu'il a trié dans la journée.
+- **Il se débrouille dans la cour** : chemin calculé autour des bennes, machines, préau et décharge, jamais sur le passage des véhicules. Il attend si vous lui barrez la route et contourne un autre robot.
+- **Modèle économique** : le chemin « robots » vaut le chemin « ligne » sur 30 jours (1er robot vers le jour 6 pour un joueur moyen, la 1re ligne vers le jour 10).
+- **Vérifié dans le navigateur** : un robot trie environ 4 objets par minute avec les bennes à 13 m. Deux robots sur trois lots : 64 objets triés, aucune erreur, aucun robot coincé, aucun chevauchement. Ranger un robot ou fermer le centre pendant qu'il porte un objet le lui fait lâcher proprement. 99 tests.
+- **Corrigé** : Échap reprend le jeu depuis l'écran de pause, quand le navigateur l'autorise (sinon le bouton « reprendre » clignote). Le vent est moins fort.
+
+### Décisions (robots)
+- Un robot s'achète comme une machine (inventaire, pose, rangement, revente) : sa borne est une machine qui ne se raccorde à rien.
+- Les robots passent au travers des objets au sol au lieu de les pousser : un corps qui avance sans céder envoyait des objets voler hors de la cour.
+- Pas de batterie à gérer pour l'instant : le robot travaille toute la journée.
+- **Limite connue** : à côté d'un plateau de réception, un robot n'attrape que ce qui est sur les bords, quand le plateau est arrêté (environ 1 objet par minute). Les robots sont donc une autre façon d'automatiser, pas une étape après la ligne complète. Les faire travailler sur le plateau même demande de revoir le plateau : à décider.
+- Échap ne peut pas toujours reprendre le jeu : la plupart des navigateurs refusent de recapturer la souris sur cette touche.
+
 ### Son et retours
 - **Le jeu a du son**, entièrement généré par le code (aucun fichier) et spatialisé :
   - chocs différents selon l'objet (métal plein, tôle, tube, canettes, câble, bois, plastique, caoutchouc, sac, carton, gravats), plus forts selon la violence du choc et le poids ;

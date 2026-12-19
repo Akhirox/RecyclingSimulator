@@ -33,6 +33,7 @@ import { Popups } from './ui/popups';
 import { Screens } from './ui/screens';
 import { DebugPanel } from './ui/debugPanel';
 import { Soundscape } from './audio/soundscape';
+import { RobotSystem } from './entities/robots';
 import { Dust } from './render/dust';
 import { currentPrice } from './systems/market';
 import { createInitialState } from './state/gameState';
@@ -64,10 +65,13 @@ async function bootstrap(): Promise<void> {
   const billboard = new Billboard(renderer.scene);
   const machineField = new MachineField(renderer.scene, physics);
   const conveyors = new ConveyorSystem(items, () => carry.heldItem);
+  const robots = new RobotSystem(renderer.scene, physics, items, state, () => carry.heldItem, () => player.position,
+    (h, id) => machineField.linkCollider(h, id));
   /** Rebuilds the machines that changed; items where a piece now stands are lifted onto it. */
   const syncMachines = () => {
     const changed = machineField.syncFromState(state);
     conveyors.setMachines(state);
+    robots.sync();
     for (const m of changed) conveyors.clearFootprint(m);
   };
   let hudBarRef: HudBar | null = null;
@@ -184,6 +188,10 @@ async function bootstrap(): Promise<void> {
   };
   const aimedPrompt = (): string => {
     const m = layout.aimedMachine;
+    if (m?.kind === 'robot') {
+      const r = robots.info(m.id);
+      if (r) return fr.machines.pickRobot(fr.robots.name(r.num), fr.robots.status[r.status], fr.robots.filters[m.filter ?? 'all']);
+    }
     if (m) return m.kind === 'sorter' ? fr.machines.pickSorter(fr.materials[m.target ?? 'aluminium']) : fr.machines.pick(fr.machines.names[m.kind]);
     return layout.aimedIsShelter ? fr.layout.pickShelter : fr.layout.pick;
   };
@@ -215,7 +223,7 @@ async function bootstrap(): Promise<void> {
   const gripTop = new THREE.Vector3(), gripLow = new THREE.Vector3();
   const playing = () => input.isLocked && !screens.isOpen;
   sound = new Soundscape({
-    state, items, carry, player, broom, conveyors, traffic, commands, camera: renderer.camera,
+    state, items, carry, player, broom, conveyors, traffic, robots, commands, camera: renderer.camera,
     onHeavyImpact: (p, k) => dust.spawn(p, k),
   });
   hudBar.onToast = () => sound?.toast();
@@ -229,6 +237,7 @@ async function bootstrap(): Promise<void> {
       carry.fixedUpdate(dt);
       broom.fixedUpdate(dt);
       conveyors.fixedUpdate(dt);
+      robots.fixedUpdate(dt);
       physics.step();
       rescueFallen();
       sound?.fixedUpdate(dt);
@@ -255,6 +264,7 @@ async function bootstrap(): Promise<void> {
         const rec = state.machines.find((m) => m.kind === 'receiver');
         machineField.frameUpdate(frameDt, !rec || conveyors.floorRunning(rec.id));
       }
+      robots.frameUpdate(isPlaying ? frameDt : 0);
       hands.update({
         held: carry.heldItem,
         broom: broom.grips(gripTop, gripLow) ? { top: gripTop, low: gripLow } : null,
@@ -304,6 +314,7 @@ async function bootstrap(): Promise<void> {
         activeBodies: physics.activeCount,
         totalBodies: physics.dynamicCount,
         voices: sound?.voices ?? 0,
+        robots: robots.count,
         items: items.count,
         held: carry.heldItem ? fr.items[carry.heldItem.def.id] : '—',
         money: state.money,
@@ -320,7 +331,7 @@ async function bootstrap(): Promise<void> {
 
   if (import.meta.env.DEV) {
     (window as unknown as { __game: unknown }).__game = {
-      state, physics, player, input, renderer, items, carry, broom, hands, machineField, conveyors, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, shelter, billboard, sound, dust, hudBar,
+      state, physics, player, input, renderer, items, carry, broom, hands, machineField, conveyors, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, shelter, billboard, sound, dust, hudBar, robots,
     };
   }
 }

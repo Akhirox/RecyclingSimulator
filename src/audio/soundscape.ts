@@ -9,6 +9,8 @@ import type { FpsController } from '../player/fpsController';
 import type { Broom } from '../player/broom';
 import type { ConveyorSystem } from '../entities/conveyors';
 import type { Traffic } from '../entities/traffic';
+import type { RobotSystem } from '../entities/robots';
+import { isLinePiece } from '../data/machines';
 import type { CommandBus } from '../core/commands';
 import type { GameEvents } from '../core/events';
 import { LANDFILL_ID } from '../systems/containers';
@@ -25,6 +27,7 @@ export interface SoundscapeDeps {
   broom: Broom;
   conveyors: ConveyorSystem;
   traffic: Traffic;
+  robots: RobotSystem;
   commands: CommandBus;
   camera: THREE.Camera;
   /** A hard hit on the ground (for a dust puff). */
@@ -69,6 +72,7 @@ export class Soundscape {
   private charge: Loop | null = null;
   private wind: Loop | null = null;
   private readonly vehicles = new Map<string, VehicleSound>();
+  private readonly robotLoops = new Map<string, Loop | null>();
   // Day
   private prevLeft = Infinity;
   private prevPhase: GameState['phase'] | null = null;
@@ -158,7 +162,7 @@ export class Soundscape {
       const v = b.linvel();
       const p = this.prevV.get(it.id);
       // Not while held, nor the step it was let go (the throw itself is not a hit).
-      if (p && it.id !== heldId && it.id !== this.prevHeldId) {
+      if (p && it.id !== heldId && it.id !== this.prevHeldId && !this.d.robots.isCarried(it.id)) {
         const dv = Math.hypot(v.x - p.x, v.y - p.y - g, v.z - p.z);
         if (dv > IMPACT.minDv && this.time >= (this.cooldown.get(it.id) ?? 0)) {
           this.cooldown.set(it.id, this.time + IMPACT.cooldownS);
@@ -193,6 +197,7 @@ export class Soundscape {
     this.player(dt, playing);
     this.machines(world);
     this.trafficSounds(dt, world);
+    this.robotSounds(world);
     this.day(playing);
     if (playing) this.birds(dt);
   }
@@ -247,13 +252,14 @@ export class Soundscape {
 
   private machines(world: number): void {
     const { state, conveyors } = this.d;
-    const pieces = state.machines.filter((m) => m.kind !== 'receiver');
-    const rec = state.machines.find((m) => m.kind === 'receiver');
+    const line = state.machines.filter((m) => isLinePiece(m.kind));
+    const pieces = line.filter((m) => m.kind !== 'receiver');
+    const rec = line.find((m) => m.kind === 'receiver');
     if (pieces.length > 0 || rec) {
       this.conveyor ??= this.v.conveyorLoop({ x: 0, y: 1, z: 0 });
       // The drone comes from the nearest piece.
       let best = Infinity, bx = 0, bz = 0;
-      for (const m of state.machines) {
+      for (const m of line) {
         const c = toWorld(machineFrame(m), MACHINES[m.kind].length / 2, 0);
         const d2 = (c.x - _pos.x) ** 2 + (c.z - _pos.z) ** 2;
         if (d2 < best) { best = d2; bx = c.x; bz = c.z; }
@@ -312,6 +318,25 @@ export class Soundscape {
       vs.hyd?.stop();
       this.vehicles.delete(id);
     }
+  }
+
+  private robotSounds(world: number): void {
+    const seen = new Set<string>();
+    for (const r of this.d.robots.audioSources()) {
+      seen.add(r.id);
+      const pos = { x: r.x, y: 0.5, z: r.z };
+      if (!this.robotLoops.has(r.id)) this.robotLoops.set(r.id, this.v.robotLoop(pos));
+      const l = this.robotLoops.get(r.id);
+      l?.at(pos);
+      l?.set('speed', r.speed);
+      l?.level(world, 0.2);
+    }
+    for (const [id, l] of this.robotLoops) {
+      if (seen.has(id)) continue;
+      l?.stop();
+      this.robotLoops.delete(id);
+    }
+    for (const m of this.d.robots.armMoves.splice(0)) if (world) this.v.servo(m, m.up);
   }
 
   private day(playing: boolean): void {

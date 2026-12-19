@@ -9,11 +9,11 @@ import type { GameState, MachineState } from '../state/gameState';
 import { LOCAL_PLAYER_ID, type CommandBus } from '../core/commands';
 import { WORLD } from '../data/world';
 import { PLAYER } from '../data/player';
-import { MACHINES, MACHINE_ORDER, LINE, type MachineKind } from '../data/machines';
+import { MACHINES, MACHINE_ORDER, LINE, isLinePiece, type MachineKind } from '../data/machines';
 import { binFootprint, canPlaceBin, moveBin, snap, shelterFootprint, shelterPosts, canPlaceShelter, moveShelter, type Rect } from '../systems/layout';
 import { fr } from '../i18n/fr';
 import {
-  canPlaceMachine, machineFootprint, machinePorts, moveMachine, snapMachine, cycleSorterTarget, placeMachine, storeMachine,
+  canPlaceMachine, machineFootprint, machinePorts, moveMachine, snapMachine, cycleSorterTarget, cycleRobotFilter, placeMachine, storeMachine,
   stockOf, receiverPose, toWorld,
 } from '../systems/machines';
 
@@ -36,7 +36,7 @@ interface Moving {
 const _eye = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 /** Hotbar keys: slot i holds MACHINE_ORDER[i]. */
-export const HOTBAR_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'];
+export const HOTBAR_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7'];
 
 /**
  * Yard layout (GDD § 3.4): look at a bin, the shelter or a machine, F to pick it up; it follows the aim on a grid,
@@ -115,6 +115,11 @@ export class LayoutTool {
       const mat = cycleSorterTarget(this.state, c.machineId);
       if (mat) this.onMachinesChanged(fr.machines.sorterSet(fr.materials[mat]));
     });
+    commands.register('setRobot', (c) => {
+      const f = cycleRobotFilter(this.state, c.machineId);
+      const n = this.state.machines.filter((m) => m.kind === 'robot').findIndex((m) => m.id === c.machineId) + 1;
+      if (f) this.onMachinesChanged(fr.machines.robotSet(fr.robots.name(n), fr.robots.filters[f]));
+    });
   }
 
   get isActive(): boolean {
@@ -176,6 +181,8 @@ export class LayoutTool {
         this.commands.dispatch({ type: 'storeMachine', playerId: LOCAL_PLAYER_ID, machineId: t.id });
       } else if (t?.type === 'machine' && inp.wasPressed('KeyE') && this.aimedMachine?.kind === 'sorter') {
         this.commands.dispatch({ type: 'setSorter', playerId: LOCAL_PLAYER_ID, machineId: t.id });
+      } else if (t?.type === 'machine' && inp.wasPressed('KeyE') && this.aimedMachine?.kind === 'robot') {
+        this.commands.dispatch({ type: 'setRobot', playerId: LOCAL_PLAYER_ID, machineId: t.id });
       }
       return;
     }
@@ -220,7 +227,7 @@ export class LayoutTool {
       }
       f = machineFootprint(kind, m.x, m.z, m.rot, m.mirror);
       m.valid = canPlaceMachine(this.state, id, kind, m.x, m.z, m.rot, m.mirror) && !this.playerBlocks(kind, m, f);
-      height = kind === 'receiver' ? LINE.receiver.floorHeight + 0.4 : LINE.beltHeight;
+      height = kind === 'receiver' ? LINE.receiver.floorHeight + 0.4 : kind === 'robot' ? 0.3 : LINE.beltHeight;
       this.placeArrows(kind, m);
       if (inp.wasPressed('KeyX')) {
         this.cancel();
@@ -228,7 +235,7 @@ export class LayoutTool {
         return;
       }
     }
-    for (const a of this.arrows) a.visible = kind !== null;
+    for (const a of this.arrows) a.visible = kind !== null && isLinePiece(kind);
     this.ghost.visible = true;
     this.ghostBox.position.set((f.x0 + f.x1) / 2, 0.02, (f.z0 + f.z1) / 2);
     this.ghostBox.scale.set(f.x1 - f.x0, height, f.z1 - f.z0);

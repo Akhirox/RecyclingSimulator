@@ -5,6 +5,7 @@ import { WORLD } from '../data/world';
 import type { CategoryId, VehicleKind } from '../data/economy';
 import type { UpgradeId } from '../data/shop';
 import type { MachineKind } from '../data/machines';
+import type { RobotFilter } from '../data/robots';
 
 /**
  * Pure, JSON-serializable game state. Never import three.js or Rapier here.
@@ -160,6 +161,8 @@ export interface MachineState {
   mirror: boolean;
   /** Optical sorter: the material it ejects. */
   target?: MaterialId;
+  /** Robot's dock: what its robot picks up. */
+  filter?: RobotFilter;
 }
 
 export interface GameState {

@@ -58,6 +58,17 @@ const LINE_MODEL = {
   minutesPerDay: 12.5,
 };
 
+/**
+ * Sorting robots, as measured in the browser (one robot, its dock between the unloading zone and bins 13 m away):
+ * items per minute, never wrong. With a receiving floor they only reach what lies still along its edges.
+ */
+export const ROBOT_MODEL = {
+  itemsPerMin: 3.9,
+  onReceiverPerMin: 0.8,
+  maxMassKg: 30,
+  maxRobots: 4,
+};
+
 export type LineLevel = 'none' | 'magnet' | 'full';
 
 /** Pieces of each automation step (the demo line's layout). */
@@ -123,6 +134,8 @@ export interface SimOptions {
   reserve?: number;
   /** The player grows (more clients) after a cleared day with at least this share of idle time. */
   growIdle?: number;
+  /** Automation choice: robots instead of the sorting line ('robots'), or the line, then robots once it is full. */
+  automation?: 'line' | 'robots';
 }
 
 export function simulate(o: SimOptions): SimResult {
@@ -133,6 +146,7 @@ export function simulate(o: SimOptions): SimResult {
   const rows: DayRow[] = [];
   const firstBuy: Record<string, number> = {};
   let line: LineLevel = 'none';
+  let robots = 0;
   let carry: ItemId[] = [];
   /** Comfortable days in a row (cleared, with spare time). */
   let easy = 0;
@@ -167,7 +181,7 @@ export function simulate(o: SimOptions): SimResult {
     const zone: ItemId[] = [...carry];
     const pads: { items: ItemId[]; price: number }[] = [];
     const queue = [...state.requests].sort((a, b) => a.arrivalMin - b.arrivalMin);
-    let fees = 0, dropPaid = 0, demandS = 0, idleS = 0, unloadingUntil = 0, lineAcc = 0, lost = 0, itemCount = carry.length;
+    let fees = 0, dropPaid = 0, demandS = 0, idleS = 0, unloadingUntil = 0, lineAcc = 0, robotAcc = 0, lost = 0, itemCount = carry.length;
     let work = (state.upgrades.tablet ?? 0) > 0 ? 0 : -GEAR.officeTripS;
     for (const id of zone) demandS += handCost(id);
     const zoneKg = () => zone.reduce((a, id) => a + ITEMS[id].massKg, 0);
@@ -207,6 +221,18 @@ export function simulate(o: SimOptions): SimResult {
           }
         }
         if (zone.length === 0) lineAcc = Math.min(lineAcc, 1);
+      }
+      // Robots: what lies on the floor (only the edges of a receiving floor), light enough; what the line won't sort first.
+      if (robots > 0) {
+        robotAcc += (robots * (lineTakesAll ? ROBOT_MODEL.onReceiverPerMin : ROBOT_MODEL.itemsPerMin)) / 60;
+        while (robotAcc >= 1) {
+          const ok = zone.map((id, i) => ({ id, i })).filter((x) => ITEMS[x.id].massKg <= ROBOT_MODEL.maxMassKg);
+          if (ok.length === 0) { robotAcc = Math.min(robotAcc, 1); break; }
+          const first = ok.find((x) => lineTakesAll && !lineSorts(x.id)) ?? ok[ok.length - 1];
+          robotAcc--;
+          const [id] = zone.splice(first.i, 1);
+          put(id, 0);
+        }
       }
       // The player.
       work += p.usefulShare;
@@ -277,13 +303,27 @@ export function simulate(o: SimOptions): SimResult {
       let got = false;
       const gear = line === 'none' ? GEAR_FIRST : [...GEAR_FIRST, ...GEAR_LATER];
       for (const id of gear) if ((state.upgrades[id] ?? 0) === 0 && buy(id)) { got = true; break; }
-      if (!got && line !== 'full' && !report.cleared) {
+      const robotPrice = MACHINES.robot.price;
+      // Robots only on the robot path: next to a receiving floor they reach too little to pay off.
+      const wantRobot = !got && !report.cleared && robots < ROBOT_MODEL.maxRobots && o.automation === 'robots';
+      if (wantRobot && state.money - robotPrice >= reserve) {
+        state.money -= robotPrice;
+        robots++;
+        state.machines.push({ id: `sim-r${robots}`, kind: 'robot', x: 0, z: 0, rot: 0, mirror: false });
+        bought.push('robot');
+        firstBuy[`robot${robots}`] ??= report.day;
+        got = true;
+      }
+      if (!got && o.automation !== 'robots' && line !== 'full' && !report.cleared) {
         const next: Exclude<LineLevel, 'none'> = line === 'none' ? 'magnet' : 'full';
         const cost = lineCost(next, line);
         if (state.money - cost >= reserve) {
           state.money -= cost;
           line = next;
-          state.machines = LINE_KINDS[line].map((kind, i): MachineState => ({ id: `sim-${i}`, kind, x: 0, z: 0, rot: 0, mirror: false }));
+          state.machines = [
+            ...LINE_KINDS[line].map((kind, i): MachineState => ({ id: `sim-${i}`, kind, x: 0, z: 0, rot: 0, mirror: false })),
+            ...state.machines.filter((m) => m.kind === 'robot'),
+          ];
           bought.push(`line:${next}`);
           firstBuy[`line:${next}`] ??= report.day;
         }

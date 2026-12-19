@@ -1,0 +1,784 @@
+import * as THREE from 'three';
+import type RAPIER from '@dimforge/rapier3d-compat';
+import type { PhysicsWorld } from '../physics/physicsWorld';
+import type { ItemManager, Item } from './items';
+import type { GameState, MachineState } from '../state/gameState';
+import { ROBOT } from '../data/robots';
+import { groups, GROUP_HELD, GROUP_BARRIER, GROUP_TOOL, GROUP_ITEM, ITEM_GROUPS } from '../physics/groups';
+import {
+  buildNavGrid, findPath, chooseItem, chooseDrop, dropSpotsFor, dockPark, pathLength, robotObstacles,
+  type NavGrid, type P2, type DropSpot, type ItemView,
+} from '../systems/robots';
+import { ScaleDisplay } from './scaleDisplay';
+import { fr } from '../i18n/fr';
+import { robotTakes } from '../data/robots';
+
+/**
+ * Sorting robots in the world (GDD § 8.7): one robot per placed dock. Each one picks up loose items around its dock
+ * and carries them to their container; the containers count them like any other item. Decisions come from
+ * systems/robots.ts; this file drives the bodies, the arm and the carried item.
+ */
+
+/** What a robot is doing (for its screen, its eyes and the prompt). */
+export type RobotStatus = 'idle' | 'toItem' | 'pick' | 'toDrop' | 'drop' | 'home' | 'blocked' | 'full' | 'closed';
+
+const ALL = 0xffff;
+const GROUP_ROBOT = 0x0020;
+/**
+ * The robot's body: the player bumps into it. It drives through loose items rather than shoving them (a kinematic
+ * body would fling them out of a pile), and through the player-only walls.
+ */
+const ROBOT_GROUPS = groups(GROUP_ROBOT, ALL & ~(GROUP_HELD | GROUP_BARRIER | GROUP_TOOL | GROUP_ITEM));
+/** An item in a robot's gripper: touches nothing (and the player's aim ray goes through it). */
+const CARRIED_GROUPS = groups(GROUP_HELD, 0);
+
+/** Arm: shoulder height above the ground, its offset forward of the robot's center, the two segments' lengths. */
+const SHOULDER_Y = 0.98;
+const SHOULDER_FWD = 0.12;
+const L1 = 0.85;
+const L2 = 0.85;
+/** The gripping point, below the wrist. */
+const GRIP_DROP = 0.12;
+
+/** Arm pose: yaw relative to the robot, gripper's horizontal distance from the shoulder axis and its height. */
+interface ArmPose { yaw: number; r: number; y: number }
+const REST: ArmPose = { yaw: 0, r: 0.3, y: 1.45 };
+const CARRY: ArmPose = { yaw: 0, r: 0.55, y: ROBOT.carryHeight };
+
+interface Carried {
+  item: Item;
+  /** Height of the item's bounding box and its center's offset from the body's origin (item frame). */
+  halfH: number;
+  center: THREE.Vector3;
+  /** Orientation at pick-up, and turned to carry (its long side across the robot). */
+  q0: THREE.Quaternion;
+  align: THREE.Quaternion;
+}
+
+interface Bot {
+  dockId: string;
+  num: number;
+  x: number;
+  z: number;
+  heading: number;
+  speed: number;
+  body: RAPIER.RigidBody;
+  view: BotView;
+  task: 'idle' | 'toItem' | 'pick' | 'toDrop' | 'drop' | 'home';
+  path: P2[];
+  wp: number;
+  /** Final heading wanted at the end of the route (facing what it reaches for), or null. */
+  target: P2 | null;
+  itemId: number | null;
+  drop: DropSpot | null;
+  carried: Carried | null;
+  arm: ArmPose;
+  armFrom: ArmPose;
+  t: number;
+  scanT: number;
+  best: number;
+  stuckT: number;
+  replans: number;
+  yieldT: number;
+  /** Already took a detour around the robot in its way (once per wait). */
+  detoured: boolean;
+  blocked: boolean;
+  full: boolean;
+  sortedToday: number;
+  kgToday: number;
+}
+
+interface BotView {
+  root: THREE.Group;
+  turret: THREE.Group;
+  upper: THREE.Group;
+  fore: THREE.Group;
+  wrist: THREE.Group;
+  fingers: THREE.Mesh[];
+  wheels: THREE.Mesh[];
+  eyes: THREE.MeshStandardMaterial;
+}
+
+const _q = new THREE.Quaternion();
+const _q2 = new THREE.Quaternion();
+const _v = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
+const ease = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const lerpPose = (a: ArmPose, b: ArmPose, t: number): ArmPose => ({
+  yaw: a.yaw + wrapAngle(b.yaw - a.yaw) * t, r: a.r + (b.r - a.r) * t, y: a.y + (b.y - a.y) * t,
+});
+
+export class RobotSystem {
+  private readonly bots = new Map<string, Bot>();
+  private grid: NavGrid | null = null;
+  private gridKey = '';
+  private readonly ignored = new Map<number, number>();
+  private readonly displays = new Map<string, ScaleDisplay>();
+  private readonly boxes = new Map<string, { halfH: number; center: THREE.Vector3; sx: number; sz: number }>();
+  private time = 0;
+  private day = -1;
+  /** Arm moves since the sound last looked (where, lifting or not). */
+  readonly armMoves: { x: number; y: number; z: number; up: boolean }[] = [];
+
+  constructor(
+    private readonly scene: THREE.Scene,
+    private readonly physics: PhysicsWorld,
+    private readonly items: ItemManager,
+    private readonly state: GameState,
+    private readonly heldItem: () => Item | null,
+    private readonly playerPos: () => { x: number; z: number },
+    /** Aiming at a robot is aiming at its dock (its status, E to set it, F to move it, X to store it). */
+    private readonly linkCollider: (handle: number, dockId: string | null) => void = () => {},
+  ) {}
+
+  /** After the machines changed: one robot per dock. */
+  sync(): void {
+    const docks = this.state.machines.filter((m) => m.kind === 'robot');
+    const keep = new Set(docks.map((d) => d.id));
+    for (const [id, b] of this.bots) if (!keep.has(id)) this.remove(b);
+    for (const [id, d] of this.displays) {
+      if (keep.has(id)) continue;
+      this.scene.remove(d.mesh);
+      this.displays.delete(id);
+    }
+    docks.forEach((d, i) => {
+      let b = this.bots.get(d.id);
+      if (!b) {
+        b = this.spawn(d);
+        this.bots.set(d.id, b);
+      }
+      b.num = i + 1;
+      this.placeDisplay(d);
+    });
+    this.gridKey = '';
+  }
+
+  get count(): number {
+    return this.bots.size;
+  }
+
+  /** Whether a robot holds this item. */
+  isCarried(itemId: number): boolean {
+    for (const b of this.bots.values()) if (b.carried?.item.id === itemId) return true;
+    return false;
+  }
+
+  /** For the dock's prompt and screen. */
+  info(dockId: string): { num: number; status: RobotStatus; sorted: number; kg: number } | null {
+    const b = this.bots.get(dockId);
+    return b ? { num: b.num, status: this.status(b), sorted: b.sortedToday, kg: b.kgToday } : null;
+  }
+
+  /** Engine sounds: one per robot. */
+  *audioSources(): Generator<{ id: string; x: number; z: number; speed: number }> {
+    for (const b of this.bots.values()) yield { id: b.dockId, x: b.x, z: b.z, speed: Math.abs(b.speed) / ROBOT.speed };
+  }
+
+  // --- Simulation -------------------------------------------------------------------------------------------
+
+  fixedUpdate(dt: number): void {
+    if (this.bots.size === 0) return;
+    this.time += dt;
+    if (this.state.day !== this.day) {
+      this.day = this.state.day;
+      for (const b of this.bots.values()) { b.sortedToday = 0; b.kgToday = 0; }
+    }
+    const g = this.navGrid();
+    const working = this.state.phase === 'work';
+    let views: ItemView[] | null = null;
+    for (const b of this.bots.values()) {
+      const dock = this.state.machines.find((m) => m.id === b.dockId)!;
+      if (!working) this.stopWork(b, dock, g);
+      else this.think(b, dock, g, dt, () => (views ??= this.itemViews()));
+      this.act(b, dt);
+      this.move(b, dt);
+      this.carry(b);
+    }
+    for (const [id, until] of this.ignored) if (until < this.time) this.ignored.delete(id);
+  }
+
+  /** Per rendered frame: the arm, the wheels, the eyes and the screens. */
+  frameUpdate(dt: number): void {
+    for (const b of this.bots.values()) {
+      this.pose(b, dt);
+      const st = this.status(b);
+      const c = st === 'blocked' || st === 'full' ? 0xffa03a : st === 'idle' || st === 'closed' ? 0x5fe36a : ROBOT.colors.eye;
+      if (b.view.eyes.color.getHex() !== c) {
+        b.view.eyes.color.setHex(c);
+        b.view.eyes.emissive.setHex(c);
+      }
+      const disp = this.displays.get(b.dockId);
+      const dock = this.state.machines.find((m) => m.id === b.dockId);
+      if (disp && dock) {
+        disp.draw([
+          { text: fr.robots.name(b.num), size: 56, bold: true },
+          { text: fr.robots.status[st], size: 40, color: st === 'blocked' || st === 'full' ? '#ffb15c' : '#9ff0ff' },
+          { text: fr.robots.filters[dock.filter ?? 'all'], size: 34, color: '#c9d2da' },
+          { text: fr.robots.today(b.sortedToday, fr.kg(b.kgToday)), size: 34, color: '#8ef08a' },
+        ]);
+      }
+    }
+  }
+
+  private status(b: Bot): RobotStatus {
+    if (this.state.phase !== 'work') return b.task === 'home' ? 'home' : 'closed';
+    if (b.blocked) return 'blocked';
+    if (b.task === 'idle') return b.full ? 'full' : 'idle';
+    return b.task;
+  }
+
+  private navGrid(): NavGrid {
+    const s = this.state;
+    const key = JSON.stringify([s.bins.map((b) => [b.x, b.z, b.rot]), s.machines.map((m) => [m.kind, m.x, m.z, m.rot, m.mirror]), s.shelter]);
+    if (!this.grid || key !== this.gridKey) {
+      this.grid = buildNavGrid(s);
+      this.gridKey = key;
+    }
+    return this.grid;
+  }
+
+  private itemViews(): ItemView[] {
+    const held = this.heldItem();
+    const out: ItemView[] = [];
+    for (const it of this.items.all()) {
+      if (it === held || this.isCarried(it.id)) continue;
+      const p = it.body.translation(), v = it.body.linvel();
+      out.push({ id: it.id, x: p.x, y: p.y, z: p.z, speed: it.body.isSleeping() ? 0 : Math.hypot(v.x, v.y, v.z), massKg: it.def.massKg, material: it.def.material });
+    }
+    return out;
+  }
+
+  /** Decides the next task when there is none, and checks the current one still makes sense. */
+  private think(b: Bot, dock: MachineState, g: NavGrid, dt: number, views: () => ItemView[]): void {
+    // The item it went for: still there, not taken by the player, not moved away.
+    if (b.task === 'toItem') {
+      const it = b.itemId !== null ? this.items.get(b.itemId) : undefined;
+      const p = it?.body.translation();
+      if (!it || !p || it === this.heldItem() || !b.target || Math.hypot(p.x - b.target.x, p.z - b.target.z) > 0.6) {
+        this.giveUp(b, false);
+      }
+    }
+    if (b.task !== 'idle' && b.task !== 'home') return;
+    b.scanT -= dt;
+    if (b.scanT > 0) return;
+    b.scanT = ROBOT.scanS;
+    const park = dockPark(dock);
+    const taken = new Set<number>();
+    for (const o of this.bots.values()) if (o !== b && o.itemId !== null) taken.add(o.itemId);
+    const list = views();
+    const pick = chooseItem(this.state, g, list, b, park, dock.filter ?? 'all', (id) => taken.has(id) || this.ignored.has(id));
+    if (pick) {
+      const path = findPath(g, b, pick.stand);
+      if (path) {
+        b.full = false;
+        b.itemId = pick.item.id;
+        b.target = { x: pick.item.x, z: pick.item.z };
+        this.go(b, 'toItem', path);
+        return;
+      }
+      this.ignored.set(pick.item.id, this.time + ROBOT.ignoreS);
+      return;
+    }
+    // Nothing to do: is it because the containers are full?
+    const R2 = ROBOT.workRadius ** 2;
+    b.full = list.some((it) => (it.x - park.x) ** 2 + (it.z - park.z) ** 2 <= R2 && it.y <= ROBOT.maxItemY &&
+      it.massKg <= ROBOT.maxMassKg && robotTakes(dock.filter ?? 'all', it.material) && dropSpotsFor(this.state, it.material, it.massKg).length === 0);
+    this.goHome(b, dock, g);
+  }
+
+  private goHome(b: Bot, dock: MachineState, g: NavGrid): void {
+    const park = dockPark(dock);
+    const d = Math.hypot(park.x - b.x, park.z - b.z);
+    if (d < 0.1) {
+      if (b.task !== 'idle') b.task = 'idle';
+      b.target = null;
+      return;
+    }
+    if (b.task === 'home') return;
+    const path = findPath(g, b, park);
+    if (path) {
+      b.target = null;
+      this.go(b, 'home', path);
+    }
+  }
+
+  /** Closing time: let go of what it holds, and go back to the dock. */
+  private stopWork(b: Bot, dock: MachineState, g: NavGrid): void {
+    if (b.task === 'pick' || b.task === 'drop' || b.task === 'toItem' || b.task === 'toDrop') this.giveUp(b, false);
+    if (b.task === 'idle' || b.task === 'home') this.goHome(b, dock, g);
+  }
+
+  private go(b: Bot, task: Bot['task'], path: P2[]): void {
+    b.task = task;
+    b.path = path;
+    b.wp = 1;
+    b.best = pathLength(path);
+    b.stuckT = 0;
+  }
+
+  /** Drops the task. The item in the gripper, if any, is let go where it is. */
+  private giveUp(b: Bot, ignore: boolean): void {
+    if (ignore && b.itemId !== null) this.ignored.set(b.itemId, this.time + ROBOT.ignoreS);
+    this.release(b);
+    b.itemId = null;
+    b.drop = null;
+    b.target = null;
+    b.task = 'idle';
+    b.path = [];
+    b.replans = 0;
+    b.scanT = 0;
+    b.armFrom = { ...b.arm };
+    b.t = 0;
+  }
+
+  /** The arm's work at a stop: reaching for an item, letting it go over a container. */
+  private act(b: Bot, dt: number): void {
+    if (b.task === 'pick') {
+      const it = b.itemId !== null ? this.items.get(b.itemId) : undefined;
+      if (!b.carried && (!it || it === this.heldItem())) {
+        this.giveUp(b, false);
+        return;
+      }
+      // Turn to face it first.
+      if (!b.carried && it && !this.face(b, it.body.translation(), dt)) return;
+      b.t += dt / ROBOT.pickS;
+      const half = 0.5;
+      if (!b.carried && it) {
+        const p = it.body.translation();
+        const box = this.box(it);
+        const reachPose = this.poseToward(b, { x: p.x, z: p.z }, p.y + box.halfH + 0.04);
+        b.arm = lerpPose(b.armFrom, reachPose, ease(b.t / half));
+        if (b.t >= half) this.grip(b, it);
+      } else {
+        b.arm = lerpPose(b.armFrom, CARRY, ease((b.t - half) / half));
+        if (b.t >= 1) this.toDrop(b);
+      }
+    } else if (b.task === 'drop' && b.drop) {
+      if (b.t === 0 && !this.face(b, b.drop.drop, dt)) return;
+      b.t += dt / ROBOT.dropS;
+      const half = 0.5;
+      if (b.carried) {
+        b.arm = lerpPose(b.armFrom, this.poseToward(b, b.drop.drop, ROBOT.dropHeight), ease(b.t / half));
+        if (b.t >= half) {
+          const kg = b.carried.item.def.massKg;
+          this.release(b);
+          b.sortedToday++;
+          b.kgToday += kg;
+          b.armFrom = { ...b.arm };
+        }
+      } else {
+        b.arm = lerpPose(b.armFrom, REST, ease((b.t - half) / half));
+        if (b.t >= 1) {
+          b.itemId = null;
+          b.drop = null;
+          b.task = 'idle';
+          b.scanT = 0;
+        }
+      }
+    } else if (b.task === 'drop') {
+      this.giveUp(b, false);
+    } else {
+      // Driving: arm at rest, or carrying.
+      const want = b.carried ? CARRY : REST;
+      const k = 1 - Math.exp(-6 * dt);
+      b.arm = lerpPose(b.arm, want, k);
+    }
+  }
+
+  /** Turns in place toward a point; true once facing it. */
+  private face(b: Bot, p: P2, dt: number): boolean {
+    const want = Math.atan2(-(p.z - b.z), p.x - b.x);
+    const e = wrapAngle(want - b.heading);
+    const step = ROBOT.turnRate * dt;
+    if (Math.abs(e) <= step) {
+      b.heading = want;
+      return true;
+    }
+    b.heading += Math.sign(e) * step;
+    return Math.abs(e) < 0.15;
+  }
+
+  /** Arm pose reaching a world point at height `y`. */
+  private poseToward(b: Bot, p: P2, y: number): ArmPose {
+    const dx = p.x - b.x, dz = p.z - b.z;
+    const yaw = wrapAngle(Math.atan2(-dz, dx) - b.heading);
+    const r = Math.max(0.2, Math.hypot(dx, dz) - SHOULDER_FWD);
+    return { yaw, r, y };
+  }
+
+  private grip(b: Bot, it: Item): void {
+    const R = this.physics.rapier;
+    const box = this.box(it);
+    const r = it.body.rotation();
+    // The item's long side goes across the robot (along a bin's wall when it drops it in).
+    const align = new THREE.Quaternion();
+    if (box.sx > box.sz) align.setFromAxisAngle(UP, Math.PI / 2);
+    b.carried = { item: it, halfH: box.halfH, center: box.center.clone(), q0: new THREE.Quaternion(r.x, r.y, r.z, r.w), align };
+    it.body.setBodyType(R.RigidBodyType.KinematicPositionBased, true);
+    for (let i = 0; i < it.body.numColliders(); i++) it.body.collider(i).setCollisionGroups(CARRIED_GROUPS);
+    b.armFrom = { ...b.arm };
+    const p = this.gripPoint(b);
+    this.armMoves.push({ ...p, up: true });
+  }
+
+  /** Lets go of the carried item (it falls from where it is). */
+  private release(b: Bot): void {
+    const c = b.carried;
+    if (!c) return;
+    b.carried = null;
+    if (this.items.get(c.item.id) !== c.item) return;
+    const R = this.physics.rapier;
+    const body = c.item.body;
+    body.setBodyType(R.RigidBodyType.Dynamic, true);
+    for (let i = 0; i < body.numColliders(); i++) body.collider(i).setCollisionGroups(ITEM_GROUPS);
+    body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    body.wakeUp();
+    const p = body.translation();
+    this.armMoves.push({ x: p.x, y: p.y, z: p.z, up: false });
+  }
+
+  /** Item in hand: where to take it. */
+  private toDrop(b: Bot): void {
+    const c = b.carried;
+    if (!c) return this.giveUp(b, false);
+    const g = this.navGrid();
+    const spot = chooseDrop(g, dropSpotsFor(this.state, c.item.def.material, c.item.def.massKg), b);
+    const path = spot ? findPath(g, b, spot.stand) : null;
+    if (!spot || !path) {
+      // Nowhere to go (full, or walled in): put it down and leave it for a while.
+      this.giveUp(b, true);
+      return;
+    }
+    b.drop = spot;
+    b.target = spot.drop;
+    this.go(b, 'toDrop', path);
+  }
+
+  /** Follows the route; on arrival, starts the arm's work. */
+  private move(b: Bot, dt: number): void {
+    b.blocked = false;
+    const moving = b.task === 'toItem' || b.task === 'toDrop' || b.task === 'home';
+    if (!moving || b.wp >= b.path.length) {
+      b.speed = 0;
+      if (moving) this.arrive(b);
+      return;
+    }
+    const wp = b.path[b.wp];
+    let dx = wp.x - b.x, dz = wp.z - b.z;
+    let d = Math.hypot(dx, dz);
+    if (d < 0.12) {
+      b.wp++;
+      if (b.wp >= b.path.length) {
+        b.speed = 0;
+        this.arrive(b);
+        return;
+      }
+      const n = b.path[b.wp];
+      dx = n.x - b.x;
+      dz = n.z - b.z;
+      d = Math.hypot(dx, dz);
+    }
+    const want = Math.atan2(-dz, dx);
+    const e = wrapAngle(want - b.heading);
+    const turn = Math.min(Math.abs(e), ROBOT.turnRate * dt) * Math.sign(e);
+    b.heading += turn;
+    let remaining = d;
+    for (let i = b.wp + 1; i < b.path.length; i++) remaining += Math.hypot(b.path[i].x - b.path[i - 1].x, b.path[i].z - b.path[i - 1].z);
+    let target = Math.abs(e) > ROBOT.turnInPlaceRad ? 0 : ROBOT.speed * Math.cos(e) * Math.min(1, 0.25 + remaining / 1.2);
+    // Make way: the player, or a robot with a smaller number, standing ahead.
+    const fx = Math.cos(b.heading), fz = -Math.sin(b.heading);
+    const ahead = (px: number, pz: number) => {
+      const ox = px - b.x, oz = pz - b.z;
+      const along = ox * fx + oz * fz;
+      return along > 0 && Math.hypot(ox, oz) < ROBOT.yieldM + ROBOT.radius && Math.abs(ox * fz - oz * fx) < ROBOT.radius * 2;
+    };
+    const pp = this.playerPos();
+    let wait = ahead(pp.x, pp.z);
+    const inWay: Bot[] = [];
+    if (b.yieldT < ROBOT.maxYieldS) for (const o of this.bots.values()) if (o !== b && ahead(o.x, o.z)) inWay.push(o);
+    if (inWay.length > 0) wait = true;
+    if (wait) {
+      target = 0;
+      b.blocked = true;
+      b.yieldT += dt;
+      // A robot in the way: go around it (the larger number tries first, so two facing robots don't both swerve).
+      const after = ROBOT.detourS * (inWay.some((o) => o.num > b.num) ? 2 : 1);
+      if (inWay.length > 0 && b.yieldT > after && !b.detoured) {
+        b.detoured = true;
+        const end = b.path[b.path.length - 1];
+        const path = end ? findPath(this.navGrid(), b, end, inWay.map((o) => ({ x: o.x, z: o.z }))) : null;
+        if (path) {
+          this.go(b, b.task, path);
+          b.yieldT = 0;
+        }
+      }
+    } else {
+      b.yieldT = Math.max(0, b.yieldT - dt);
+      if (b.yieldT === 0) b.detoured = false;
+    }
+    const a = ROBOT.accel * dt;
+    b.speed += Math.max(-a * 2, Math.min(a, target - b.speed));
+    const stepLen = Math.min(b.speed * dt, d);
+    b.x += Math.cos(b.heading) * stepLen;
+    b.z -= Math.sin(b.heading) * stepLen;
+    // Stuck: no progress along the route for a while.
+    if (remaining < b.best - 0.2) {
+      b.best = remaining;
+      b.stuckT = 0;
+    } else if (!wait) {
+      b.stuckT += dt;
+      if (b.stuckT > ROBOT.stuckS) this.replan(b);
+    }
+  }
+
+  private replan(b: Bot): void {
+    b.replans++;
+    const end = b.path[b.path.length - 1];
+    const path = b.replans <= ROBOT.maxReplans && end ? findPath(this.navGrid(), b, end) : null;
+    if (path) this.go(b, b.task, path);
+    else this.giveUp(b, true);
+  }
+
+  private arrive(b: Bot): void {
+    b.replans = 0;
+    if (b.task === 'toItem') {
+      b.task = 'pick';
+      b.t = 0;
+      b.armFrom = { ...b.arm };
+    } else if (b.task === 'toDrop') {
+      b.task = 'drop';
+      b.t = 0;
+      b.armFrom = { ...b.arm };
+    } else if (b.task === 'home') {
+      const dock = this.state.machines.find((m) => m.id === b.dockId);
+      if (dock) {
+        const park = dockPark(dock);
+        b.heading += wrapAngle(park.heading - b.heading) * 0.2;
+        if (Math.abs(wrapAngle(park.heading - b.heading)) < 0.02) b.task = 'idle';
+      } else b.task = 'idle';
+    }
+  }
+
+  /** Body and carried item follow the simulated position. */
+  private carry(b: Bot): void {
+    _q.setFromAxisAngle(UP, b.heading);
+    b.body.setNextKinematicTranslation({ x: b.x, y: ROBOT.height / 2 + 0.02, z: b.z });
+    b.body.setNextKinematicRotation({ x: _q.x, y: _q.y, z: _q.z, w: _q.w });
+    const c = b.carried;
+    if (!c) return;
+    // The item is gone (cleared with the yard, a new day): the robot's hand is empty.
+    if (this.items.get(c.item.id) !== c.item) {
+      b.carried = null;
+      this.giveUp(b, false);
+      return;
+    }
+    const grip = this.gripPoint(b);
+    // Turning from its pick-up orientation to the carry one while it is lifted.
+    const lift = b.task === 'pick' ? ease((b.t - 0.5) / 0.5) : 1;
+    _q2.setFromAxisAngle(UP, b.heading + b.arm.yaw).multiply(c.align);
+    _q.copy(c.q0).slerp(_q2, lift);
+    _v.copy(c.center).applyQuaternion(_q);
+    // The item's box hangs just under the gripper.
+    c.item.body.setNextKinematicTranslation({ x: grip.x - _v.x, y: grip.y - 0.04 - c.halfH - _v.y, z: grip.z - _v.z });
+    c.item.body.setNextKinematicRotation({ x: _q.x, y: _q.y, z: _q.z, w: _q.w });
+  }
+
+  /** The gripping point in the world, from the arm's pose (clamped to what the arm can reach). */
+  private gripPoint(b: Bot): { x: number; y: number; z: number } {
+    const { r, y } = this.reachable(b.arm);
+    const yaw = b.heading + b.arm.yaw;
+    return { x: b.x + Math.cos(yaw) * (SHOULDER_FWD + r), y, z: b.z - Math.sin(yaw) * (SHOULDER_FWD + r) };
+  }
+
+  /** The arm's pose brought within its reach. */
+  private reachable(p: ArmPose): { r: number; y: number } {
+    const h = p.y + GRIP_DROP - SHOULDER_Y;
+    const d = Math.hypot(p.r, h), max = L1 + L2 - 0.02;
+    if (d <= max) return { r: p.r, y: p.y };
+    const k = max / d;
+    return { r: p.r * k, y: SHOULDER_Y + h * k - GRIP_DROP };
+  }
+
+  // --- Visuals ----------------------------------------------------------------------------------------------
+
+  private pose(b: Bot, dt: number): void {
+    const v = b.view;
+    v.root.position.set(b.x, 0, b.z);
+    v.root.rotation.y = b.heading;
+    v.turret.rotation.y = b.arm.yaw;
+    // Two-bone IK in the turret's vertical plane, elbow up.
+    const { r, y } = this.reachable(b.arm);
+    const h = y + GRIP_DROP - SHOULDER_Y;
+    const d = Math.max(Math.hypot(r, h), Math.abs(L1 - L2) + 0.01);
+    const a = Math.atan2(h, r);
+    const cosB = THREE.MathUtils.clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1);
+    const th1 = a + Math.acos(cosB);
+    const ex = L1 * Math.cos(th1), ey = L1 * Math.sin(th1);
+    const th2 = Math.atan2(h - ey, r - ex);
+    v.upper.rotation.z = th1;
+    v.fore.rotation.z = th2 - th1;
+    v.wrist.rotation.z = -th2;
+    const open = b.carried ? 0.05 : 0.11;
+    v.fingers[0].position.z = -open;
+    v.fingers[1].position.z = open;
+    for (const w of v.wheels) w.rotation.z -= (b.speed * dt) / 0.14;
+  }
+
+  private spawn(d: MachineState): Bot {
+    const park = dockPark(d);
+    const R = this.physics.rapier;
+    const body = this.physics.world.createRigidBody(
+      R.RigidBodyDesc.kinematicPositionBased().setTranslation(park.x, ROBOT.height / 2 + 0.02, park.z),
+    );
+    const col = this.physics.world.createCollider(
+      R.ColliderDesc.cylinder(ROBOT.height / 2, ROBOT.radius).setCollisionGroups(ROBOT_GROUPS).setFriction(0.3),
+      body,
+    );
+    this.linkCollider(col.handle, d.id);
+    const view = buildBotView();
+    this.scene.add(view.root);
+    return {
+      dockId: d.id, num: 1, x: park.x, z: park.z, heading: park.heading, speed: 0, body, view,
+      task: 'idle', path: [], wp: 0, target: null, itemId: null, drop: null, carried: null,
+      arm: { ...REST }, armFrom: { ...REST }, t: 0, scanT: 0.5, best: 0, stuckT: 0, replans: 0, yieldT: 0, detoured: false,
+      blocked: false, full: false, sortedToday: 0, kgToday: 0,
+    };
+  }
+
+  private remove(b: Bot): void {
+    this.release(b);
+    for (let i = 0; i < b.body.numColliders(); i++) this.linkCollider(b.body.collider(i).handle, null);
+    this.physics.world.removeRigidBody(b.body);
+    this.scene.remove(b.view.root);
+    this.bots.delete(b.dockId);
+  }
+
+  /** The status screen on the dock's post, facing the pad. */
+  private placeDisplay(d: MachineState): void {
+    let disp = this.displays.get(d.id);
+    if (!disp) {
+      disp = new ScaleDisplay(0.7, 0.5, '#f2b632');
+      this.displays.set(d.id, disp);
+      this.scene.add(disp.mesh);
+    }
+    const D = ROBOT.dock;
+    const th = (d.rot * Math.PI) / 2;
+    const u = D.size / 2 - D.post - 0.01;
+    disp.mesh.position.set(d.x + u * Math.cos(th), 1.15, d.z - u * Math.sin(th));
+    disp.mesh.rotation.y = th - Math.PI / 2;
+  }
+
+  /** An item kind's box in its own frame (measured once on its meshes). */
+  private box(it: Item): { halfH: number; center: THREE.Vector3; sx: number; sz: number } {
+    let b = this.boxes.get(it.def.id);
+    if (!b) {
+      const o = it.object.clone();
+      o.position.set(0, 0, 0);
+      o.quaternion.identity();
+      o.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(o);
+      const size = box.getSize(new THREE.Vector3());
+      b = { halfH: size.y / 2, center: box.getCenter(new THREE.Vector3()), sx: size.x, sz: size.z };
+      this.boxes.set(it.def.id, b);
+    }
+    return b;
+  }
+
+  /** The obstacles robots avoid (debug view). */
+  obstacles(): ReturnType<typeof robotObstacles> {
+    return robotObstacles(this.state);
+  }
+}
+
+// --- Model ------------------------------------------------------------------------------------------------------
+
+function mat(color: number, o: { metal?: number; rough?: number; emissive?: boolean } = {}): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    color, metalness: o.metal ?? 0.2, roughness: o.rough ?? 0.6,
+    ...(o.emissive ? { emissive: color, emissiveIntensity: 1.4 } : {}),
+  });
+}
+
+function boxMesh(w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** A small yellow robot: wheeled base, mast, a head with two eyes, a two-segment arm with a gripper. Forward is +X. */
+function buildBotView(): BotView {
+  const C = ROBOT.colors;
+  const body = mat(C.body, { metal: 0.25, rough: 0.45 });
+  const dark = mat(C.dark, { rough: 0.8 });
+  const metal = mat(C.metal, { metal: 0.7, rough: 0.35 });
+  const eyes = mat(C.eye, { emissive: true });
+  const root = new THREE.Group();
+  root.name = 'robot';
+  // Base: a rounded-looking chassis (two boxes), bumpers, warning stripe.
+  root.add(boxMesh(0.92, 0.3, 0.74, body, 0, 0.3, 0));
+  root.add(boxMesh(0.78, 0.12, 0.6, body, -0.02, 0.5, 0));
+  root.add(boxMesh(0.06, 0.12, 0.76, dark, 0.48, 0.22, 0));
+  root.add(boxMesh(0.06, 0.12, 0.76, dark, -0.48, 0.22, 0));
+  const stripe = mat(0x1c1d20);
+  for (const s of [-1, 1]) root.add(boxMesh(0.7, 0.05, 0.01, stripe, 0, 0.33, s * 0.376));
+  // Wheels.
+  const wheels: THREE.Mesh[] = [];
+  const wheelGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.1, 14).rotateX(Math.PI / 2);
+  const hub = mat(C.metal, { metal: 0.6 });
+  for (const x of [-0.3, 0.3]) {
+    for (const z of [-0.41, 0.41]) {
+      // The axle is the wheel's local Z: it spins with rotation.z. A hub cap with spokes shows the turning.
+      const w = new THREE.Mesh(wheelGeo, dark);
+      w.position.set(x, 0.14, z);
+      w.castShadow = true;
+      w.add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.11, 8).rotateX(Math.PI / 2), hub));
+      w.add(boxMesh(0.2, 0.03, 0.112, hub));
+      root.add(w);
+      wheels.push(w);
+    }
+  }
+  // Mast and turret.
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.45, 12), metal);
+  mast.position.set(0, 0.78, 0);
+  mast.castShadow = true;
+  root.add(mast);
+  const turret = new THREE.Group();
+  turret.position.set(0, SHOULDER_Y, 0);
+  root.add(turret);
+  turret.add(boxMesh(0.3, 0.12, 0.3, dark, 0, -0.04, 0));
+  // Head on top: a box with a dark visor and two eyes.
+  const head = new THREE.Group();
+  head.position.set(-0.06, 0.24, 0);
+  head.add(boxMesh(0.32, 0.24, 0.38, body));
+  head.add(boxMesh(0.02, 0.14, 0.3, dark, 0.165, 0.01, 0));
+  for (const z of [-0.075, 0.075]) head.add(boxMesh(0.02, 0.05, 0.06, eyes, 0.18, 0.02, z));
+  head.add(boxMesh(0.02, 0.18, 0.02, metal, -0.08, 0.2, 0.1));
+  turret.add(head);
+  // Arm: shoulder forward of the mast.
+  const upper = new THREE.Group();
+  upper.position.set(SHOULDER_FWD, 0, 0);
+  turret.add(upper);
+  upper.add(boxMesh(L1, 0.1, 0.1, body, L1 / 2, 0, 0));
+  const joint = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.16, 12).rotateX(Math.PI / 2), dark);
+  upper.add(joint);
+  const fore = new THREE.Group();
+  fore.position.set(L1, 0, 0);
+  upper.add(fore);
+  fore.add(boxMesh(L2, 0.08, 0.08, metal, L2 / 2, 0, 0));
+  const elbow = joint.clone();
+  fore.add(elbow);
+  const wrist = new THREE.Group();
+  wrist.position.set(L2, 0, 0);
+  fore.add(wrist);
+  wrist.add(boxMesh(0.1, 0.06, 0.2, dark, 0, -0.03, 0));
+  const fingers = [-1, 1].map((s) => {
+    const f = boxMesh(0.05, 0.14, 0.03, metal, 0, -0.12, s * 0.11);
+    wrist.add(f);
+    return f;
+  });
+  return { root, turret, upper, fore, wrist, fingers, wheels, eyes };
+}

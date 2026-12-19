@@ -6,6 +6,7 @@ export interface DebugStats {
   totalBodies: number;
   /** Sounds playing right now. */
   voices: number;
+  robots: number;
   items: number;
   held: string;
   money: number;
@@ -72,6 +73,7 @@ export class DebugPanel {
       row(d.activeBodies, `${s.activeBodies}`) +
       row(d.totalBodies, `${s.totalBodies}`) +
       row(d.voices, `${s.voices}`) +
+      row(d.robots, `${s.robots}`) +
       row(d.items, `${s.items}`) +
       row(d.held, s.held) +
       row(d.money, `${s.money.toLocaleString('fr-FR')} €`) +

@@ -3,6 +3,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import type { PhysicsWorld } from '../physics/physicsWorld';
 import type { GameState, MachineState } from '../state/gameState';
 import { MACHINES, LINE } from '../data/machines';
+import { ROBOT } from '../data/robots';
 import { MATERIALS } from '../data/materials';
 import { signMaterial } from '../render/materials';
 import { boxGeo, surface } from '../render/textures';
@@ -107,6 +108,12 @@ export class MachineField {
     return this.byCollider.get(handle) ?? null;
   }
 
+  /** Another body that counts as part of a machine when aimed at (a robot, for its dock). Null: forget it. */
+  linkCollider(handle: number, machineId: string | null): void {
+    if (machineId) this.byCollider.set(handle, machineId);
+    else this.byCollider.delete(handle);
+  }
+
   /** Builds, rebuilds or removes pieces to match the state. Returns the pieces (re)built. */
   syncFromState(state: GameState): MachineState[] {
     const changed: MachineState[] = [];
@@ -186,8 +193,28 @@ export class MachineField {
       case 'receiver':
         this.receiver(ctx, L);
         break;
+      case 'robot':
+        this.dock(ctx);
+        break;
     }
     this.built.set(m.id, { sig, group, body });
+  }
+
+  /** A robot's dock: a low charging pad with hazard stripes, and a post at its back with a charging plate. */
+  private dock(c: PartContext): void {
+    const D = ROBOT.dock, K = ROBOT.colors;
+    c.box(0, D.padHeight / 2, 0, D.size, D.padHeight, D.size, K.pad, { surface: 'paint' });
+    // Stripes along the pad's edges (visual).
+    for (const v of [-1, 1]) {
+      for (let i = 0; i < 5; i++) {
+        c.box(-D.size / 2 + 0.14 + i * 0.28, D.padHeight + 0.003, v * (D.size / 2 - 0.08), 0.14, 0.006, 0.12, i % 2 ? 0x1c1d20 : K.stripe, { collider: false });
+      }
+    }
+    const u = D.size / 2 - D.post / 2;
+    c.box(u, D.postHeight / 2, 0, D.post, D.postHeight, D.post, K.body, { surface: 'paint' });
+    c.box(u - D.post / 2 - 0.02, 0.55, 0, 0.04, 0.3, 0.22, 0x8d949b, { collider: false, surface: 'paint' });
+    c.box(u, D.postHeight + 0.05, 0, D.post + 0.04, 0.1, D.post + 0.04, K.dark, { collider: false });
+    c.box(u, D.postHeight + 0.14, 0, 0.08, 0.08, 0.08, 0x5fe36a, { collider: false, emissive: true });
   }
 
   /** A straight belt at the line's height: frame, frictionless slab, moving surface, rails, legs, end rollers. */

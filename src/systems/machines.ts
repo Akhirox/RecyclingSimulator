@@ -1,4 +1,5 @@
-import { MACHINES, LINE, SORTER_TARGETS, type MachineKind } from '../data/machines';
+import { MACHINES, LINE, SORTER_TARGETS, isLinePiece, type MachineKind } from '../data/machines';
+import { ROBOT_FILTERS, type RobotFilter } from '../data/robots';
 import { WORLD } from '../data/world';
 import type { MaterialId } from '../data/materials';
 import type { GameState, MachineState } from '../state/gameState';
@@ -186,6 +187,7 @@ const round3 = (v: number) => Math.round(v * 1000) / 1000;
 export function snapMachine(
   state: GameState, id: string, kind: MachineKind, x: number, z: number, rot: number, mirror: boolean,
 ): { x: number; z: number; linked: boolean } {
+  if (!isLinePiece(kind)) return { x, z, linked: false };
   const me = machinePorts({ kind, x, z, rot, mirror });
   let best: { dx: number; dz: number; d: number } | null = null;
   const consider = (from: Port | null, to: Port | null) => {
@@ -196,7 +198,7 @@ export function snapMachine(
     if (d <= LINE.snapDistance && (!best || d < best.d)) best = { dx, dz, d };
   };
   for (const o of state.machines) {
-    if (o.id === id) continue;
+    if (o.id === id || !isLinePiece(o.kind)) continue;
     const p = machinePorts(o);
     consider(me.input, p.output);
     consider(me.output, p.input);
@@ -208,9 +210,11 @@ export function snapMachine(
 
 /** Whether a piece's output feeds another piece's input exactly (for the "connected" lights). */
 export function feedsInto(state: GameState, m: MachineState): MachineState | null {
+  // A robot's dock is not part of the line: nothing connects to it.
+  if (!isLinePiece(m.kind)) return null;
   const out = machinePorts(m).output;
   for (const o of state.machines) {
-    if (o.id === m.id) continue;
+    if (o.id === m.id || !isLinePiece(o.kind)) continue;
     const inp = machinePorts(o).input;
     if (inp && Math.hypot(inp.x - out.x, inp.z - out.z) < 0.02 && inp.dx * out.dx + inp.dz * out.dz > 0.99) return o;
   }
@@ -258,7 +262,11 @@ export function placeMachine(state: GameState, kind: MachineKind, x: number, z: 
   if (!canPlaceMachine(state, id, kind, x, z, r, mir)) return null;
   state.machineSeq += 1;
   addStock(state, kind, -1);
-  state.machines.push({ id, kind, x, z, rot: r, mirror: mir, ...(kind === 'sorter' ? { target: SORTER_TARGETS[1] } : {}) });
+  state.machines.push({
+    id, kind, x, z, rot: r, mirror: mir,
+    ...(kind === 'sorter' ? { target: SORTER_TARGETS[1] } : {}),
+    ...(kind === 'robot' ? { filter: ROBOT_FILTERS[0] } : {}),
+  });
   return id;
 }
 
@@ -305,6 +313,15 @@ export function cycleSorterTarget(state: GameState, id: string): MaterialId | nu
 }
 
 /** Electricity and upkeep of all the machines (€ per day). */
+/** Robot's dock: the next setting of what its robot picks up. */
+export function cycleRobotFilter(state: GameState, id: string): RobotFilter | null {
+  const m = state.machines.find((x) => x.id === id);
+  if (!m || m.kind !== 'robot') return null;
+  const i = ROBOT_FILTERS.indexOf(m.filter ?? 'all');
+  m.filter = ROBOT_FILTERS[(i + 1) % ROBOT_FILTERS.length];
+  return m.filter;
+}
+
 export function machinesDailyCost(state: GameState): number {
   return state.machines.reduce((a, m) => a + MACHINES[m.kind].dailyCost, 0);
 }
