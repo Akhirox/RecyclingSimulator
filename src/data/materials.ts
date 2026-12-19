@@ -12,7 +12,7 @@ export interface MaterialDef {
 }
 
 export const MATERIALS: Record<MaterialId, MaterialDef> = {
-  steel: { id: 'steel', basePricePerKg: 0.2, color: 0x6f7f95, finish: { roughness: 0.55, metalness: 0.45, worn: true } },
+  steel: { id: 'steel', basePricePerKg: 0.25, color: 0x6f7f95, finish: { roughness: 0.55, metalness: 0.45, worn: true } },
   aluminium: { id: 'aluminium', basePricePerKg: 1.0, color: 0xd3d7de, finish: { roughness: 0.3, metalness: 0.85, worn: false } },
   copper: { id: 'copper', basePricePerKg: 6.0, color: 0xc8743a, finish: { roughness: 0.32, metalness: 0.9, worn: false } },
   waste: { id: 'waste', basePricePerKg: 0, color: 0x4a3b2e, finish: { roughness: 0.85, metalness: 0, worn: false } },

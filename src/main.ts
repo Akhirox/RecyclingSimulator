@@ -19,6 +19,7 @@ import { DropContainers } from './entities/dropContainers';
 import { Shelter } from './entities/shelter';
 import { Billboard } from './entities/billboard';
 import { Broom } from './player/broom';
+import { Hands } from './player/hands';
 import { carryMinSpeedFactor } from './systems/shop';
 import { dropPile } from './entities/spawn';
 import { Hud } from './ui/hud';
@@ -32,6 +33,8 @@ import { createInitialState } from './state/gameState';
 import { LANDFILL_ID } from './systems/containers';
 import { drawLot } from './systems/lots';
 import { WORLD } from './data/world';
+import { PLAYER } from './data/player';
+import { PHYSICS } from './data/physics';
 import { fr } from './i18n/fr';
 
 async function bootstrap(): Promise<void> {
@@ -124,8 +127,31 @@ async function bootstrap(): Promise<void> {
     return pc.isAimed(eye, look);
   };
 
+  /** Safety net: speed limits on loose items, and whatever fell through the world comes back to the yard. */
+  const rescueFallen = () => {
+    const f = WORLD.fallReset;
+    if (player.position.y < f.playerY) player.teleport(PLAYER.spawn.x, PLAYER.spawn.y, PLAYER.spawn.z);
+    for (const it of items.all()) {
+      const b = it.body;
+      if (b.isSleeping()) continue;
+      // Speed limits: an item squeezed out of a pile does not fly off.
+      const v = b.linvel(), w = b.angvel();
+      const sv = Math.hypot(v.x, v.y, v.z), sw = Math.hypot(w.x, w.y, w.z);
+      if (sv > PHYSICS.maxItemSpeed) { const k = PHYSICS.maxItemSpeed / sv; b.setLinvel({ x: v.x * k, y: v.y * k, z: v.z * k }, true); }
+      if (sw > PHYSICS.maxItemSpin) { const k = PHYSICS.maxItemSpin / sw; b.setAngvel({ x: w.x * k, y: w.y * k, z: w.z * k }, true); }
+      if (b.translation().y > f.itemY) continue;
+      if (carry.heldItem === it) commands.dispatch({ type: 'release', playerId: LOCAL_PLAYER_ID });
+      const z = WORLD.unloadingZone;
+      it.body.setTranslation({ x: z.x + (Math.random() - 0.5) * z.w * 0.5, y: f.itemDropY, z: z.z + (Math.random() - 0.5) * z.d * 0.5 }, true);
+      it.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      it.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    }
+  };
+
   let fps = 60;
-  const broom = new Broom(physics, renderer.scene, player);
+  const broom = new Broom(physics, renderer.scene, player, input);
+  const hands = new Hands(renderer.scene, renderer.camera, player);
+  const gripTop = new THREE.Vector3(), gripLow = new THREE.Vector3();
   const playing = () => input.isLocked && !screens.isOpen;
   const loop = new GameLoop({
     fixedUpdate(dt) {
@@ -134,6 +160,7 @@ async function bootstrap(): Promise<void> {
       carry.fixedUpdate(dt);
       broom.fixedUpdate(dt);
       physics.step();
+      rescueFallen();
       containers.fixedUpdate(dt);
       session.fixedUpdate(dt);
     },
@@ -152,7 +179,11 @@ async function bootstrap(): Promise<void> {
       if (isPlaying && !broom.active) layout.frameUpdate(state.phase === 'work' && !carry.heldItem);
       else layout.cancel();
       if (isPlaying && !layout.isActive && !broom.active) carry.frameUpdate(renderer.camera, frameDt);
-      broom.frameUpdate(renderer.camera);
+      broom.frameUpdate(renderer.camera, frameDt);
+      hands.update({
+        held: carry.heldItem,
+        broom: broom.grips(gripTop, gripLow) ? { top: gripTop, low: gripLow } : null,
+      }, frameDt);
 
       const canUseOffice = isPlaying && state.phase === 'work' && !layout.isActive && nearOffice();
       hudBar.setPrompt(
@@ -195,7 +226,7 @@ async function bootstrap(): Promise<void> {
 
   if (import.meta.env.DEV) {
     (window as unknown as { __game: unknown }).__game = {
-      state, physics, player, input, renderer, items, carry, broom, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, shelter, billboard,
+      state, physics, player, input, renderer, items, carry, broom, hands, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, shelter, billboard,
     };
   }
 }

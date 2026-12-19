@@ -327,8 +327,20 @@ function buildParts(kind: VehicleKind, root: THREE.Group): Parts {
       // The trailer hangs on the tow ball: its group's origin is the hitch, everything else is relative to it.
       const hitchZ = L / 2 - 4.25;
       const tr = put(root, new THREE.Group(), 0, 0, hitchZ);
-      // A-frame drawbar.
-      for (const s of [-1, 1]) put(tr, box(0.07, 0.07, 1.0, d), s * 0.25, 0.48, -0.5).rotation.y = -s * 0.25;
+      // Coupling head sitting on the tow ball (the pivot), with its locking lever.
+      put(tr, box(0.11, 0.08, 0.24, steel), 0, 0.52, -0.07);
+      put(tr, box(0.12, 0.05, 0.08, d), 0, 0.5, 0.02);
+      put(tr, box(0.03, 0.03, 0.2, d), 0, 0.575, -0.1).rotation.x = 0.25;
+      // A-frame drawbar: two bars from the coupling head out to the bed's front corners.
+      const bar = (x0: number, z0: number, x1: number, z1: number) => {
+        const len = Math.hypot(x1 - x0, z1 - z0);
+        put(tr, box(0.07, 0.07, len, d), (x0 + x1) / 2, 0.48, (z0 + z1) / 2).rotation.y = Math.atan2(x1 - x0, z1 - z0);
+      };
+      const bedFront = -L / 2 + tl - hitchZ;
+      for (const s of [-1, 1]) bar(s * 0.04, -0.17, s * (tw / 2 - 0.1), bedFront - 0.05);
+      // Jockey wheel, stowed up.
+      put(tr, mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 8), chrome()), 0.17, 0.44, (bedFront - 0.17) / 2);
+      put(tr, mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 10), dark()), 0.17, 0.24, (bedFront - 0.17) / 2).rotation.z = Math.PI / 2;
       // Axle, wheels and mudguards (built first: see trailerWheelCount).
       const axleZ = -L / 2 + tl / 2 - hitchZ;
       wheels(tr, 0.3, tw / 2 + 0.08, [axleZ], 0.2);
@@ -345,7 +357,10 @@ function buildParts(kind: VehicleKind, root: THREE.Group): Parts {
       for (const s of [-1, 1]) put(bed, box(0.18, 0.1, 0.05, tail()), s * (tw / 2 - 0.15), 0.12, -0.01);
       // The car, then its tow ball.
       car(root, L / 2 - 2.1, false);
-      put(root, box(0.08, 0.08, 0.3, chrome()), 0, 0.45, hitchZ + 0.1);
+      // Tow bar under the bumper, its neck, and the ball the trailer pivots on.
+      put(root, box(0.1, 0.07, 0.3, dark()), 0, 0.36, hitchZ + 0.2);
+      put(root, box(0.045, 0.1, 0.045, dark()), 0, 0.41, hitchZ);
+      put(root, mesh(new THREE.SphereGeometry(0.045, 10, 8), chrome()), 0, 0.47, hitchZ);
       return { bed, trailer: { group: tr, hitchZ, axleDist: -axleZ }, trailerWheelCount: 2 };
     }
 

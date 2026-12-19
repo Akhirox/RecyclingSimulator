@@ -26,24 +26,24 @@ export interface Category {
 /** Load categories (GDD § 4.2). The content is described vaguely to the player. */
 export const CATEGORIES: Record<CategoryId, Category> = {
   toutVenant: {
-    id: 'toutVenant', feePerKg: 0.2,
-    table: { trashBag: 6, plank: 3, tire: 1, drum: 0.8, canBag: 0.6, bikeWheel: 0.4, crumpledSheet: 0.5, copperPipe: 0.1, cardboardBox: 3, bucket: 1.5, plasticChair: 1, cookingPot: 0.8, wireCoil: 0.15 },
+    id: 'toutVenant', feePerKg: 0.3,
+    table: { trashBag: 6, plank: 3, tire: 1, drum: 0.8, canBag: 0.6, bikeWheel: 0.4, crumpledSheet: 0.5, copperPipe: 0.1, cardboardBox: 3, bucket: 1.5, plasticChair: 1, cookingPot: 0.8, wireCoil: 0.15, woodenChair: 1, pvcPipe: 0.8, pallet: 0.6 },
   },
   encombrants: {
-    id: 'encombrants', feePerKg: 0.22,
-    table: { tire: 4, plank: 4, drum: 2, rim: 1, bikeWheel: 1.5, trashBag: 2, mattress: 1.5, carpetRoll: 1.5, gardenChair: 1.2, plasticChair: 1.5, radiator: 0.8, ladder: 0.6, toolbox: 0.5 },
+    id: 'encombrants', feePerKg: 0.32,
+    table: { tire: 4, plank: 4, drum: 2, rim: 1, bikeWheel: 1.5, trashBag: 2, mattress: 1.5, carpetRoll: 1.5, gardenChair: 1.2, plasticChair: 1.5, radiator: 0.8, ladder: 0.6, toolbox: 0.5, sofa: 1, woodenChair: 1.2, pallet: 1, barbecue: 0.6, bikeFrame: 0.6 },
   },
   ferraille: {
-    id: 'ferraille', feePerKg: 0.04,
-    table: { beam: 2, crumpledSheet: 5, drum: 5, bikeWheel: 4, rim: 2, canBag: 2, windowProfile: 2, cableReel: 0.6, copperPipe: 1, trashBag: 1.5, tire: 1, plank: 1.5, radiator: 2, cookingPot: 2.5, toolbox: 1.5, scaffoldTube: 1.5, gardenChair: 1, hotWaterTank: 0.3, bucket: 1 },
+    id: 'ferraille', feePerKg: 0.06,
+    table: { beam: 2, crumpledSheet: 5, drum: 5, bikeWheel: 4, rim: 2, canBag: 2, windowProfile: 2, cableReel: 0.6, copperPipe: 1, trashBag: 1.5, tire: 1, plank: 1.5, radiator: 2, cookingPot: 2.5, toolbox: 1.5, scaffoldTube: 1.5, gardenChair: 1, hotWaterTank: 0.3, bucket: 1, barbecue: 1, fencePanel: 1.5, bikeFrame: 1, electricMotor: 0.4 },
   },
   demolition: {
-    id: 'demolition', feePerKg: 0.12,
-    table: { beam: 4, crumpledSheet: 4, windowProfile: 4, copperPipe: 1.5, plank: 6, trashBag: 2, drum: 1, scaffoldTube: 2.5, radiator: 1.5, ladder: 1, carpetRoll: 1, cardboardBox: 1.5, hotWaterTank: 0.4 },
+    id: 'demolition', feePerKg: 0.18,
+    table: { beam: 4, crumpledSheet: 4, windowProfile: 4, copperPipe: 1.5, plank: 6, trashBag: 2, drum: 1, scaffoldTube: 2.5, radiator: 1.5, ladder: 1, carpetRoll: 1, cardboardBox: 1.5, hotWaterTank: 0.4, rubbleBag: 4, pallet: 2, pvcPipe: 2, fencePanel: 1 },
   },
   cables: {
-    id: 'cables', feePerKg: 0.04,
-    table: { cableReel: 3, copperPipe: 2, drum: 1, crumpledSheet: 3, canBag: 1, trashBag: 2.5, windowProfile: 1, tire: 0.5, wireCoil: 2.5, hotWaterTank: 0.6, cardboardBox: 1.5, bucket: 0.8 },
+    id: 'cables', feePerKg: 0.06,
+    table: { cableReel: 3, copperPipe: 2, drum: 1, crumpledSheet: 3, canBag: 1, trashBag: 2.5, windowProfile: 1, tire: 0.5, wireCoil: 2.5, hotWaterTank: 0.6, cardboardBox: 1.5, bucket: 0.8, electricMotor: 1.5, pvcPipe: 0.8 },
   },
 };
 
@@ -135,11 +135,11 @@ export const ORDERS = {
 /** The day's goal (GDD § 3.2): every waste on the site dealt with before closing. */
 export const DAY_GOAL = {
   /** Bonus for a cleared day: base + perStreak × (consecutive cleared days − 1, capped). */
-  bonusBase: 40,
-  bonusPerStreak: 10,
+  bonusBase: 60,
+  bonusPerStreak: 15,
   streakCap: 10,
   /** Waste left on the site at closing: storage penalty per kg. */
-  leftoverPerKg: 0.5,
+  leftoverPerKg: 0.3,
 };
 
 /** Dropped containers (GDD § 4.3): timed processing with a progressive late penalty. */
@@ -170,7 +170,7 @@ export const DAY = {
 
 export const COSTS = {
   /** Daily fixed costs (€), billed at the evening report (GDD § 3.3). */
-  dailyCharges: 60,
+  dailyCharges: 40,
 };
 
 /** Environment (GDD § 7). */

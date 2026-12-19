@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { PhysicsWorld } from '../physics/physicsWorld';
+import type RAPIER from '@dimforge/rapier3d-compat';
 import type { ItemManager, Item } from '../entities/items';
 import type { FpsController } from './fpsController';
 import type { Input } from '../core/input';
@@ -18,7 +19,6 @@ interface Held {
   farTime: number;
 }
 
-const MAX_HOLD_SPEED = 14;
 const UP = new THREE.Vector3(0, 1, 0);
 
 // Scratch objects (no allocation per frame).
@@ -116,10 +116,13 @@ export class CarrySystem {
     const errX = _target.x - t.x, errY = _target.y - t.y, errZ = _target.z - t.z;
     const err = Math.hypot(errX, errY, errZ);
     _v.set(errX, errY, errZ).multiplyScalar(CARRY.linearStiffness).add(this.player.currentVelocity);
-    if (_v.length() > MAX_HOLD_SPEED) _v.setLength(MAX_HOLD_SPEED);
+    // Against other items, a hand's push, not a bulldozer's.
+    const touching = this.touchesItems(body);
+    const top = touching ? CARRY.contactHoldSpeed : CARRY.maxHoldSpeed;
+    if (_v.length() > top) _v.setLength(top);
     const lv = body.linvel();
     _dv.set(_v.x - lv.x, _v.y - lv.y - PHYSICS.gravity * dt, _v.z - lv.z);
-    const maxDv = maxCarryAccel(mass) * dt;
+    const maxDv = maxCarryAccel(mass) * dt * (touching ? CARRY.contactForceFactor : 1);
     if (_dv.length() > maxDv) _dv.setLength(maxDv);
     body.setLinvel({ x: lv.x + _dv.x, y: lv.y + _dv.y, z: lv.z + _dv.z }, true);
 
@@ -143,6 +146,20 @@ export class CarrySystem {
     // Drop if stuck far from the hold point (behind a wall, under a pile...).
     h.farTime = err > CARRY.breakDistance ? h.farTime + dt : 0;
     if (h.farTime > CARRY.breakTimeS) this.drop();
+  }
+
+  /** Whether the held item is in contact with another loose item. */
+  private touchesItems(body: RAPIER.RigidBody): boolean {
+    const world = this.physics.world;
+    let hit = false;
+    for (let i = 0; i < body.numColliders() && !hit; i++) {
+      const c = body.collider(i);
+      world.contactPairsWith(c, (o) => {
+        if (hit || o.parent()?.handle === body.handle || !o.parent()?.isDynamic()) return;
+        world.contactPair(c, o, (m) => { if (m.numContacts() > 0) hit = true; });
+      });
+    }
+    return hit;
   }
 
   private grab(itemId: number): void {

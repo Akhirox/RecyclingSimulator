@@ -19,7 +19,7 @@ export const CONTAINERS = {
   /** Purity penalty: multiplier = max(0, 1 - factor × incorrect share). */
   purityPenaltyFactor: 2,
   /** Landfill cost per kg (€), billed at the evening report. */
-  landfillCostPerKg: 0.08,
+  landfillCostPerKg: 0.06,
   /** An item must stay inside a container this long (s) before it is counted and removed. */
   depositDelayS: 0.35,
   /** "+X kg" popup: duration (s) and rise (m). */

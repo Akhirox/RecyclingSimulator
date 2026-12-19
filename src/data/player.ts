@@ -24,7 +24,7 @@ export const PLAYER = {
   mouseSensitivity: 0.0022,
   fovDeg: 75,
   /** Impulses applied to dynamic bodies the player walks into. */
-  characterMass: 80,
+  characterMass: 30,
   spawn: { x: 6, y: 0.1, z: 10 },
   spawnYawDeg: 0,
 };

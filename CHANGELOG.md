@@ -2,6 +2,31 @@
 
 ## [Non publié] — v0.1 en cours
 
+### Deuxième série de retours testeur
+- **Chute sous la carte corrigée** : en déplaçant une benne, la benne et sa fosse suivaient l'aperçu, et ses murs étaient coupés : si on se tenait à l'endroit visé, le sol disparaissait. Désormais, la benne ne bouge qu'au moment où on la pose, et l'aperçu est un volume translucide.
+- **Filet de sécurité** : un joueur tombé sous la carte revient au point de départ, un objet revient au-dessus de la zone de déchargement (il reste à traiter).
+- **Mains** : gants de travail et manches de veste à bande réfléchissante. Elles bougent avec la marche, se tendent vers l'objet porté et tiennent le manche du balai.
+- **Balai** :
+  - levé par défaut, plaqué au sol tant qu'on maintient le clic gauche ;
+  - devenu un vrai corps physique (25 kg, force limitée) : il pousse un tas mais s'arrête contre un mur. L'ancien balai, à force infinie, pouvait enfoncer un objet dans la rambarde, d'où l'objet coincé sous la barrière de la décharge.
+- **Économie** :
+  - droits d'entrée relevés (tout-venant 0,30 €/kg, encombrants 0,32, ferraille et câbles 0,06, démolition 0,18) ;
+  - acier à 0,25 €/kg, décharge à 0,06 €/kg, charges à 40 €/jour ;
+  - prime de journée réussie de 60 € + 15 € par jour de série, stockage des restes à 0,30 €/kg.
+
+  Un test vérifie qu'une journée moyenne réussie rapporte plus de 150 €, même si tout part en décharge.
+- **Remorque** : vrai attelage visible (boule sur sa tige, tête d'attelage posée dessus, timon en V qui converge vers elle, roue jockey relevée). Le timon est allongé (1,15 m entre la boule et la caisse), pour que la remorque pivote sans toucher la voiture.
+- **9 nouveaux déchets** : palette, chaise en bois, sac de gravats, tuyau en PVC, canapé (38 kg), barbecue, panneau de grillage, cadre de vélo en alu, moteur électrique (cuivre).
+- **Physique plus stable** :
+  - l'objet porté perd 70 % de sa force et ralentit à 3 m/s dès qu'il touche d'autres objets ;
+  - le joueur pousse les objets moins fort en marchant dedans ;
+  - la vitesse des objets libres est plafonnée (21 m/s, 25 rad/s), pour éviter qu'un objet éjecté d'un tas ne s'envole.
+
+### Décisions (deuxième série)
+- La benne déplacée reste en place (solide) jusqu'à sa pose, plutôt que de déplacer son trou dans le sol en direct : c'est plus simple et on ne peut plus tomber.
+- Les mains sont purement visuelles. Elles ne vont pas plus loin que la longueur des bras ; un objet tenu à 2 m reste donc un peu au-delà des mains, comme dans les jeux du genre.
+- Les plafonds de vitesse sont au-dessus du lancer le plus fort (19 m/s) : ils ne touchent jamais un lancer normal.
+
 ### Décharge ouverte, grand balai, conduite des véhicules (retour testeur)
 - **Ouverture de la décharge** : la rambarde côté cour laisse une ouverture de 6 m, marquée d'une bande jaune et noire au sol. Les objets y passent (au balai ou au lancer). Un mur invisible arrête le joueur.
 - **Grand balai (touche R)** : une tête de 1,7 m posée au sol devant le joueur pousse plusieurs objets d'un coup. Elle ne touche que les objets, jamais le joueur. On le sort et on le range avec R. Avec le balai en main, on ne peut ni attraper ni déplacer de bennes, et on marche à 75 % de sa vitesse.

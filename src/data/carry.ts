@@ -31,6 +31,11 @@ export const CARRY = {
   regrabCooldownS: 0.4,
   /** Mouse wheel rotation step (degrees). */
   rotateStepDeg: 15,
+  /** Top speed of the held item (m/s), and while it touches other items: it nudges a pile instead of plowing through. */
+  maxHoldSpeed: 12,
+  contactHoldSpeed: 3,
+  /** While the held item touches other items, the player's force is multiplied by this. */
+  contactForceFactor: 0.3,
 };
 
 /** Item spawning. */
@@ -56,7 +61,44 @@ export const BROOM = {
   speedFactor: 0.75,
   /** The head eases towards its target at this rate (1/s) when the player turns, so a quick turn doesn't flick items away. */
   turnRate: 9,
+  /**
+   * The head is a real body (not an unstoppable one): mass (kg) and the player's max push (N). Against a wall or a
+   * too heavy pile it stops, instead of forcing the items through.
+   */
+  massKg: 25,
+  maxForceN: 1400,
+  /** Head follow spring (1/s), and top speed (m/s). */
+  stiffness: 14,
+  maxSpeed: 7,
+  /** If the head lags this far behind (m) — stuck — it is lifted and brought back. */
+  snapDistance: 0.9,
+  /** Raised (left button released): head height above the ground (m), forward tilt (rad), and raise/lower rate (1/s). */
+  liftHeight: 0.38,
+  liftTilt: 0.55,
+  liftRate: 10,
   handleColor: 0xb88a52,
   headColor: 0x2c6fb7,
   bristleColor: 0x26292d,
+};
+
+/** First-person hands (work gloves and jacket sleeves), in camera space: x right, y up, -z forward (m). */
+export const HANDS = {
+  gloveColor: 0xd9822b,
+  cuffColor: 0x8c4f1c,
+  sleeveColor: 0x2d4f73,
+  bandColor: 0x9fa7ad,
+  /** Resting hands, low in the view, and the shoulders the forearms point to. */
+  rest: { x: 0.26, y: -0.33, z: -0.56 },
+  shoulder: { x: 0.2, y: -0.3, z: 0.08 },
+  /** Holding an item: hands on its sides, this far from its center (clamped, m), never closer than `minZ`. */
+  gripMin: 0.12,
+  gripMax: 0.32,
+  minZ: -0.32,
+  /** Arm's reach (m from the shoulder): the hands go towards a far item, but no further. */
+  reach: 0.72,
+  /** The hands ease towards their pose at this rate (1/s). */
+  followRate: 16,
+  /** Walking bob: amplitude (m) and strides per meter walked. */
+  bobAmp: 0.014,
+  bobPerM: 0.9,
 };

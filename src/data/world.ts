@@ -8,6 +8,11 @@ export interface Rect { x: number; z: number; w: number; d: number }
 
 export const WORLD = {
   ground: { halfSize: 30, thickness: 3, color: 0x9c9a94 },
+  /**
+   * Safety net: below these heights (m) something has fallen through the world. The player goes back to the start
+   * point, an item back above the unloading zone (it still has to be dealt with).
+   */
+  fallReset: { playerY: -6, itemY: -8, itemDropY: 1.5 },
   skyColor: 0xbfd6e6,
   fog: { near: 45, far: 110 },
 
@@ -160,7 +165,7 @@ export const WORLD = {
     /** Per vehicle: overall length, width, delay between two dumped items (s), dump height (m). */
     kinds: {
       car: { length: 4.2, width: 1.8, dumpIntervalS: 0.25, dumpY: 0.9 },
-      carTrailer: { length: 7.4, width: 1.8, dumpIntervalS: 0.08, dumpY: 0.8 },
+      carTrailer: { length: 8.0, width: 1.8, dumpIntervalS: 0.08, dumpY: 0.8 },
       van: { length: 5.4, width: 2.1, dumpIntervalS: 0.12, dumpY: 1.0 },
       dumpTruck: { length: 7.2, width: 2.5, dumpIntervalS: 0.045, dumpY: 1.3 },
       hookTruck: { length: 7.0, width: 2.5, dumpIntervalS: 0, dumpY: 0 },

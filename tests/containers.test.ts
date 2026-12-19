@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createInitialState, emptyMass, type BinState } from '../src/state/gameState';
 import { deposit, binSale, canDeposit, landfillCostToday, landfillRemainingKg, LANDFILL_ID } from '../src/systems/containers';
+import { CONTAINERS } from '../src/data/bins';
 
 const bin = (contents: Partial<Record<'steel' | 'aluminium' | 'copper' | 'waste', number>>): BinState => ({
   id: 'b', accepts: 'copper', capacityKg: 1000, x: 0, z: 0, rot: 0, contents: { ...emptyMass(), ...contents },
@@ -51,7 +52,7 @@ describe('deposit', () => {
     expect(deposit(st, LANDFILL_ID, 'waste', 100).correct).toBe(true);
     expect(deposit(st, LANDFILL_ID, 'copper', 5).correct).toBe(false);
     expect(st.landfill.usedKg).toBe(105);
-    expect(landfillCostToday(st)).toBeCloseTo(105 * 0.08);
+    expect(landfillCostToday(st)).toBeCloseTo(105 * CONTAINERS.landfillCostPerKg);
     expect(landfillRemainingKg(st)).toBe(20_000 - 105);
   });
 

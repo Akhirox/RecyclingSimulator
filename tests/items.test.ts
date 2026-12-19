@@ -6,8 +6,8 @@ import { canCarry, carrySpeedFactor, throwSpeed, maxCarryAccel } from '../src/sy
 import { shapeVolume } from '../src/entities/items';
 
 describe('item data', () => {
-  it('has the 25 items with valid material, mass and parts', () => {
-    expect(ITEM_IDS).toHaveLength(25);
+  it('has the 34 items with valid material, mass and parts', () => {
+    expect(ITEM_IDS).toHaveLength(34);
     for (const id of ITEM_IDS) {
       const d = ITEMS[id];
       expect(d.id).toBe(id);

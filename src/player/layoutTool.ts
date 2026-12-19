@@ -47,7 +47,7 @@ export class LayoutTool {
     private readonly commands: CommandBus,
   ) {
     this.ghostMat = new THREE.MeshBasicMaterial({ color: WORLD.layout.validColor, transparent: true, opacity: 0.35, depthWrite: false });
-    this.ghost = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), this.ghostMat);
+    this.ghost = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), this.ghostMat);
     this.ghost.visible = false;
     this.ghost.renderOrder = 2;
     scene.add(this.ghost);
@@ -107,11 +107,12 @@ export class LayoutTool {
     } else {
       f = binFootprint(m.x, m.z, m.rot);
       m.valid = canPlaceBin(this.state, m.binId, m.x, m.z, m.rot) && !this.playerInside(f);
-      this.bins.previewPose(m.binId, m.x, m.z, m.rot);
+      // The bin itself stays put (solid, its pit closed) until it is dropped: the ghost shows where it will go.
+      // Moving the real bin (and its pit) under the aim used to open a hole under the player's feet.
     }
     this.ghost.visible = true;
-    this.ghost.position.set((f.x0 + f.x1) / 2, 0.03, (f.z0 + f.z1) / 2);
-    this.ghost.scale.set(f.x1 - f.x0, 1, f.z1 - f.z0);
+    this.ghost.position.set((f.x0 + f.x1) / 2, 0.02, (f.z0 + f.z1) / 2);
+    this.ghost.scale.set(f.x1 - f.x0, m.binId === SHELTER ? 0.02 : WORLD.bins.rimHeight, f.z1 - f.z0);
     this.ghostMat.color.setHex(m.valid ? L.validColor : L.invalidColor);
 
     if (inp.wasButtonPressed(0) && m.valid) {
@@ -136,7 +137,6 @@ export class LayoutTool {
     const b = binId === SHELTER ? this.state.shelter! : this.state.bins.find((x) => x.id === binId)!;
     this.moving = { binId, orig: { x: b.x, z: b.z, rot: b.rot }, x: b.x, z: b.z, rot: b.rot, valid: true };
     if (binId === SHELTER) this.shelter.setCollidersEnabled(false);
-    else this.bins.setCollidersEnabled(binId, false);
   }
 
   private finish(): void {

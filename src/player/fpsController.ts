@@ -152,6 +152,14 @@ export class FpsController {
   get position(): THREE.Vector3 {
     return this.currPos;
   }
+
+  /** Puts the player (feet) at a point, standing still: the fall safety net. */
+  teleport(x: number, y: number, z: number): void {
+    this.currPos.set(x, y + PLAYER.capsuleHalfHeight + PLAYER.capsuleRadius, z);
+    this.prevPos.copy(this.currPos);
+    this.velocity.set(0, 0, 0);
+    this.body.setTranslation(this.currPos, true);
+  }
 }
 
 /** Moves (v.x, v.z) towards (tx, tz) by at most `maxDelta`. */

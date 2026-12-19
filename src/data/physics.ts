@@ -13,4 +13,10 @@ export const PHYSICS = {
   minColliderThickness: 0.06,
   /** Contact skin of item colliders (m): small gap that stabilizes resting contacts. */
   contactSkin: 0.005,
+  /**
+   * Speed limits of loose items (m/s, rad/s), above the fastest throw: only an item squeezed out of a pile or a wall
+   * reaches them, and it would fly off unrealistically.
+   */
+  maxItemSpeed: 21,
+  maxItemSpin: 25,
 };

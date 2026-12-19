@@ -45,8 +45,8 @@ Tu commences seul, à trier à la main en première personne. Puis tu investis d
 5. **La vente, quand on veut.** Depuis l'ordinateur, le joueur vend le contenu d'une benne au cours du moment (§ 5.4).
 6. **L'objectif du jour : tout traiter.** Quand tous les véhicules prévus sont venus et qu'il ne reste plus rien sur le site (ni au sol, ni dans une benne déposée), un message l'annonce et on peut fermer le centre au bureau. À 18 h, la journée se termine de toute façon.
 7. **Le bilan du soir.**
-   - Journée réussie : une prime de 40 €, plus 10 € par jour de série (jusqu'à +100 €).
-   - Journée ratée : des frais de stockage de 0,50 €/kg laissé sur le site, et la série retombe à zéro.
+   - Journée réussie : une prime de 60 €, plus 15 € par jour de série (jusqu'à +150 €).
+   - Journée ratée : des frais de stockage de 0,30 €/kg laissé sur le site, et la série retombe à zéro.
    - Ensuite : les recettes (droits d'entrée, ventes, bennes déposées), les dépenses (livraisons commandées, décharge, charges fixes, amende), le solde, l'impact et le taux de recyclage. Si la journée est réussie, le bilan suggère de développer le centre.
    - Enfin, la boutique et la sauvegarde automatique.
 
@@ -55,7 +55,7 @@ La journée dure environ **10 minutes réelles** (valeur réglable). La décharg
 
 ### 3.3 Coûts fixes
 
-Le centre a des **charges quotidiennes** (électricité, assurance, location du terrain) : 60 € par jour au départ, débitées au bilan. Elles créent une pression douce : une journée sans rien faire fait perdre de l'argent.
+Le centre a des **charges quotidiennes** (électricité, assurance, location du terrain) : 40 € par jour au départ, débitées au bilan. Elles créent une pression douce : une journée sans rien faire fait perdre de l'argent.
 
 ### 3.4 Aménager sa cour
 
@@ -89,11 +89,11 @@ Chaque matin, le **planning du jour** est tiré : 6 clients au départ, plus ceu
 
 | Catégorie | Contenu réel (tirage) | Droit d'entrée | Disponible |
 |---|---|---|---|
-| **Tout-venant** | Surtout des déchets ultimes, un peu de métal | 0,20 €/kg | dès le départ |
-| **Encombrants** | Pneus, planches, bidons, jantes | 0,22 €/kg | dès le départ |
-| **Ferraille** | Acier surtout, un peu d'alu, parfois du cuivre | 0,04 €/kg (la valeur est dans la revente) | dès le départ |
-| **Démolition** | Poutrelles, profilés, bois, tuyaux | 0,12 €/kg | extension « Gravats » |
-| **Câbles et électrique** | Cuivre, alu, déchets | 0,04 €/kg | extension « Câbles » |
+| **Tout-venant** | Surtout des déchets ultimes, un peu de métal | 0,30 €/kg | dès le départ |
+| **Encombrants** | Pneus, planches, bidons, jantes | 0,32 €/kg | dès le départ |
+| **Ferraille** | Acier surtout, un peu d'alu, parfois du cuivre | 0,06 €/kg (la valeur est dans la revente) | dès le départ |
+| **Démolition** | Poutrelles, profilés, bois, tuyaux | 0,18 €/kg | extension « Gravats » |
+| **Câbles et électrique** | Cuivre, alu, déchets | 0,06 €/kg | extension « Câbles » |
 
 - Le droit d'entrée est multiplié par un facteur aléatoire (0,85 à 1,25), puis encaissé **à l'arrivée** du client.
 - Le contenu réel reste une **pochette surprise** (pilier 2) : masse ±15 % et une « chance » par lot.
@@ -106,7 +106,7 @@ Chaque matin, le **planning du jour** est tiré : 6 clients au départ, plus ceu
 
 Certains clients viennent en **camion porte-benne**. Ils **déposent leur benne pleine** sur un emplacement marqué de la cour, puis repartent. Le chauffeur reviendra chercher sa benne **vide**.
 - Le joueur doit **vider la benne à la main** : sortir les objets un par un et les trier, soit directement vers les bennes de tri, soit au sol pour plus tard.
-- Le client paie un **droit d'entrée majoré** (environ 0,30 €/kg au lieu de 0,20 €/kg), mais seulement au moment où le chauffeur récupère sa benne.
+- Le client paie un **droit d'entrée majoré** (0,30 €/kg, tarif à part), mais seulement au moment où le chauffeur récupère sa benne.
 - **Délai annoncé** à la dépose, par exemple « à vider avant 11 h 30 ». Il dépend du poids : 60 min + 0,35 min/kg (≈ 2 h pour 200 kg, ≈ 3 h 20 pour 400 kg). Le minuteur est visible sur la benne (un écran comme les balances) et dans le HUD.
 - **Pénalité progressive** : à l'heure dite, si la benne n'est pas vide, le chauffeur attend et le paiement fond **linéairement** avec le retard. Il atteint **0 €** quand le retard égale le délai initial (avec 1 h 30 de délai, plus rien à 3 h de retard). Le chauffeur reprend alors sa benne telle quelle : le joueur perd aussi les objets encore dedans (pas de bénéfice).
 - Benne vidée **avant** l'heure : le chauffeur vient la chercher tout de suite et paie plein tarif.
@@ -130,10 +130,10 @@ Pourquoi ça marche : c'est un rush court et lisible. Il récompense la vitesse 
 
 | Matériau | Benne | Prix de revente de base | Couleur |
 |---|---|---|---|
-| Acier / fer | Benne ferreux | 0,20 €/kg | gris bleuté |
+| Acier / fer | Benne ferreux | 0,25 €/kg | gris bleuté |
 | Aluminium | Benne alu | 1,00 €/kg | argent clair |
 | Cuivre | Benne cuivre | 6,00 €/kg | orange cuivré |
-| Déchet ultime | Décharge | **coût** de 0,08 €/kg | brun / noir |
+| Déchet ultime | Décharge | **coût** de 0,06 €/kg | brun / noir |
 
 *Hors v0.1* : laiton, inox, plomb, plastiques, bois, toxiques (jaune), électronique.
 
@@ -206,7 +206,8 @@ Effet recherché : il vaut mieux vendre un peu de tout régulièrement que tout 
 
 - C'est une fosse à côté du centre. On y jette les déchets ultimes.
 - Elle est entourée d'une rambarde, sauf une **ouverture de 6 m côté cour** : on peut y pousser les déchets au balai, au ras du sol. Un mur invisible empêche le joueur de tomber dans la fosse, mais les objets passent.
-- **Coût** : 0,08 €/kg, facturé au bilan.
+- **Coût** : 0,06 €/kg, facturé au bilan.
+- La fosse a des parois solides et un fond. Un objet qui passe quand même sous la carte revient au-dessus de la zone de déchargement, et le joueur revient à son point de départ.
 - **Capacité finie** (par ex. 20 tonnes au départ). Elle se remplit pour de bon. Une jauge est visible.
 - Chaque kg enfoui fait monter l'**impact environnemental** (§ 7).
 - Les métaux jetés à la décharge sont perdus et comptent aussi dans l'impact.
@@ -305,14 +306,18 @@ Principe : chaque machine automatise une étape que le joueur a d'abord faite à
 | Attraper / porter | Clic gauche maintenu |
 | Lancer | Clic droit pendant qu'on porte un objet |
 | Faire tourner l'objet porté | Molette |
-| Sortir / ranger le grand balai | R |
+| Sortir / ranger le grand balai (clic gauche maintenu : au sol) | R |
 | Interagir (bureau, boutons) | E |
 | Debug | F3 |
 | Pause | Échap |
 
 **Le ressenti du port d'objet est crucial.** L'objet suit un point devant la caméra au moyen d'un ressort amorti (joint ou force), pas d'une téléportation. Plus un objet est lourd, plus il est lent à suivre et plus le joueur ralentit. Les objets de plus de 40 kg ne peuvent pas être portés (*hors v0.1* : il faudra un chariot ou une machine).
 
-**Le grand balai (R)** : une large tête (1,7 m) posée au sol devant le joueur pousse plusieurs objets à la fois, même lourds. Avec le balai en main, on ne peut ni attraper d'objet ni déplacer de benne, et on avance un peu moins vite. Il sert surtout à pousser un tas vers l'ouverture de la décharge. Les bennes de tri, dont le rebord est à 0,8 m, demandent toujours de lancer les objets.
+**Le grand balai (R)** : une large tête (1,7 m) devant le joueur. Elle est levée par défaut ; tant qu'on maintient le clic gauche, elle est plaquée au sol et pousse plusieurs objets à la fois. C'est un vrai corps physique, à force limitée : il pousse un tas, mais s'arrête contre un mur ou une charge trop lourde, sans forcer les objets à travers. Avec le balai en main, on ne peut ni attraper d'objet ni déplacer de benne, et on avance un peu moins vite. Il sert surtout à pousser un tas vers l'ouverture de la décharge. Les bennes de tri, dont le rebord est à 0,8 m, demandent toujours de lancer les objets.
+
+**Les mains** : deux gants de travail et des manches de veste, au bas de l'écran. Au repos, elles bougent avec la marche. Elles se tendent vers l'objet porté et tiennent le manche du balai. Elles sont purement visuelles.
+
+**Stabilité** : l'objet porté perd de la force dès qu'il touche d'autres objets (il pousse un tas sans le faire exploser), et la vitesse des objets libres est plafonnée juste au-dessus du lancer le plus fort.
 
 Un réticule au centre de l'écran affiche le nom de l'objet visé, sa masse et son matériau (une couleur de contour selon le matériau).
 
@@ -421,6 +426,15 @@ Chaque étape doit rester jouable et testable.
 - [x] Ouverture côté cour de la décharge, avec un mur invisible pour le joueur
 - [x] Grand balai (R) pour pousser plusieurs objets à la fois
 - [x] Conduite des véhicules : courbe de vitesse, cap lissé, roues qui tournent et braquent, suspension, remorque articulée
+
+**Deuxième série de retours**
+- [x] Plus de chute sous la carte en déplaçant une benne, et filet de sécurité (joueur et objets)
+- [x] Mains du joueur
+- [x] Balai levé par défaut, plaqué au sol au clic gauche, à force limitée
+- [x] Économie : une journée réussie rapporte environ 200 €
+- [x] Attelage visible : boule, tête d'attelage, timon en V, roue jockey
+- [x] 9 nouveaux déchets
+- [x] Physique plus stable (objet porté, coups du joueur, vitesses plafonnées)
 
 ### v0.2 — Progression et élimination
 - Boutique du soir et premières machines : chariot, benne supplémentaire, aimant + convoyeur

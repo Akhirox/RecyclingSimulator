@@ -11,6 +11,7 @@ import { beginDay, advanceClock, canEndDay, closeDay, startNextDay, isCleared, c
 import { deposit, LANDFILL_ID, recyclingRate } from '../src/systems/containers';
 import { MATERIALS } from '../src/data/materials';
 import { CATEGORIES, REQUESTS, DAY, COSTS, ENVIRONMENT, MARKET, SCHEDULE, ORDERS, DAY_GOAL, type CategoryId } from '../src/data/economy';
+import { CONTAINERS } from '../src/data/bins';
 
 const fresh = (seed = 42): GameState => {
   const s = createInitialState(seed);
@@ -281,9 +282,9 @@ describe('day cycle and report', () => {
     deposit(s, 'bin-copper', 'copper', 10);
     deposit(s, LANDFILL_ID, 'waste', 1000);
     const r = closeDay(s);
-    expect(r.landfillCost).toBeCloseTo(80);
+    expect(r.landfillCost).toBeCloseTo(1000 * CONTAINERS.landfillCostPerKg);
     expect(r.charges).toBe(COSTS.dailyCharges);
-    expect(r.endMoney).toBeCloseTo(1000 - 80 - COSTS.dailyCharges + DAY_GOAL.bonusBase);
+    expect(r.endMoney).toBeCloseTo(1000 - 1000 * CONTAINERS.landfillCostPerKg - COSTS.dailyCharges + DAY_GOAL.bonusBase);
     expect(r.impactAfter).toBeCloseTo(1000 * ENVIRONMENT.impactPerKgWaste - ENVIRONMENT.dailyRecovery);
     expect(s.bins.find((b) => b.id === 'bin-copper')!.contents.copper).toBe(10);
     expect(r.stockValue).toBeCloseTo(batchRevenue(s.market, 'copper', 10));
@@ -331,5 +332,31 @@ describe('recycling rate (GDD § 8.3)', () => {
     expect(recyclingRate(s.ledger.recycling)).toBeCloseTo(30 / 100);
     expect(s.ledger.recycling.errors).toBe(1);
     expect(recyclingRate({ recycledKg: 0, totalKg: 0, errors: 0 })).toBeNull();
+  });
+});
+
+describe('balance: a cleared day pays (tester feedback)', () => {
+  it('a brand-new center earns at least 150 € on an average cleared day', async () => {
+    const { VEHICLES, BASE_ACCESS } = await import('../src/data/economy');
+    const { CONTAINERS } = await import('../src/data/bins');
+    // Average client of a new center: vehicle mass × category fee, weighted like the draw.
+    let wSum = 0, kgSum = 0, feeSum = 0;
+    for (const v of BASE_ACCESS.vehicles) {
+      const def = VEHICLES[v];
+      const kg = (def.kg[0] + def.kg[1]) / 2;
+      const cats = Object.entries(def.categories).filter(([c]) => BASE_ACCESS.categories.includes(c as CategoryId));
+      const cw = cats.reduce((a, [, w]) => a + (w ?? 0), 0);
+      const fee = cats.reduce((a, [c, w]) => a + CATEGORIES[c as CategoryId].feePerKg * (w ?? 0), 0) / cw;
+      wSum += def.weight;
+      kgSum += def.weight * kg;
+      feeSum += def.weight * kg * fee;
+    }
+    const kgPerClient = kgSum / wSum;
+    const feeFactor = (REQUESTS.feeFactor[0] + REQUESTS.feeFactor[1]) / 2;
+    const fees = (SCHEDULE.baseClients * feeSum * feeFactor) / wSum;
+    // Pessimistic: every kg goes to the landfill, no metal sold.
+    const landfill = SCHEDULE.baseClients * kgPerClient * CONTAINERS.landfillCostPerKg;
+    const net = fees - landfill - COSTS.dailyCharges + DAY_GOAL.bonusBase;
+    expect(net).toBeGreaterThan(150);
   });
 });
