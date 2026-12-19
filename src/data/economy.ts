@@ -138,8 +138,8 @@ export const DAY_GOAL = {
   bonusBase: 60,
   bonusPerStreak: 15,
   streakCap: 10,
-  /** Waste left on the site at closing: storage penalty per kg. */
-  leftoverPerKg: 0.3,
+  /** Waste left on the site at closing: storage penalty per kg (the same pile is billed again every evening). */
+  leftoverPerKg: 0.1,
 };
 
 /** Dropped containers (GDD § 4.3): timed processing with a progressive late penalty. */
@@ -179,11 +179,15 @@ export const COSTS = {
 
 /** Environment (GDD § 7). */
 export const ENVIRONMENT = {
-  /** Impact added per kg buried (300 kg ≈ +2.4). Metals in the landfill count more (lost resource). */
-  impactPerKgWaste: 0.008,
+  /** Impact added per kg buried (500 kg ≈ +1.5). Metals in the landfill count more (lost resource). */
+  impactPerKgWaste: 0.003,
   impactPerKgMetal: 0.025,
-  /** Natural recovery, subtracted every evening. */
+  /**
+   * Natural recovery every evening: this much, plus this share of the impact. A steady burying settles the impact at
+   * (added − 1) / share: about 14 for 800 kg of waste a day, 35 for 1 500 kg, 65 (fines) for 2 500 kg.
+   */
   dailyRecovery: 1,
+  dailyRecoveryShare: 0.1,
   /** Above this, a daily fine: (impact − threshold) × finePerPoint (€). */
   fineThreshold: 50,
   finePerPoint: 25,

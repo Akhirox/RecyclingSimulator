@@ -132,7 +132,7 @@ export const fr = {
   },
   planning: {
     title: 'Planning du jour',
-    help: (kg: number) => `Les clients viennent d'eux-mêmes et paient leur droit d'entrée en arrivant. Un seul véhicule décharge à la fois, et seulement si la zone jaune contient moins de ${kg} kg. Le contenu annoncé est approximatif.`,
+    help: (kg: number) => `Les clients viennent d'eux-mêmes et paient leur droit d'entrée en déchargeant : un client qui n'a pas pu décharger avant la fermeture repart sans payer. Un seul véhicule décharge à la fois, et seulement si la zone jaune contient moins de ${kg} kg. Le contenu annoncé est approximatif.`,
     scheduled: (time: string) => `prévu à ${time}`,
     scheduledShort: 'prévu',
     queued: 'au portail',
@@ -353,7 +353,7 @@ export const fr = {
     moving: 'Clic gauche : poser · Molette : tourner · Clic droit ou F : annuler',
   },
   toast: {
-    clientArrived: (vehicle: string, what: string, eur: string) => `Nouveau client : ${vehicle}, ${what} (+${eur})`,
+    clientArrived: (vehicle: string, what: string, eur: string) => `Nouveau client : ${vehicle}, ${what} (${eur} en déchargeant)`,
     dropoffArrived: (what: string, eur: string) => `Porte-benne au portail : ${what} (${eur} à la reprise)`,
     orderArrived: (what: string) => `Votre livraison arrive : ${what}`,
     dropped: (pad: number, time: string) => `Benne déposée sur P${pad} : videz-la avant ${time}`,

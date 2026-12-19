@@ -110,7 +110,8 @@ export function closeDay(state: GameState, leftoverKg = 0): DayReport {
 
   const impactBefore = state.impact;
   const added = state.landfill.today.waste * ENVIRONMENT.impactPerKgWaste + landfillMetalKg * ENVIRONMENT.impactPerKgMetal;
-  const impact = Math.min(ENVIRONMENT.closureAt, Math.max(0, impactBefore + added - ENVIRONMENT.dailyRecovery));
+  const recovery = ENVIRONMENT.dailyRecovery + ENVIRONMENT.dailyRecoveryShare * impactBefore;
+  const impact = Math.min(ENVIRONMENT.closureAt, Math.max(0, impactBefore + added - recovery));
   const fine = impact > ENVIRONMENT.fineThreshold ? (impact - ENVIRONMENT.fineThreshold) * ENVIRONMENT.finePerPoint : 0;
 
   state.money -= landfillCost + charges + machineCost + fine;

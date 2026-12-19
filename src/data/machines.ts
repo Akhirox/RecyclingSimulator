@@ -32,14 +32,14 @@ export interface MachineDef {
 export const MACHINES: Record<MachineKind, MachineDef> = {
   // Receiving floor: covers the unloading zone (vehicles dump onto it), funnels into one belt's width and climbs to the
   // line's height. Only one spot: the unloading zone, flow toward the yard (−Z). See LINE.receiver.
-  receiver: { kind: 'receiver', price: 3200, dailyCost: 10, length: 13.4, left: 4.5, right: 4.5, mirrorable: false },
-  feeder: { kind: 'feeder', price: 700, dailyCost: 4, length: 6, left: 1.35, right: 1.35, mirrorable: false },
-  belt: { kind: 'belt', price: 150, dailyCost: 1, length: 3, left: 0.8, right: 0.8, mirrorable: false },
+  receiver: { kind: 'receiver', price: 1200, dailyCost: 10, length: 13.4, left: 4.5, right: 4.5, mirrorable: false },
+  feeder: { kind: 'feeder', price: 350, dailyCost: 4, length: 6, left: 1.35, right: 1.35, mirrorable: false },
+  belt: { kind: 'belt', price: 60, dailyCost: 1, length: 3, left: 0.8, right: 0.8, mirrorable: false },
   // A quarter circle of radius LINE.cornerRadius: from its input (middle of the back edge) to its output on the right.
-  corner: { kind: 'corner', price: 250, dailyCost: 1, length: 2.4, left: 0.8, right: 1.6, mirrorable: true },
+  corner: { kind: 'corner', price: 90, dailyCost: 1, length: 2.4, left: 0.8, right: 1.6, mirrorable: true },
   // Separators: their housing stands on posts 1.25 m left of the center line, clear of items riding on the rails.
-  magnet: { kind: 'magnet', price: 1100, dailyCost: 5, length: 3, left: 1.35, right: 1.8, mirrorable: true },
-  sorter: { kind: 'sorter', price: 2200, dailyCost: 8, length: 3, left: 1.35, right: 1.8, mirrorable: true },
+  magnet: { kind: 'magnet', price: 600, dailyCost: 5, length: 3, left: 1.35, right: 1.8, mirrorable: true },
+  sorter: { kind: 'sorter', price: 1200, dailyCost: 8, length: 3, left: 1.35, right: 1.8, mirrorable: true },
 };
 
 /** Order in the shop. */

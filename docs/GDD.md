@@ -39,14 +39,14 @@ Tu commences seul, à trier à la main en première personne. Puis tu investis d
 ### 3.2 Déroulé d'une journée
 
 1. **8 h : ouverture.** Pas de menu : la journée démarre directement. Le **planning du jour** est déjà tiré : la liste des clients et leur heure d'arrivée, visible sur l'ordinateur du bureau. Le HUD affiche l'heure, l'argent, les véhicules arrivés sur le total prévu, la masse à traiter et l'objectif du jour.
-2. **8 h → 16 h 30 : les arrivées.** Les véhicules arrivent par la route, **sans rien à accepter**. Chaque client paie son droit d'entrée en arrivant, puis attend son tour au portail. Le premier arrive dès l'ouverture, et il y en a moins vers midi.
+2. **8 h → 16 h 30 : les arrivées.** Les véhicules arrivent par la route, **sans rien à accepter**. Chaque client attend son tour au portail et paie son droit d'entrée quand il décharge : un client qui n'a pas pu décharger avant la fermeture (zone pleine) repart sans payer. Le premier arrive dès l'ouverture, et il y en a moins vers midi.
 3. **Le tri, en continu.** Un véhicule à la fois entre, déverse dans la zone de déchargement, puis repart. Les porte-bennes, eux, déposent leur benne et reviendront la chercher (§ 4.3). Le joueur trie vers les bennes et la décharge.
 4. **Les commandes, si on veut.** Sur l'ordinateur, 3 livraisons de ferraille sont proposées chaque matin (§ 4.2). On les paie à la commande, et elles arrivent 15 à 35 minutes plus tard. Elles sont rentables pour qui trie bien, mais elles s'ajoutent à ce qu'il faut traiter avant la fermeture.
 5. **La vente, quand on veut.** Depuis l'ordinateur, le joueur vend le contenu d'une benne au cours du moment (§ 5.4).
 6. **L'objectif du jour : tout traiter.** Quand tous les véhicules prévus sont venus et qu'il ne reste plus rien sur le site (ni au sol, ni dans une benne déposée), un message l'annonce et on peut fermer le centre au bureau. À 19 h, la journée se termine de toute façon. Un **compte à rebours** sous la barre du haut (« Fermeture dans m:ss ») passe à l'orange à 2 minutes réelles de la fin, puis au rouge clignotant à 1 minute, avec un message à chaque palier.
 7. **Le bilan du soir.**
    - Journée réussie : une prime de 60 €, plus 15 € par jour de série (jusqu'à +150 €).
-   - Journée ratée : des frais de stockage de 0,30 €/kg laissé sur le site, et la série retombe à zéro.
+   - Journée ratée : des frais de stockage de 0,10 €/kg laissé sur le site (le même tas est facturé chaque soir), et la série retombe à zéro.
    - Ensuite : les recettes (droits d'entrée, ventes, bennes déposées), les dépenses (livraisons commandées, décharge, charges fixes, amende), le solde, l'impact et le taux de recyclage. Si la journée est réussie, le bilan suggère de développer le centre.
    - Enfin, la boutique et la sauvegarde automatique.
 
@@ -229,7 +229,8 @@ Effet recherché : il vaut mieux vendre un peu de tout régulièrement que tout 
 
 - Une jauge **« Impact »** de 0 à 100 est visible dans le HUD et au bilan.
 - Elle monte avec l'enfouissement, les erreurs de tri vers la décharge et, plus tard, les particules et les toxiques mal traités.
-- Elle redescend lentement chaque jour sans excès. *(hors v0.1)* Des améliorations la réduisent (filtres, compost, végétalisation).
+- Chaque kg de déchet enfoui ajoute 0,003 point, chaque kg de métal 0,025 point.
+- Elle redescend chaque soir de 1 point plus 10 % de sa valeur. Un enfouissement régulier la stabilise donc au lieu de la faire monter sans fin : vers 14 pour 800 kg de déchets par jour, 35 pour 1 500 kg, 65 (amendes) pour 2 500 kg. C'est une limite pour les très gros centres, pas un compte à rebours. *(hors v0.1)* Des améliorations la réduisent (filtres, compost, végétalisation).
 - **Seuils** :
   - au-delà de 50 : amende quotidienne croissante ;
   - *(hors v0.1)* au-delà de 75 : inspection, avec risque de fermeture temporaire ;
@@ -278,16 +279,16 @@ La boutique (section « Équipement ») s'ouvre le soir après le bilan, et auss
 
 Achat à la boutique (onglet « Ligne de tri »). **Les pièces achetées vont dans l'inventaire** (barre du bas de l'écran, une case par type de pièce, touches 1 à 6). Une touche sort une pièce de l'inventaire et montre son fantôme : clic gauche pour la poser, molette pour tourner, G pour l'inverser, clic droit (ou la même touche) pour annuler. Tant qu'il en reste en stock, la pose continue (une rangée de tapis se pose d'affilée). **X sur une pièce posée la range dans l'inventaire** ; F la déplace. Seules les pièces posées coûtent de l'électricité et de l'entretien chaque jour, débités au bilan. Une pièce en stock se revend à 50 % depuis la boutique.
 
-**Plateau de réception** (3 200 €, 10 €/jour) : un fond mouvant de 8,6 × 7,6 m qui couvre la zone de déchargement. Les véhicules vident leur chargement directement dessus. Il avance doucement (0,35 m/s), resserre les objets dans un entonnoir puis les monte sur un seul tapis à 1,1 m. Un **détecteur de niveau** arrête le fond quand l'entonnoir contient 4 objets ou plus, et le relance à 2 : la ligne reçoit un filet régulier au lieu d'une vague (voyant vert : marche, orange : attente). Une seule place possible, la zone de déchargement ; le joueur qui se trouve dessus à la pose est remonté au-dessus. La trémie reste une deuxième entrée, pour les tas poussés au balai.
+**Plateau de réception** (1 200 €, 10 €/jour) : un fond mouvant de 8,6 × 7,6 m qui couvre la zone de déchargement. Les véhicules vident leur chargement directement dessus. Il avance doucement (0,35 m/s), resserre les objets dans un entonnoir puis les monte sur un seul tapis à 1,1 m. Un **détecteur de niveau** arrête le fond quand l'entonnoir contient 4 objets ou plus, et le relance à 2 : la ligne reçoit un filet régulier au lieu d'une vague (voyant vert : marche, orange : attente). Une seule place possible, la zone de déchargement ; le joueur qui se trouve dessus à la pose est remonté au-dessus. La trémie reste une deuxième entrée, pour les tas poussés au balai.
 
 | Pièce | Prix | €/jour | Rôle |
 |---|---|---|---|
-| Plateau de réception | 3 200 € | 10 | Sur la zone de déchargement ; envoie tout sur un seul tapis (voir plus haut). |
-| Trémie d'alimentation | 700 € | 4 | Bouche au sol (2,4 m de large) où l'on pousse les déchets au balai ; une rampe les monte sur le tapis à 1,1 m. Une barre de nivelage ne laisse passer qu'une couche. |
-| Tapis droit | 150 € | 1 | 3 m. |
-| Virage | 250 € | 1 | Quart de tour de 1,6 m de rayon, à gauche ou à droite (G). |
-| Aimant suspendu | 1 100 € | 5 | Éjecte l'acier sur le côté, dans une goulotte. |
-| Trieuse optique | 2 200 € | 8 | Éjecte un matériau au choix (alu, cuivre, acier ou tout-venant ; E pour changer) par jets d'air. |
+| Plateau de réception | 1 200 € | 10 | Sur la zone de déchargement ; envoie tout sur un seul tapis (voir plus haut). |
+| Trémie d'alimentation | 350 € | 4 | Bouche au sol (2,4 m de large) où l'on pousse les déchets au balai ; une rampe les monte sur le tapis à 1,1 m. Une barre de nivelage ne laisse passer qu'une couche. |
+| Tapis droit | 60 € | 1 | 3 m. |
+| Virage | 90 € | 1 | Quart de tour de 1,6 m de rayon, à gauche ou à droite (G). |
+| Aimant suspendu | 600 € | 5 | Éjecte l'acier sur le côté, dans une goulotte. |
+| Trieuse optique | 1 200 € | 8 | Éjecte un matériau au choix (alu, cuivre, acier ou tout-venant ; E pour changer) par jets d'air. |
 
 **Règles** :
 - Les pièces s'emboîtent : posée à moins de 1,2 m de la sortie d'une autre, dans le même sens, une pièce s'aligne exactement (flèches cyan). La sortie d'une pièce non reliée fait tomber les objets au sol.
@@ -353,6 +354,20 @@ Un réticule au centre de l'écran affiche le nom de l'objet visé, sa masse et 
 - **Performance** : budget de 400 corps actifs, mise en veille des objets immobiles. Un objet déposé dans une benne est **retiré de la physique** et comptabilisé (la benne affiche un tas visuel qui grandit).
 - **Sauvegarde** : localStorage, à la fin de chaque journée.
 - **Déploiement** : build statique (`dist/`), testable sur itch.io ou GitHub Pages.
+
+### 8.6 Rythme de la progression (mesuré)
+
+La progression suit quatre phases : **tri à la main** avec quelques équipements, puis **machines**, puis *(à venir)* **robots**, puis *(à venir)* **agrandissement et gestion des équipes**. Chaque phase fait disparaître une corvée de la précédente.
+
+Un modèle économique (`tests/sim/economyModel.ts`) joue 30 jours avec les vraies règles (clients, lots, marché, bilan, boutique). Il remplace le tri physique par un temps par objet (lent : 9 s par métal, 4 s par déchet ; moyen : 7 s et 3 s ; bon : 5 s et 2 s) et la ligne par le débit mesuré dans le navigateur (16 objets par minute). Le joueur simulé achète le chariot et la tablette, ne prend plus de clients qu'après deux journées confortables de suite, et économise pour la ligne quand il est débordé.
+
+| Jour médian (8 parties) | Lent | Moyen | Bon |
+|---|---|---|---|
+| Chariot, tablette | 1–2 | 1–2 | 1–3 |
+| Première ligne (plateau + aimant + tapis, 2 790 €) | 15 | 10 | 9 |
+| Ligne complète (+ 2 trieuses, 5 070 € en tout) | 27 | 21 | 16 |
+
+Avec la ligne complète, un joueur qui grandit est de nouveau débordé vers 13 clients par jour (la ligne traite environ 200 objets par jour) : c'est la place des robots. Des tests gardent ce rythme (première ligne entre les jours 7 et 15 pour le joueur moyen, ni faillite ni amende en 30 jours). Pour afficher les tableaux : `ECON_SIM=1 npx vitest run tests/balance.test.ts`.
 
 ## 12. Feuille de route
 
@@ -457,6 +472,9 @@ Chaque étape doit rester jouable et testable.
 - [x] Plateau de réception sur la zone de déchargement, avec détecteur de niveau (§ 8.5)
 - [x] Inventaire des machines (touches 1 à 6, X pour ranger)
 - [x] Refonte de l'interface façon jeu de simulation (§ 10)
+
+**Équilibrage mesuré**
+- [x] Modèle économique sur 30 jours et rythme des phases (§ 8.6)
 
 ### v0.2 — Progression et élimination
 - ~~Boutique du soir et premières machines : chariot, benne supplémentaire, aimant + convoyeur~~ (aimant et convoyeur livrés avec la ligne de tri)

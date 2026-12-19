@@ -139,8 +139,8 @@ export function pendingRequests(state: GameState): Request[] {
 }
 
 /**
- * Vehicles due now come onto the road (a client pays their entry fee). With the queue full, they come a bit later.
- * Returns the new arrivals.
+ * Vehicles due now come onto the road. With the queue full, they come a bit later. Returns the new arrivals.
+ * A client pays their entry fee only when they unload: one turned away at closing (zone full) pays nothing.
  */
 export function spawnArrivals(state: GameState): Request[] {
   if (state.phase !== 'work') return [];
@@ -152,10 +152,6 @@ export function spawnArrivals(state: GameState): Request[] {
       continue;
     }
     r.status = 'queued';
-    if (r.kind === 'fee') {
-      state.money += r.price;
-      state.ledger.fees += r.price;
-    }
     out.push(r);
   }
   return out;
@@ -173,12 +169,16 @@ export function nextToUnload(state: GameState, zoneKg: number, yardBusy: boolean
   return state.requests.find((r) => r.status === 'queued' && (r.kind === 'dropoff' ? padOk : zoneOk)) ?? null;
 }
 
-/** The vehicle starts unloading: the content is drawn now (a drop-off books its pad). */
+/** The vehicle starts unloading: the content is drawn now (a drop-off books its pad), a client pays their fee. */
 export function startUnloading(state: GameState, id: string): ItemId[] {
   const r = state.requests.find((x) => x.id === id);
   if (!r || r.status !== 'queued') return [];
   if (r.kind === 'dropoff' && !bookDropoff(state, r)) return [];
   r.status = 'unloading';
+  if (r.kind === 'fee') {
+    state.money += r.price;
+    state.ledger.fees += r.price;
+  }
   return drawLot(r.category, r.nominalKg, state);
 }
 

@@ -2,6 +2,20 @@
 
 ## [Non publié] — v0.1 en cours
 
+### Équilibrage mesuré
+- **Modèle économique** : il joue 30 jours avec les vraies règles du jeu et un joueur simulé (lent, moyen, bon), pour mesurer quand chaque achat devient possible. Des tests gardent le rythme obtenu.
+- **Avant** : impact qui montait sans fin (amendes dès le jour 17, fermeture vers le jour 35), première ligne de tri jamais achetée en 30 jours par un joueur moyen, spirale de faillite pour un joueur débordé.
+- **Après** (joueur moyen) : chariot et tablette les jours 1–2, première ligne vers le jour 10, ligne complète vers le jour 21, puis de nouveau débordé vers 13 clients (place pour les robots). Ni faillite ni amende en 30 jours, quel que soit le joueur.
+- **Changements** :
+  - un client paie son droit d'entrée quand il décharge, plus à son arrivée au portail : un client refoulé (zone pleine) ne paie plus ;
+  - l'impact redescend de 1 point plus 10 % de sa valeur chaque soir, et un kg de déchet enfoui compte 0,003 au lieu de 0,008 : l'impact se stabilise selon le volume enfoui ;
+  - frais de stockage de 0,10 €/kg au lieu de 0,30 € ;
+  - machines moins chères : plateau 1 200 €, trémie 350 €, tapis 60 €, virage 90 €, aimant 600 €, trieuse 1 200 €.
+
+### Décisions (équilibrage)
+- Rythme visé, à partir des étapes données par le testeur : tri à la main, machines, robots, agrandissement. Première ligne vers le jour 10 (environ 2 h de jeu) pour un joueur moyen.
+- Le modèle ne simule pas la physique : temps par objet estimé, et débit de ligne mesuré dans le navigateur (16 objets/min). Les chiffres sont des ordres de grandeur à confirmer en jouant.
+
 ### Plateau de réception, inventaire, nouvelle interface (quatrième série de retours)
 - **Plateau de réception** (boutique, 3 200 €) : un grand fond mouvant posé sur la zone de déchargement. Les véhicules vident dessus, il avance doucement, resserre tout dans un entonnoir et le monte sur un seul tapis. Plus besoin de poser les objets un par un sur la ligne.
   - Un détecteur de niveau arrête le fond quand l'entonnoir est plein et le relance quand il se vide : la ligne reçoit un filet régulier. Voyant vert en marche, orange en attente.

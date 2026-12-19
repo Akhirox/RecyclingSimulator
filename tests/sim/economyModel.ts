@@ -1,0 +1,320 @@
+import { createInitialState, type GameState, type MachineState } from '../../src/state/gameState';
+import { beginDay, closeDay, startNextDay, GAME_MIN_PER_S } from '../../src/systems/day';
+import { drawLot } from '../../src/systems/lots';
+import { deposit, LANDFILL_ID } from '../../src/systems/containers';
+import { sellBin } from '../../src/systems/market';
+import { buyUpgrade, nextPrice, isAvailable, padCount, zoneLimitKg } from '../../src/systems/shop';
+import { dailyClientCount } from '../../src/systems/requests';
+import { ITEMS, type ItemId } from '../../src/data/items';
+import { MACHINES, type MachineKind } from '../../src/data/machines';
+import { DAY } from '../../src/data/economy';
+import type { UpgradeId } from '../../src/data/shop';
+
+/**
+ * Economy model (balance tool, not game code): plays days with the real rules (clients, lots, market, evening
+ * report, shop) and a modeled player, who sorts by hand at a given pace and buys like a sensible player.
+ * The physical sorting is replaced by a time cost per item; the sorting line by a throughput measured in the
+ * browser on the demo line.
+ */
+
+export interface PlayerProfile {
+  name: string;
+  /** Real seconds to pick a metal item and throw it into its bin. */
+  secMetal: number;
+  /** Real seconds per waste item pushed or thrown into the landfill (the broom moves several at once). */
+  secWaste: number;
+  /** Share of items that end up in the wrong container. */
+  errorRate: number;
+  /** Share of the real day actually spent sorting (the rest: walking, office, looking around). */
+  usefulShare: number;
+}
+
+export const PROFILES: Record<'slow' | 'average' | 'good', PlayerProfile> = {
+  slow: { name: 'lent', secMetal: 9, secWaste: 4, errorRate: 0.07, usefulShare: 0.75 },
+  average: { name: 'moyen', secMetal: 7, secWaste: 3, errorRate: 0.04, usefulShare: 0.85 },
+  good: { name: 'bon', secMetal: 5, secWaste: 2, errorRate: 0.02, usefulShare: 0.9 },
+};
+
+/** Assumed effects of the gear on the hand-sorting pace (the game has no such number: they save walking). */
+const GEAR = {
+  /** Trolley: heavy items (over this mass) cost this share of their time. */
+  trolleyHeavyKg: 10,
+  trolleyFactor: 0.8,
+  /** Each extra bin: closer bins, metal items cost this share. */
+  extraBinFactor: 0.95,
+  /** Walk to the office to sell, without the tablet (real seconds per day). */
+  officeTripS: 30,
+  /** A vehicle takes this long to come in, dump and leave (real seconds): one at a time in the yard. */
+  unloadS: 25,
+  /** Hand-sorting time per announced kg for an average player, to estimate the loads that could not come in. */
+  secPerKgEstimate: 0.75,
+};
+
+/** Sorting line, as measured in the browser (demo line, items dumped on the receiving floor). */
+const LINE_MODEL = {
+  itemsPerMin: 16,
+  errorRate: 0.01,
+  /** Real minutes the line works in a day (from the first arrival to closing). */
+  minutesPerDay: 12.5,
+};
+
+export type LineLevel = 'none' | 'magnet' | 'full';
+
+/** Pieces of each automation step (the demo line's layout). */
+export const LINE_KINDS: Record<Exclude<LineLevel, 'none'>, MachineKind[]> = {
+  magnet: ['receiver', 'magnet', ...Array<MachineKind>(12).fill('belt'), 'corner', 'corner', 'corner'],
+  full: ['receiver', 'magnet', 'sorter', 'sorter', ...Array<MachineKind>(10).fill('belt'), 'corner', 'corner', 'corner'],
+};
+
+export function lineCost(level: Exclude<LineLevel, 'none'>, from: LineLevel = 'none'): number {
+  const have = from === 'none' ? [] : [...LINE_KINDS[from]];
+  let cost = 0;
+  for (const k of LINE_KINDS[level]) {
+    const i = have.indexOf(k);
+    if (i >= 0) have.splice(i, 1);
+    else cost += MACHINES[k].price;
+  }
+  return cost;
+}
+
+export interface DayRow {
+  day: number;
+  clients: number;
+  items: number;
+  /** Time the day's work would take by hand / time available. Over 1: the player can't keep up. */
+  load: number;
+  cleared: boolean;
+  leftoverKg: number;
+  fees: number;
+  sales: number;
+  net: number;
+  money: number;
+  line: LineLevel;
+  bought: string[];
+  /** Aluminium and copper items the magnet line sent to the landfill. */
+  lost: number;
+  /** Share of the day with nothing to do. */
+  idle: number;
+  /** Vehicles that could not unload (zone full). */
+  turnedAway: number;
+  impact: number;
+  fine: number;
+  penalty: number;
+}
+
+export interface SimResult {
+  rows: DayRow[];
+  /** Day each purchase was made (key: upgrade id, or 'line:magnet' / 'line:full'). */
+  firstBuy: Record<string, number>;
+  gameOver: GameState['gameOver'];
+}
+
+/** Purchase order of a sensible player. Growth only while they keep up; gear when they don't. */
+const GROWTH: UpgradeId[] = ['ads', 'pros', 'ads', 'dropoffs', 'cables', 'demolition', 'ads'];
+/** Gear bought before saving for the line; the rest after it. */
+const GEAR_FIRST: UpgradeId[] = ['trolley', 'tablet'];
+const GEAR_LATER: UpgradeId[] = ['extraBin', 'zone', 'binSize'];
+
+export interface SimOptions {
+  profile: PlayerProfile;
+  days: number;
+  seed: number;
+  /** Cash kept aside when buying. */
+  reserve?: number;
+  /** The player grows (more clients) after a cleared day with at least this share of idle time. */
+  growIdle?: number;
+}
+
+export function simulate(o: SimOptions): SimResult {
+  const p = o.profile;
+  const reserve = o.reserve ?? 300;
+  const growIdle = o.growIdle ?? 0.2;
+  const state = createInitialState(o.seed);
+  const rows: DayRow[] = [];
+  const firstBuy: Record<string, number> = {};
+  let line: LineLevel = 'none';
+  let carry: ItemId[] = [];
+  /** Comfortable days in a row (cleared, with spare time). */
+  let easy = 0;
+  beginDay(state);
+
+  for (let d = 0; d < o.days && !state.gameOver; d++) {
+    const startMoney = state.money;
+    const handCost = (id: ItemId) => {
+      const it = ITEMS[id];
+      if (it.material === 'waste') return p.secWaste;
+      let s = p.secMetal * Math.pow(GEAR.extraBinFactor, state.upgrades.extraBin ?? 0);
+      if (it.massKg > GEAR.trolleyHeavyKg && (state.upgrades.trolley ?? 0) > 0) s *= GEAR.trolleyFactor;
+      return s;
+    };
+    const binOf = (id: ItemId) => {
+      const m = ITEMS[id].material;
+      return m === 'waste' ? LANDFILL_ID : state.bins.find((b) => b.accepts === m)!.id;
+    };
+    /** A mistake: a metal lost in the landfill, or a waste item spoiling the steel bin. */
+    const put = (id: ItemId, errorRate: number) => {
+      const it = ITEMS[id];
+      const wrong = pseudo() < errorRate;
+      const target = !wrong ? binOf(id) : it.material === 'waste' ? 'bin-steel' : LANDFILL_ID;
+      deposit(state, target, it.material, it.massKg);
+    };
+    const value = (id: ItemId) => (ITEMS[id].material === 'waste' ? 0 : ITEMS[id].massKg * MATERIAL_VALUE[ITEMS[id].material]);
+    const lineTakesAll = line !== 'none';
+    /** With the magnet line only, aluminium and copper ride to the landfill unless the player picks them first. */
+    const lineSorts = (id: ItemId) => line === 'full' || (line === 'magnet' && ITEMS[id].material !== 'aluminium' && ITEMS[id].material !== 'copper');
+
+    // The day, second by second (real time).
+    const zone: ItemId[] = [...carry];
+    const pads: { items: ItemId[]; price: number }[] = [];
+    const queue = [...state.requests].sort((a, b) => a.arrivalMin - b.arrivalMin);
+    let fees = 0, dropPaid = 0, demandS = 0, idleS = 0, unloadingUntil = 0, lineAcc = 0, lost = 0, itemCount = carry.length;
+    let work = (state.upgrades.tablet ?? 0) > 0 ? 0 : -GEAR.officeTripS;
+    for (const id of zone) demandS += handCost(id);
+    const zoneKg = () => zone.reduce((a, id) => a + ITEMS[id].massKg, 0);
+    for (let t = 0; t < DAY.realDurationS; t++) {
+      const min = DAY.startMin + t * GAME_MIN_PER_S;
+      for (const r of queue) {
+        if (r.status === 'scheduled' && r.arrivalMin <= min) r.status = 'queued';
+      }
+      if (t >= unloadingUntil) {
+        const r = queue.find((x) => x.status === 'queued' &&
+          (x.kind === 'dropoff' ? pads.length < padCount(state) : zoneKg() <= zoneLimitKg(state)));
+        if (r) {
+          const items = drawLot(r.category, r.nominalKg, state);
+          if (r.kind === 'fee') {
+            state.money += r.price;
+            state.ledger.fees += r.price;
+            fees += r.price;
+          }
+          items.forEach((id) => (demandS += handCost(id)));
+          itemCount += items.length;
+          if (r.kind === 'dropoff') pads.push({ items, price: r.price });
+          else zone.push(...items);
+          r.status = 'done';
+          unloadingUntil = t + GEAR.unloadS;
+        }
+      }
+      // The line takes the floor in arrival order.
+      if (lineTakesAll) {
+        lineAcc += LINE_MODEL.itemsPerMin / 60;
+        while (lineAcc >= 1 && zone.length > 0) {
+          lineAcc--;
+          const id = zone.shift()!;
+          if (lineSorts(id)) put(id, LINE_MODEL.errorRate);
+          else {
+            deposit(state, LANDFILL_ID, ITEMS[id].material, ITEMS[id].massKg);
+            lost++;
+          }
+        }
+        if (zone.length === 0) lineAcc = Math.min(lineAcc, 1);
+      }
+      // The player.
+      work += p.usefulShare;
+      while (work > 0) {
+        // What the line won't sort comes first, then the drop-offs, then the best value for the time.
+        let pick: { from: ItemId[]; i: number } | null = null;
+        const manual = zone.map((id, i) => ({ id, i })).filter((x) => !lineSorts(x.id) || !lineTakesAll);
+        if (lineTakesAll && manual.length > 0) {
+          const best = manual.reduce((a, b) => (value(b.id) > value(a.id) ? b : a));
+          pick = { from: zone, i: best.i };
+        } else if (pads.length > 0) pick = { from: pads[0].items, i: 0 };
+        else if (zone.length > (lineTakesAll ? LINE_MODEL.itemsPerMin : 0)) {
+          // Without a line, or when the floor holds more than a minute of the line's work: sort by hand too.
+          let bi = 0;
+          zone.forEach((id, i) => { if (value(id) / handCost(id) > value(zone[bi]) / handCost(zone[bi])) bi = i; });
+          pick = { from: zone, i: bi };
+        }
+        if (!pick) {
+          idleS += Math.min(1, work / p.usefulShare);
+          work = 0;
+          break;
+        }
+        const [id] = pick.from.splice(pick.i, 1);
+        work -= handCost(id);
+        put(id, p.errorRate);
+        if (pads.length > 0 && pads[0].items.length === 0) {
+          dropPaid += pads[0].price;
+          state.money += pads.shift()!.price;
+        }
+      }
+    }
+    carry = [...zone, ...pads.flatMap((x) => x.items)];
+    const notUnloaded = queue.filter((r) => r.status !== 'done');
+    const leftoverKg = carry.reduce((a, id) => a + ITEMS[id].massKg, 0);
+    // Hand-sorting time the day asked for (the vehicles that could not come in: estimated from their mass).
+    const load = (demandS + notUnloaded.reduce((a, r) => a + r.nominalKg * GEAR.secPerKgEstimate * (p.secMetal / 7), 0)) /
+      (DAY.realDurationS * p.usefulShare);
+    for (const r of notUnloaded) r.status = 'done';
+
+    // Sell everything before closing.
+    let sales = 0;
+    for (const b of state.bins) sales += sellBin(state, b.id)?.revenue ?? 0;
+    // Cleared: every vehicle came in and nothing is left (a vehicle turned away fails the day too).
+    const report = closeDay(state, leftoverKg + (notUnloaded.length > 0 ? 1e-6 : 0));
+    const idle = idleS / DAY.realDurationS;
+    if (state.gameOver) {
+      rows.push({ day: report.day, clients: state.requests.length, items: itemCount, lost, idle, turnedAway: notUnloaded.length, impact: report.impactAfter, fine: report.fine, penalty: report.leftoverPenalty, load, cleared: report.cleared, leftoverKg, fees: fees + dropPaid, sales, net: state.money - startMoney, money: state.money, line, bought: [] });
+      break;
+    }
+
+    // Evening shopping.
+    const bought: string[] = [];
+    const buy = (id: UpgradeId) => {
+      const price = nextPrice(state, id);
+      if (price === null || !isAvailable(state, id) || state.money - price < reserve) return false;
+      if (!buyUpgrade(state, id, id === 'extraBin' ? 'steel' : undefined)) return false;
+      bought.push(id);
+      firstBuy[id] ??= report.day;
+      return true;
+    };
+    easy = report.cleared && idle >= growIdle ? easy + 1 : 0;
+    if (easy >= 2) {
+      easy = 0;
+      // Keeping up: more clients.
+      for (const id of GROWTH) if (buy(id)) break;
+    } else {
+      // Not keeping up: gear first, then save for the line.
+      let got = false;
+      const gear = line === 'none' ? GEAR_FIRST : [...GEAR_FIRST, ...GEAR_LATER];
+      for (const id of gear) if ((state.upgrades[id] ?? 0) === 0 && buy(id)) { got = true; break; }
+      if (!got && line !== 'full' && !report.cleared) {
+        const next: Exclude<LineLevel, 'none'> = line === 'none' ? 'magnet' : 'full';
+        const cost = lineCost(next, line);
+        if (state.money - cost >= reserve) {
+          state.money -= cost;
+          line = next;
+          state.machines = LINE_KINDS[line].map((kind, i): MachineState => ({ id: `sim-${i}`, kind, x: 0, z: 0, rot: 0, mirror: false }));
+          bought.push(`line:${next}`);
+          firstBuy[`line:${next}`] ??= report.day;
+        }
+      }
+    }
+    rows.push({
+      day: report.day, clients: state.requests.length, items: itemCount, lost, idle, turnedAway: notUnloaded.length, impact: report.impactAfter, fine: report.fine, penalty: report.leftoverPenalty, load, cleared: report.cleared, leftoverKg,
+      fees: fees + dropPaid, sales, net: state.money - startMoney, money: state.money, line, bought,
+    });
+    startNextDay(state);
+  }
+  return { rows, firstBuy, gameOver: state.gameOver };
+}
+
+/** Rough value per kg used only to pick what to sort first (base prices). */
+const MATERIAL_VALUE = { steel: 0.25, aluminium: 1, copper: 6, waste: 0 };
+
+/** Separate stream for the player's mistakes, so they don't shift the game's draws. */
+let errSeed = 12345;
+function pseudo(): number {
+  errSeed = (errSeed * 1664525 + 1013904223) >>> 0;
+  return errSeed / 2 ** 32;
+}
+
+export function formatRows(r: SimResult): string {
+  const pad = (v: string | number, n: number) => String(v).padStart(n);
+  const lines = ['jour clients objets charge inactif vidé refusés reste(kg) entrées ventes    net   caisse ligne  perdus impact amende stock. achats'];
+  for (const x of r.rows) {
+    lines.push(`${pad(x.day, 4)} ${pad(x.clients, 7)} ${pad(x.items, 6)} ${pad(x.load.toFixed(2), 6)} ${pad(Math.round(x.idle * 100) + '%', 7)} ${x.cleared ? ' oui' : ' non'} ${pad(x.turnedAway, 7)} ${pad(Math.round(x.leftoverKg), 9)} ${pad(Math.round(x.fees), 7)} ${pad(Math.round(x.sales), 6)} ${pad(Math.round(x.net), 6)} ${pad(Math.round(x.money), 8)} ${x.line.padEnd(6)} ${pad(x.lost, 6)} ${pad(x.impact.toFixed(0), 6)} ${pad(Math.round(x.fine), 6)} ${pad(x.penalty, 6)} ${x.bought.join(', ')}`);
+  }
+  return lines.join('\n');
+}
+
+export { dailyClientCount };

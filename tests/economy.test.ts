@@ -208,15 +208,18 @@ describe('day cycle and report', () => {
     expect(drawSchedule(s)).toHaveLength(SCHEDULE.baseClients + 5);
   });
 
-  it('clients come on their own and pay their entry fee on arrival', () => {
+  it('clients come on their own and pay their entry fee when they unload, not at the gate', () => {
     const s = fresh(7);
-    const first = s.requests[0];
+    const first = s.requests.find((r) => r.kind === 'fee')!;
+    s.requests = [first];
     s.clockMin = first.arrivalMin - 1;
     expect(spawnArrivals(s)).toHaveLength(0);
     const m = s.money;
     s.clockMin = first.arrivalMin;
     expect(spawnArrivals(s).map((r) => r.id)).toEqual([first.id]);
     expect(first.status).toBe('queued');
+    expect(s.money).toBe(m);
+    startUnloading(s, first.id);
     expect(s.money).toBe(m + first.price);
     expect(s.ledger.fees).toBe(first.price);
   });
@@ -308,12 +311,25 @@ describe('day cycle and report', () => {
     expect((DAY.endMin - SCHEDULE.lastMin) / GAME_MIN_PER_S).toBeGreaterThanOrEqual(120);
   });
 
-  it('impact recovers slowly and fines above 50', () => {
+  it('impact recovers slowly (faster when high) and fines above 50', () => {
     const s = fresh();
     s.impact = 60;
     const r = closeDay(s);
-    expect(r.impactAfter).toBeCloseTo(60 - ENVIRONMENT.dailyRecovery);
-    expect(r.fine).toBeCloseTo((60 - ENVIRONMENT.dailyRecovery - 50) * ENVIRONMENT.finePerPoint);
+    const after = 60 - ENVIRONMENT.dailyRecovery - ENVIRONMENT.dailyRecoveryShare * 60;
+    expect(r.impactAfter).toBeCloseTo(after);
+    expect(r.fine).toBeCloseTo((after - 50) * ENVIRONMENT.finePerPoint);
+  });
+
+  it('a steady burying settles the impact instead of piling it up to the closure', () => {
+    const s = fresh();
+    for (let d = 0; d < 120; d++) {
+      deposit(s, LANDFILL_ID, 'waste', 1500);
+      closeDay(s);
+      s.phase = 'work';
+    }
+    const settled = (1500 * ENVIRONMENT.impactPerKgWaste - ENVIRONMENT.dailyRecovery) / ENVIRONMENT.dailyRecoveryShare;
+    expect(s.impact).toBeCloseTo(settled, 0);
+    expect(s.impact).toBeLessThan(ENVIRONMENT.fineThreshold);
   });
 
   it('bankruptcy below −500 €, closure at impact 100', () => {
