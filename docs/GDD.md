@@ -79,6 +79,8 @@ Une route départementale longe le site au sud. Les clients attendent sur le bas
 | Camion-benne | 500 – 1 200 kg | extension « Gravats de démolition » |
 | Camion porte-benne (benne déposée, § 4.3) | 150 – 400 kg | extension « Location de bennes de chantier » |
 
+**Conduite** : les véhicules accélèrent, ralentissent avant les virages et freinent jusqu'à l'arrêt. Leur cap suit la courbe de la route. Les roues tournent et les roues avant braquent. La caisse plonge au freinage et penche dans les virages. La remorque est articulée sur sa boule d'attelage : en marche avant, elle suit la voiture ; en marche arrière, le conducteur la garde dans l'axe.
+
 Jusqu'à **4 véhicules** attendent en file au portail. Si la file est pleine, le suivant arrive 10 minutes plus tard.
 
 ### 4.2 Le planning et les commandes (sur l'ordinateur)
@@ -203,6 +205,7 @@ Effet recherché : il vaut mieux vendre un peu de tout régulièrement que tout 
 ### 6.1 Décharge (enfouissement) — v0.1
 
 - C'est une fosse à côté du centre. On y jette les déchets ultimes.
+- Elle est entourée d'une rambarde, sauf une **ouverture de 6 m côté cour** : on peut y pousser les déchets au balai, au ras du sol. Un mur invisible empêche le joueur de tomber dans la fosse, mais les objets passent.
 - **Coût** : 0,08 €/kg, facturé au bilan.
 - **Capacité finie** (par ex. 20 tonnes au départ). Elle se remplit pour de bon. Une jauge est visible.
 - Chaque kg enfoui fait monter l'**impact environnemental** (§ 7).
@@ -302,11 +305,14 @@ Principe : chaque machine automatise une étape que le joueur a d'abord faite à
 | Attraper / porter | Clic gauche maintenu |
 | Lancer | Clic droit pendant qu'on porte un objet |
 | Faire tourner l'objet porté | Molette |
+| Sortir / ranger le grand balai | R |
 | Interagir (bureau, boutons) | E |
 | Debug | F3 |
 | Pause | Échap |
 
 **Le ressenti du port d'objet est crucial.** L'objet suit un point devant la caméra au moyen d'un ressort amorti (joint ou force), pas d'une téléportation. Plus un objet est lourd, plus il est lent à suivre et plus le joueur ralentit. Les objets de plus de 40 kg ne peuvent pas être portés (*hors v0.1* : il faudra un chariot ou une machine).
+
+**Le grand balai (R)** : une large tête (1,7 m) posée au sol devant le joueur pousse plusieurs objets à la fois, même lourds. Avec le balai en main, on ne peut ni attraper d'objet ni déplacer de benne, et on avance un peu moins vite. Il sert surtout à pousser un tas vers l'ouverture de la décharge. Les bennes de tri, dont le rebord est à 0,8 m, demandent toujours de lancer les objets.
 
 Un réticule au centre de l'écran affiche le nom de l'objet visé, sa masse et son matériau (une couleur de contour selon le matériau).
 
@@ -410,6 +416,11 @@ Chaque étape doit rester jouable et testable.
 - [x] Commandes facultatives de livraisons de ferraille (et de câbles) sur l'ordinateur
 - [x] Extensions choisies à la boutique (publicité, artisans, bennes de chantier, gravats, câbles) à la place de la réputation et des objectifs tirés au hasard
 - [x] HUD, ordinateur du bureau et bilan refaits autour de l'objectif
+
+**Retours après le premier test de la v0.1.2**
+- [x] Ouverture côté cour de la décharge, avec un mur invisible pour le joueur
+- [x] Grand balai (R) pour pousser plusieurs objets à la fois
+- [x] Conduite des véhicules : courbe de vitesse, cap lissé, roues qui tournent et braquent, suspension, remorque articulée
 
 ### v0.2 — Progression et élimination
 - Boutique du soir et premières machines : chariot, benne supplémentaire, aimant + convoyeur

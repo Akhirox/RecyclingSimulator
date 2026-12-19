@@ -9,13 +9,31 @@ import { boxGeo, scaleUV, surface } from '../render/textures';
  * edges, with wheel arches, glazing, lights, bumpers, mirrors… Front = +Z, origin at the center on the ground.
  * `bed` tips around its rear bottom edge; `hatch` swings up and back around its top rear edge.
  */
+/** A wheel: `pivot` turns around Y to steer, `spin` around X to roll. */
+export interface WheelRef {
+  pivot: THREE.Group;
+  spin: THREE.Group;
+  r: number;
+  front: boolean;
+}
+
 export interface VehicleModel {
   root: THREE.Group;
+  /** Everything but the wheels (and the trailer): pitches and rolls on its suspension. */
+  body: THREE.Group;
+  wheels: WheelRef[];
+  /** Distance between the front and rear axles (m), for the steering angle. */
+  wheelBase: number;
+  /** Car trailer: pivots at the tow ball (`hitchZ` in the root), its axle `axleDist` behind it. */
+  trailer?: { group: THREE.Group; hitchZ: number; axleDist: number };
   bed?: THREE.Group;
   hatch?: THREE.Group;
   /** Hook-lift truck: the client's container, sitting on the rear of the chassis. */
   cargo?: THREE.Group;
 }
+
+/** Wheels made while building a vehicle (collected by buildVehicle). */
+let built: { pivot: THREE.Group; spin: THREE.Group; r: number }[] = [];
 
 const T = () => WORLD.traffic;
 
@@ -98,7 +116,10 @@ function wheels(parent: THREE.Object3D, r: number, xs: number, zs: number[], wid
   const hubDark = flatMaterial(0x3a3d42, { roughness: 0.5, metalness: 0.5 });
   for (const z of zs) {
     for (const x of [-xs, xs]) {
-      const g = put(parent, new THREE.Group(), x, r, z);
+      const pivot = put(parent, new THREE.Group(), x, r, z);
+      const spin = put(pivot, new THREE.Group(), 0, 0, 0);
+      built.push({ pivot, spin, r });
+      const g = put(spin, new THREE.Group(), 0, 0, 0);
       g.rotation.z = Math.PI / 2;
       g.add(mesh(scaleUV(new THREE.CylinderGeometry(r, r, width, 28), 2 * Math.PI * r, width), tire));
       for (const sy of [-1, 1]) {
@@ -253,26 +274,66 @@ function truckFront(root: THREE.Object3D, L: number, W: number, cabColor: number
   return zr;
 }
 
+/**
+ * Builds a vehicle, then splits it for the animation: the wheels (steering pivot + rolling hub) come out of the body,
+ * which can then pitch and roll on its own; a car trailer stays a separate group hinged at the tow ball.
+ */
 export function buildVehicle(kind: VehicleKind): VehicleModel {
-  const k = T().kinds[kind];
+  built = [];
   const root = new THREE.Group();
+  const parts = buildParts(kind, root);
+  const trailerWheels = built.splice(0, parts.trailerWheelCount);
+  root.updateMatrixWorld(true);
+  const main = built;
+  for (const w of main) root.attach(w.pivot);
+  // Body: every other part, hinged at axle height so that it tips around its middle.
+  const body = new THREE.Group();
+  body.position.y = 0.55;
+  root.add(body);
+  root.updateMatrixWorld(true);
+  for (const c of [...root.children]) {
+    if (c === body || c === parts.trailer?.group || main.some((w) => w.pivot === c)) continue;
+    body.attach(c);
+  }
+  const zs = main.map((w) => w.pivot.position.z);
+  const front = Math.max(...zs), rear = Math.min(...zs);
+  const wheels: WheelRef[] = [
+    ...main.map((w) => ({ ...w, front: w.pivot.position.z > front - 0.1 })),
+    ...trailerWheels.map((w) => ({ ...w, front: false })),
+  ];
+  return { root, body, wheels, wheelBase: Math.max(1, front - rear), trailer: parts.trailer, bed: parts.bed, hatch: parts.hatch, cargo: parts.cargo };
+}
+
+interface Parts {
+  bed?: THREE.Group;
+  hatch?: THREE.Group;
+  cargo?: THREE.Group;
+  trailer?: VehicleModel['trailer'];
+  /** The trailer's wheels are the first ones built (they stay in the trailer). */
+  trailerWheelCount: number;
+}
+
+function buildParts(kind: VehicleKind, root: THREE.Group): Parts {
+  const k = T().kinds[kind];
   const L = k.length, W = k.width;
   switch (kind) {
     case 'car':
-      return { root, hatch: car(root, 0, true) };
+      return { hatch: car(root, 0, true), trailerWheelCount: 0 };
 
     case 'carTrailer': {
-      car(root, L / 2 - 2.1, false);
       const tl = 2.6, tw = 1.6;
       const steel = surface('paint', { color: T().trailerColor, roughness: 0.4, metalness: 0.6 });
       const d = dark();
-      // Tow ball and A-frame drawbar.
-      put(root, box(0.08, 0.08, 0.3, chrome()), 0, 0.45, L / 2 - 4.25);
-      for (const s of [-1, 1]) put(root, box(0.07, 0.07, 1.0, d), s * 0.25, 0.48, L / 2 - 4.75).rotation.y = -s * 0.25;
-      // Axle, wheels and mudguards.
-      wheels(root, 0.3, tw / 2 + 0.08, [-L / 2 + tl / 2], 0.2);
-      for (const s of [-1, 1]) put(root, box(0.26, 0.04, 0.8, d), s * (tw / 2 + 0.08), 0.66, -L / 2 + tl / 2);
-      const bed = put(root, new THREE.Group(), 0, 0.55, -L / 2);
+      // The trailer hangs on the tow ball: its group's origin is the hitch, everything else is relative to it.
+      const hitchZ = L / 2 - 4.25;
+      const tr = put(root, new THREE.Group(), 0, 0, hitchZ);
+      // A-frame drawbar.
+      for (const s of [-1, 1]) put(tr, box(0.07, 0.07, 1.0, d), s * 0.25, 0.48, -0.5).rotation.y = -s * 0.25;
+      // Axle, wheels and mudguards (built first: see trailerWheelCount).
+      const axleZ = -L / 2 + tl / 2 - hitchZ;
+      wheels(tr, 0.3, tw / 2 + 0.08, [axleZ], 0.2);
+      for (const s of [-1, 1]) put(tr, box(0.26, 0.04, 0.8, d), s * (tw / 2 + 0.08), 0.66, axleZ);
+      const bed = put(tr, new THREE.Group(), 0, 0.55, -L / 2 - hitchZ);
       put(bed, box(tw, 0.08, tl, steel), 0, 0.04, tl / 2);
       for (const x of [-tw / 2 + 0.03, tw / 2 - 0.03]) {
         put(bed, box(0.05, 0.4, tl, steel), x, 0.24, tl / 2);
@@ -282,7 +343,10 @@ export function buildVehicle(kind: VehicleKind): VehicleModel {
       put(bed, box(tw, 0.4, 0.05, steel), 0, 0.24, tl - 0.03);
       put(bed, box(tw, 0.4, 0.05, steel), 0, 0.24, 0.03);
       for (const s of [-1, 1]) put(bed, box(0.18, 0.1, 0.05, tail()), s * (tw / 2 - 0.15), 0.12, -0.01);
-      return { root, bed };
+      // The car, then its tow ball.
+      car(root, L / 2 - 2.1, false);
+      put(root, box(0.08, 0.08, 0.3, chrome()), 0, 0.45, hitchZ + 0.1);
+      return { bed, trailer: { group: tr, hitchZ, axleDist: -axleZ }, trailerWheelCount: 2 };
     }
 
     case 'van': {
@@ -313,7 +377,7 @@ export function buildVehicle(kind: VehicleKind): VehicleModel {
       put(hatch, box(W - 0.14, 1.75, 0.06, paint), 0, -0.88, -0.03);
       put(hatch, box(0.02, 1.7, 0.07, dark()), 0, -0.88, -0.035);
       for (const s of [-1, 1]) put(hatch, box(0.5, 0.36, 0.07, glass()), s * 0.45, -0.32, -0.04);
-      return { root, hatch };
+      return { hatch, trailerWheelCount: 0 };
     }
 
     case 'hookTruck': {
@@ -337,7 +401,7 @@ export function buildVehicle(kind: VehicleKind): VehicleModel {
       const cargo = buildContainerMesh();
       cargo.position.set(0, 0.95, -L / 2 + WORLD.dropPads.container.length / 2 + 0.2);
       root.add(cargo);
-      return { root, cargo };
+      return { cargo, trailerWheelCount: 0 };
     }
 
     case 'dumpTruck': {
@@ -360,7 +424,7 @@ export function buildVehicle(kind: VehicleKind): VehicleModel {
       put(bed, box(W, 0.95, 0.1, steel), 0, 0.55, 0.05);
       for (let i = 0; i < 3; i++) put(bed, box(W + 0.02, 0.06, 0.12, rib), 0, 0.25 + i * 0.3, 0.0);
       for (const x of [-0.5, 0.5]) put(bed, box(0.14, 0.16, bedLen, dark()), x, -0.06, bedLen / 2);
-      return { root, bed };
+      return { bed, trailerWheelCount: 0 };
     }
   }
 }

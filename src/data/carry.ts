@@ -43,3 +43,20 @@ export const SPAWN = {
   /** Debug "spawn a lot": number of random items. */
   debugLotSize: 15,
 };
+
+/** Push broom (GDD § 9): a wide head on the ground in front of the player, that pushes several items at once. */
+export const BROOM = {
+  /** Head size (m): width across, height, thickness. */
+  width: 1.7,
+  height: 0.28,
+  depth: 0.12,
+  /** Distance of the head in front of the player's center (m). */
+  reach: 1.25,
+  /** Player speed × this while sweeping (no sprint). */
+  speedFactor: 0.75,
+  /** The head eases towards its target at this rate (1/s) when the player turns, so a quick turn doesn't flick items away. */
+  turnRate: 9,
+  handleColor: 0xb88a52,
+  headColor: 0x2c6fb7,
+  bristleColor: 0x26292d,
+};

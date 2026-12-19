@@ -8,6 +8,7 @@ import { flatMaterial, signMaterial, contrastText } from '../render/materials';
 import { boxGeo, planeGeo, planarUV, scaleUV, surface, decalMaterial } from '../render/textures';
 import { addBushes, addTrees, seeded, type TreeSpot } from '../render/vegetation';
 import { fr } from '../i18n/fr';
+import { BARRIER_GROUPS } from '../physics/groups';
 import { buildProps } from './props';
 import { buildVehicle } from './vehicleModels';
 import { mergeStatic } from '../render/mergeStatic';
@@ -230,7 +231,19 @@ function buildLandfill(root: THREE.Object3D, physics: PhysicsWorld): void {
   side(p.x, p.z - p.d / 2 - r.thickness / 2, p.w, true);
   side(p.x, p.z + p.d / 2 + r.thickness / 2, p.w, true);
   side(p.x - p.w / 2 - r.thickness / 2, p.z, p.d + 0.2, false);
-  side(p.x + p.w / 2 + r.thickness / 2, p.z, p.d + 0.2, false);
+  // Yard side: rail stubs on both ends of the opening.
+  const ex = p.x + p.w / 2 + r.thickness / 2;
+  const stub = (p.d + 0.2 - p.opening) / 2;
+  for (const s of [-1, 1]) side(ex, p.z + s * (p.opening / 2 + stub / 2), stub, false);
+  // Opening: yellow-black edge painted on the slab, and a wall only the player bumps into.
+  const edge = new THREE.Mesh(boxGeo(0.3, 0.01, p.opening), hz);
+  edge.position.set(p.x + p.w / 2 + 0.15, 0.006, p.z);
+  edge.receiveShadow = true;
+  root.add(edge);
+  const R = physics.rapier;
+  physics.world.createCollider(
+    R.ColliderDesc.cuboid(0.05, p.playerBarrier / 2, p.opening / 2).setTranslation(ex, p.playerBarrier / 2, p.z).setCollisionGroups(BARRIER_GROUPS),
+  );
 
   // Sign facing +X (towards the hangar).
   const sw = 2.4, sh = 1.2, bottom = 1.8;

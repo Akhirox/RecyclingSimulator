@@ -18,6 +18,7 @@ import { LayoutTool } from './player/layoutTool';
 import { DropContainers } from './entities/dropContainers';
 import { Shelter } from './entities/shelter';
 import { Billboard } from './entities/billboard';
+import { Broom } from './player/broom';
 import { carryMinSpeedFactor } from './systems/shop';
 import { dropPile } from './entities/spawn';
 import { Hud } from './ui/hud';
@@ -124,12 +125,14 @@ async function bootstrap(): Promise<void> {
   };
 
   let fps = 60;
+  const broom = new Broom(physics, renderer.scene, player);
   const playing = () => input.isLocked && !screens.isOpen;
   const loop = new GameLoop({
     fixedUpdate(dt) {
       if (!playing()) return;
       player.fixedUpdate(dt);
       carry.fixedUpdate(dt);
+      broom.fixedUpdate(dt);
       physics.step();
       containers.fixedUpdate(dt);
       session.fixedUpdate(dt);
@@ -141,9 +144,15 @@ async function bootstrap(): Promise<void> {
       else player.frameUpdate(0);
       physics.syncMeshes();
       player.applyToCamera(renderer.camera, alpha);
-      if (isPlaying) layout.frameUpdate(state.phase === 'work' && !carry.heldItem);
+      // Broom (R): put away whatever is held; no grabbing or moving bins while sweeping.
+      if (isPlaying && !layout.isActive && input.wasPressed('KeyR')) {
+        if (!broom.active) commands.dispatch({ type: 'release', playerId: LOCAL_PLAYER_ID });
+        broom.toggle();
+      }
+      if (isPlaying && !broom.active) layout.frameUpdate(state.phase === 'work' && !carry.heldItem);
       else layout.cancel();
-      if (isPlaying && !layout.isActive) carry.frameUpdate(renderer.camera, frameDt);
+      if (isPlaying && !layout.isActive && !broom.active) carry.frameUpdate(renderer.camera, frameDt);
+      broom.frameUpdate(renderer.camera);
 
       const canUseOffice = isPlaying && state.phase === 'work' && !layout.isActive && nearOffice();
       hudBar.setPrompt(
@@ -186,7 +195,7 @@ async function bootstrap(): Promise<void> {
 
   if (import.meta.env.DEV) {
     (window as unknown as { __game: unknown }).__game = {
-      state, physics, player, input, renderer, items, carry, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, shelter, billboard,
+      state, physics, player, input, renderer, items, carry, broom, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, shelter, billboard,
     };
   }
 }

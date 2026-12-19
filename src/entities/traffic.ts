@@ -8,48 +8,87 @@ import type { Waypoint } from './routes';
 import { dropPile } from './spawn';
 import { driveOn, zoneRoute, padRoute, bayExit } from './routes';
 
+const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** A stretch of path driven in one gear: a polyline with its cumulative lengths. */
+interface Run {
+  xs: number[];
+  zs: number[];
+  cum: number[];
+  len: number;
+  reverse: boolean;
+}
+
 /**
- * Polyline path followed at constant speed; yaw follows the travel direction (backwards when reversing).
- * Consecutive segments in the same gear form a run: the vehicle eases in and out of each run and stops briefly
- * when it changes gear.
+ * Path driven like a vehicle: the waypoints are grouped into runs (one gear each); along a run the speed follows a
+ * profile (accelerate, slow down before tight turns, brake to the end of the run), and the heading follows the
+ * path's chord over the vehicle's length, eased in, so turns are smooth. A short stop at each gear change.
  */
 class Path {
-  private readonly segs: { ax: number; az: number; bx: number; bz: number; len: number; yaw: number; reverse: boolean; runStart: number; runEnd: number }[] = [];
-  private seg = 0;
-  private along = 0;
-  private prevYaw: number;
+  private readonly runs: Run[] = [];
+  private run = 0;
+  private s = 0;
+  private v = 0;
+  private yaw: number;
   private pause = 0;
 
   constructor(startX: number, startZ: number, startYaw: number, pts: Waypoint[]) {
-    this.prevYaw = startYaw;
-    let ax = startX, az = startZ, dist = 0;
+    this.yaw = startYaw;
+    let ax = startX, az = startZ;
+    let cur: Run | null = null;
     for (const p of pts) {
-      const dx = p.x - ax, dz = p.z - az;
-      const len = Math.hypot(dx, dz);
+      const len = Math.hypot(p.x - ax, p.z - az);
       if (len < 1e-3) continue;
-      const yaw = p.reverse ? Math.atan2(-dx, -dz) : Math.atan2(dx, dz);
-      const prev = this.segs[this.segs.length - 1];
-      const runStart = prev && prev.reverse === p.reverse ? prev.runStart : dist;
-      this.segs.push({ ax, az, bx: p.x, bz: p.z, len, yaw, reverse: p.reverse, runStart, runEnd: 0 });
-      dist += len;
+      if (!cur || cur.reverse !== p.reverse) {
+        cur = { xs: [ax], zs: [az], cum: [0], len: 0, reverse: p.reverse };
+        this.runs.push(cur);
+      }
+      cur.len += len;
+      cur.xs.push(p.x);
+      cur.zs.push(p.z);
+      cur.cum.push(cur.len);
       ax = p.x; az = p.z;
     }
-    // Run ends, backwards.
-    let end = dist;
-    for (let i = this.segs.length - 1; i >= 0; i--) {
-      const s = this.segs[i];
-      const next = this.segs[i + 1];
-      if (next && next.reverse !== s.reverse) end = next.runStart;
-      s.runEnd = end;
-    }
-    this.covered = 0;
   }
 
-  /** Distance covered since the start of the path. */
-  private covered: number;
-
   get done(): boolean {
-    return this.seg >= this.segs.length;
+    return this.run >= this.runs.length;
+  }
+
+  /** Point at distance `d` along run `r`, extended in a straight line past both ends. */
+  private point(r: Run, d: number, out: { x: number; z: number }): { x: number; z: number } {
+    const n = r.cum.length;
+    let i: number;
+    if (d <= 0) i = 0;
+    else if (d >= r.len) i = n - 2;
+    else {
+      let lo = 0, hi = n - 1;
+      while (hi - lo > 1) {
+        const m = (lo + hi) >> 1;
+        if (r.cum[m] <= d) lo = m; else hi = m;
+      }
+      i = lo;
+    }
+    const seg = r.cum[i + 1] - r.cum[i];
+    const k = (d - r.cum[i]) / seg;
+    out.x = r.xs[i] + (r.xs[i + 1] - r.xs[i]) * k;
+    out.z = r.zs[i] + (r.zs[i + 1] - r.zs[i]) * k;
+    return out;
+  }
+
+  /** Direction of travel at `d` (radians, atan2(dx, dz)) from the chord around it. */
+  private heading(r: Run, d: number): number {
+    const h = WORLD.traffic.headingChordM / 2;
+    const a = this.point(r, d - h, _pa), b = this.point(r, d + h, _pb);
+    return Math.atan2(b.x - a.x, b.z - a.z);
+  }
+
+  /** Speed allowed at `d`: limited by the curvature there. */
+  private turnSpeed(r: Run, d: number, vmax: number): number {
+    const t = WORLD.traffic, h = t.headingChordM / 2;
+    const dh = Math.abs(wrapAngle(this.heading(r, d + h) - this.heading(r, d - h)));
+    const k = dh / (2 * h);
+    return k < 1e-4 ? vmax : Math.min(vmax, Math.sqrt(t.lateralAccel / k));
   }
 
   /** Advances and writes the pose. */
@@ -60,43 +99,54 @@ class Path {
       this.pause -= dt;
       return;
     }
-    let s = this.segs[this.seg];
-    const toEnd = s.runEnd - this.covered, fromStart = this.covered - s.runStart;
-    const ease = Math.min(1, 0.2 + toEnd / 5, 0.3 + fromStart / 4);
-    const step = (s.reverse ? t.reverseSpeed : t.speed) * ease * dt;
-    this.along += step;
-    this.covered += step;
-    while (this.along >= s.len) {
-      this.along -= s.len;
-      this.prevYaw = s.yaw;
-      this.seg++;
-      if (this.done) {
-        o.position.set(s.bx, 0, s.bz);
-        o.rotation.y = s.yaw;
-        return;
-      }
-      const next = this.segs[this.seg];
-      if (next.reverse !== s.reverse) {
-        // Gear change: stop exactly at the corner, then wait.
-        this.covered -= this.along;
-        this.along = 0;
-        this.pause = t.gearPauseS;
-        s = next;
-        break;
-      }
-      s = next;
+    const r = this.runs[this.run];
+    const vmax = r.reverse ? t.reverseSpeed : t.speed;
+    // Target speed: the tightest of the turns ahead (reachable by braking), and stopping at the run's end.
+    let target = Math.min(vmax, Math.sqrt(2 * t.decel * Math.max(0, r.len - this.s)));
+    const look = (this.v * this.v) / (2 * t.decel) + 2;
+    for (let ahead = 0; ahead <= look; ahead += 1) {
+      if (this.s + ahead > r.len) break;
+      const vc = this.turnSpeed(r, this.s + ahead, vmax);
+      target = Math.min(target, Math.sqrt(vc * vc + 2 * t.decel * ahead));
     }
-    const k = this.along / s.len;
-    o.position.set(s.ax + (s.bx - s.ax) * k, 0, s.az + (s.bz - s.az) * k);
-    o.rotation.y = lerpAngle(this.prevYaw, s.yaw, Math.min(1, this.along / t.yawBlendM));
+    target = Math.max(target, t.minSpeed);
+    this.v += Math.max(-t.decel * 1.5 * dt, Math.min(t.accel * dt, target - this.v));
+    const ds = this.v * dt;
+    this.s += ds;
+    if (this.s >= r.len) {
+      this.point(r, r.len, _pa);
+      o.position.set(_pa.x, 0, _pa.z);
+      this.run++;
+      this.s = 0;
+      this.v = 0;
+      if (!this.done) this.pause = t.gearPauseS;
+      return;
+    }
+    this.point(r, this.s, _pa);
+    o.position.set(_pa.x, 0, _pa.z);
+    const want = this.heading(r, this.s) + (r.reverse ? Math.PI : 0);
+    this.yaw += wrapAngle(want - this.yaw) * Math.min(1, ds / t.yawRelaxM);
+    o.rotation.y = this.yaw;
   }
 }
 
-function lerpAngle(a: number, b: number, k: number): number {
-  let d = b - a;
-  while (d > Math.PI) d -= 2 * Math.PI;
-  while (d < -Math.PI) d += 2 * Math.PI;
-  return a + d * k;
+const _pa = { x: 0, z: 0 }, _pb = { x: 0, z: 0 };
+
+/** What the animation remembers from the last frame: speed, suspension, steering, trailer. */
+interface Dyn {
+  x: number;
+  z: number;
+  yaw: number;
+  v: number;
+  pitch: number;
+  pitchV: number;
+  roll: number;
+  rollV: number;
+  steer: number;
+  /** Trailer heading relative to the vehicle, and its axle in the world. */
+  trailer: number;
+  ax: number;
+  az: number;
 }
 
 type VState = 'queue' | 'entering' | 'opening' | 'dumping' | 'closing' | 'leaving' | 'dropping' | 'waitingPad' | 'loading';
@@ -119,6 +169,8 @@ interface Vehicle {
   pickup?: boolean;
   onDropped?: () => void;
   box?: THREE.Group;
+  /** Animation state, from the previous frame (null until the first frame). */
+  dyn: Dyn | null;
 }
 
 /**
@@ -143,7 +195,7 @@ export class Traffic {
     model.root.position.set(t.spawnX, 0, t.inLaneZ);
     model.root.rotation.y = -Math.PI / 2;
     this.scene.add(model.root);
-    this.vehicles.set(id, { id, kind, model, state: 'queue', path: null, items: [], t: 0, dumpTimer: 0, onDone: null, fromYard: false });
+    this.vehicles.set(id, { id, kind, model, state: 'queue', path: null, items: [], t: 0, dumpTimer: 0, onDone: null, fromYard: false, dyn: null });
     this.queue.push(id);
   }
 
@@ -203,7 +255,7 @@ export class Traffic {
     this.scene.add(model.root);
     const v: Vehicle = {
       id, kind: 'hookTruck', model, state: 'entering', items: [], t: 0, dumpTimer: 0, onDone: null, fromYard: false,
-      pad, pickup: true,
+      pad, pickup: true, dyn: null,
       path: new Path(x0, t.overtakeZ, -Math.PI / 2, this.padApproach(x0 + 6, true, pad, 'hookTruck')),
     };
     this.vehicles.set(id, v);
@@ -281,7 +333,65 @@ export class Traffic {
           this.animateContainer(v, Math.min(v.t / WORLD.dropPads.dropS, 1));
           break;
       }
+      if (this.vehicles.has(v.id)) this.animate(v, dt);
     }
+  }
+
+  /**
+   * From how the vehicle moved this frame: the wheels roll, the front ones steer into the turn, the body dips when
+   * braking and leans out of turns (damped springs), the trailer follows its tow ball.
+   */
+  private animate(v: Vehicle, dt: number): void {
+    const t = WORLD.traffic;
+    const m = v.model, o = m.root, p = o.position;
+    const d = v.dyn;
+    if (!d) {
+      const ty = o.rotation.y, back = (m.trailer?.hitchZ ?? 0) - (m.trailer?.axleDist ?? 0);
+      v.dyn = {
+        x: p.x, z: p.z, yaw: ty, v: 0, pitch: 0, pitchV: 0, roll: 0, rollV: 0, steer: 0,
+        trailer: 0, ax: p.x + Math.sin(ty) * back, az: p.z + Math.cos(ty) * back,
+      };
+      return;
+    }
+    if (dt <= 0) return;
+    const yaw = o.rotation.y;
+    const ds = (p.x - d.x) * Math.sin(yaw) + (p.z - d.z) * Math.cos(yaw);
+    const dyaw = wrapAngle(yaw - d.yaw);
+    const vel = ds / dt;
+    const accel = (vel - d.v) / dt;
+    d.x = p.x; d.z = p.z; d.yaw = yaw; d.v = vel;
+
+    for (const w of m.wheels) w.spin.rotation.x += ds / w.r;
+    // Bicycle model: tan(steer) = wheelbase × yaw change per distance driven.
+    if (Math.abs(ds) > 1e-4) {
+      const want = THREE.MathUtils.clamp(Math.atan((m.wheelBase * dyaw) / ds), -t.maxSteer, t.maxSteer);
+      d.steer += (want - d.steer) * Math.min(1, t.steerRate * dt);
+    }
+    for (const w of m.wheels) if (w.front) w.pivot.rotation.y = d.steer;
+
+    // Suspension: nose down when braking, lean out of the turn.
+    const tilt = t.maxTilt;
+    const pitchTo = THREE.MathUtils.clamp(-accel * t.pitchPerAccel, -tilt, tilt);
+    const rollTo = THREE.MathUtils.clamp(vel * (dyaw / dt) * t.rollPerAccel, -tilt, tilt);
+    d.pitchV += ((pitchTo - d.pitch) * t.springK - d.pitchV * t.springDamp) * dt;
+    d.pitch += d.pitchV * dt;
+    d.rollV += ((rollTo - d.roll) * t.springK - d.rollV * t.springDamp) * dt;
+    d.roll += d.rollV * dt;
+    m.body.rotation.set(d.pitch, 0, d.roll);
+
+    // Trailer: going forward, its axle is dragged behind the tow ball; reversing, the driver keeps it straight.
+    const tr = m.trailer;
+    if (!tr) return;
+    const hx = p.x + Math.sin(yaw) * tr.hitchZ, hz = p.z + Math.cos(yaw) * tr.hitchZ;
+    if (ds >= 0) {
+      const heading = Math.atan2(hx - d.ax, hz - d.az);
+      d.trailer = THREE.MathUtils.clamp(wrapAngle(heading - yaw), -1.2, 1.2);
+    } else {
+      d.trailer *= Math.exp(ds * 1.2);
+    }
+    d.ax = hx - Math.sin(yaw + d.trailer) * tr.axleDist;
+    d.az = hz - Math.cos(yaw + d.trailer) * tr.axleDist;
+    tr.group.rotation.y = d.trailer;
   }
 
   /** End of day: whatever is still in a vehicle in the yard is dropped at once, every vehicle disappears. */

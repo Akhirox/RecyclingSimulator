@@ -2,6 +2,21 @@
 
 ## [Non publié] — v0.1 en cours
 
+### Décharge ouverte, grand balai, conduite des véhicules (retour testeur)
+- **Ouverture de la décharge** : la rambarde côté cour laisse une ouverture de 6 m, marquée d'une bande jaune et noire au sol. Les objets y passent (au balai ou au lancer). Un mur invisible arrête le joueur.
+- **Grand balai (touche R)** : une tête de 1,7 m posée au sol devant le joueur pousse plusieurs objets d'un coup. Elle ne touche que les objets, jamais le joueur. On le sort et on le range avec R. Avec le balai en main, on ne peut ni attraper ni déplacer de bennes, et on marche à 75 % de sa vitesse.
+- **Conduite des véhicules** :
+  - accélération et freinage progressifs, ralentissement avant les virages (vitesse limitée par l'accélération latérale), arrêt en douceur ;
+  - cap qui suit la courbe de la route, sans à-coups ;
+  - roues qui tournent selon la distance parcourue, roues avant qui braquent selon le virage ;
+  - caisse sur suspension : elle plonge au freinage, se cabre à l'accélération et penche dans les virages (ressorts amortis) ;
+  - remorque articulée sur la boule d'attelage, qui suit la voiture dans les virages.
+
+### Décisions (balai, véhicules)
+- Le balai ne pousse que dans la cour, au sol : il ne peut pas monter les objets dans les bennes de tri, qui gardent le geste du lancer. Il est disponible dès le départ (pas d'achat).
+- Le balai est un corps cinématique : il pousse même les objets lourds. Quand le joueur tourne vite, la tête suit avec un léger retard, pour ne pas projeter les objets.
+- En marche arrière, la remorque est ramenée dans l'axe de la voiture, comme le ferait un conducteur qui contre-braque. Elle arrive donc droite au quai de déchargement.
+
 ### Nouvelle boucle : « tout traiter avant la fermeture » (retour testeur)
 - **Plus rien à accepter ni à refuser.** Chaque matin, le planning du jour est tiré : 6 clients au départ, répartis entre 8 h et 16 h 30, moins nombreux à midi. Le premier arrive dès l'ouverture. Chacun paie son droit d'entrée en arrivant et attend son tour au portail (4 au maximum ; si la file est pleine, le suivant arrive 10 min plus tard).
 - **Objectif du jour** : tous les véhicules prévus sont venus et il ne reste plus rien sur le site (ni au sol, ni dans une benne déposée). Un message l'annonce, puis on peut fermer le centre au bureau. Fermer est possible dès que tous les véhicules sont venus, même s'il reste des déchets (le bureau prévient alors du coût).

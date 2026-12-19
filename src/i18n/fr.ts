@@ -12,6 +12,7 @@ export const fr = {
     ['Clic gauche maintenu', 'Attraper / porter'],
     ['Clic droit maintenu', 'Charger et lancer l\'objet porté'],
     ['Molette', 'Tourner l\'objet porté'],
+    ['R', 'Sortir / ranger le grand balai (pousser plusieurs objets)'],
     ['E', 'Ordinateur du bureau'],
     ['F', 'Déplacer une benne (en la regardant)'],
     ['Tab', 'Tablette (une fois achetée)'],

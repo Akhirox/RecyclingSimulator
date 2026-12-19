@@ -97,6 +97,12 @@ export const WORLD = {
     x: -17, z: -10, w: 8, d: 9, depth: 2.5,
     floorColor: 0x5b4a3a,
     rail: { height: 1.25, thickness: 0.1, color: 0xd9a21b },
+    /**
+     * Opening in the rail on the yard side (+X), centered: items can be pushed or thrown in at ground level,
+     * an invisible wall (player only) keeps the player from falling in.
+     */
+    opening: 6,
+    playerBarrier: 1.6,
   },
 
   /** Two gates in the south fence: in at the east, out at the west (one-way loop). */
@@ -134,8 +140,16 @@ export const WORLD = {
     speed: 7, reverseSpeed: 3.2, queueSpeed: 9,
     /** Stop (s) when switching between forward and reverse. */
     gearPauseS: 0.5,
-    /** Yaw blend length at path corners (m). */
-    yawBlendM: 1.2,
+    /** Driving (m/s²): acceleration, braking, and the sideways acceleration allowed in a turn (sets the turn speed). */
+    accel: 2.2, decel: 2.8, lateralAccel: 2.2,
+    /** Crawl speed (m/s) at the very end of a run, so the vehicle reaches its stop. */
+    minSpeed: 0.5,
+    /** The heading follows the path's chord over this length (m), then eases in over `yawRelaxM` of travel. */
+    headingChordM: 2.4, yawRelaxM: 0.7,
+    /** Suspension: body pitch (rad per m/s² of acceleration) and roll (rad per m/s² sideways), spring and damping. */
+    pitchPerAccel: 0.01, rollPerAccel: 0.011, maxTilt: 0.032, springK: 60, springDamp: 9,
+    /** Steering: the front wheels' max angle (rad), and how fast they turn (1/s). */
+    maxSteer: 0.6, steerRate: 7,
     /** A vehicle leaving keeps the site "busy" until it is west of this x (past the bays it could block). */
     clearX: -6,
     openS: 1.1,
