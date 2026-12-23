@@ -408,6 +408,7 @@ export class RobotSystem {
 
   /** Per rendered frame: the arm, the wheels, the eyes, the bubbles and the garage. */
   frameUpdate(dt: number): void {
+    const pp = this.playerPos();
     for (const b of this.bots.values()) {
       this.pose(b, dt);
       const st = this.status(b), v = b.view;
@@ -424,7 +425,7 @@ export class RobotSystem {
         v.job.emissive.setHex(jc);
       }
       b.badge.update(b.p, Math.abs(b.speed), this.time, b.duck);
-      b.bubble.update(b.x, 2.05 - DUCK_M * b.duck, b.z, dt);
+      b.bubble.update(b.x, 2.05 - DUCK_M * b.duck, b.z, dt, Math.hypot(b.x - pp.x, b.z - pp.z));
     }
     this.garage.update(dt, [...this.bots.values()].sort((a, b) => a.slot - b.slot).map((b) => ({
       name: b.p.name, status: fr.robots.status[this.status(b)], parked: b.parked, open: b.task === 'arrive' ? Math.min(1, b.t / ROBOT.garage.shutterS + (b.x > ROBOT.garage.parkX + 0.05 ? 1 : 0)) : 1,

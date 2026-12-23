@@ -47,12 +47,14 @@ export class RobotBubble {
     this.texture.needsUpdate = true;
   }
 
-  update(x: number, y: number, z: number, dt: number): void {
+  /** `dist`: to the player (m). Up close, the bubble shrinks instead of filling the view. */
+  update(x: number, y: number, z: number, dt: number, dist: number): void {
     this.t += dt;
     const left = this.secs - this.t;
     this.sprite.visible = left > 0;
     if (left <= 0) return;
-    const pop = Math.min(1, this.t / 0.18), k = 0.6 + 0.4 * pop + 0.12 * Math.sin(pop * Math.PI);
+    const pop = Math.min(1, this.t / 0.18), near = Math.min(1, Math.max(0.25, dist / 4));
+    const k = near * (0.6 + 0.4 * pop + 0.12 * Math.sin(pop * Math.PI));
     this.sprite.position.set(x, y, z);
     this.sprite.scale.set(1.05 * k, (1.05 * k * H) / W, 1);
     this.sprite.material.opacity = Math.min(1, left / 0.35);

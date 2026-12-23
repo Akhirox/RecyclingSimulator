@@ -772,7 +772,7 @@ Chaque étape doit rester jouable et testable.
 ### v0.2 — Progression et élimination
 - ~~Boutique du soir et premières machines : chariot, benne supplémentaire, aimant + convoyeur~~ (aimant et convoyeur livrés avec la ligne de tri)
 - ~~Bennes déplaçables~~ (livré en v0.1.1)
-- ~~Boutique du soir avec les premières améliorations (§ 8.4)~~ (livrée : tablette, bennes agrandies, benne supplémentaire, zone agrandie, diable, préau, emplacement P3 ; la publicité est devenue une extension)
+- ~~Boutique du soir avec les premières améliorations (§ 8.4)~~ (livrée : tablette, bennes agrandies, benne supplémentaire, zone agrandie, diable, préau (retiré depuis), emplacement P3 ; la publicité est devenue une extension)
 - [x] Contrats sur plusieurs jours (§ 4.4)
 - [x] Progression du robot joueur : expérience, modules, défis, note du jour, premiers pas (§ 3.5, 3.6, 9.1)
 - [x] Astuces au bon moment et carnet de bord (§ 3.5), mode dev (§ 9.2)

@@ -11,6 +11,7 @@
 - **Broyeur** : les robots y portent les objets mixtes, puis trient les morceaux.
 - **Plus fiables** : passage entre deux bennes et sous les tapis, file d'attente aux bennes, contournement du joueur, secours s'ils sont bloqués.
 - **Mesuré** (objets triés en 180 s, 3 tirages) : 1 robot 11 à 13 au lieu de 12 à 13, 3 robots 35 à 36 au lieu de 30 à 33, 6 robots 65 à 68 au lieu de 28 à 39.
+- **Bulles** : elles rapetissent quand on est tout près, au lieu de remplir l'écran.
 - **Anciennes sauvegardes converties** : chaque borne devient un robot, avec son nom, son niveau et ses améliorations.
 
 ### Décisions (robots)
