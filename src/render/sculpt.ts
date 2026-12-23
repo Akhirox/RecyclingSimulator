@@ -149,7 +149,7 @@ export function sculptMaterial(): THREE.MeshStandardMaterial {
         vec2 duv = on.y > max(on.x, on.z) ? vObjP.xz : (on.x > on.z ? vObjP.zy : vObjP.xy);
         vec4 big = texture2D(detailTex, duv * ${SCULPT.detailScale.toFixed(3)});
         float fine = texture2D(detailTex, duv * ${SCULPT.grainScale.toFixed(3)}).r - 0.5;
-        float blotch = big.g - 0.5;
+        float blotch = (big.g - 0.5) * (0.3 + 0.7 * vSurf.x);
         float wear = max(vSurf.w, 0.0), grime = max(-vSurf.w, 0.0);
         diffuseColor.rgb *= 1.0 + fine * ${SCULPT.grain.toFixed(3)} * (1.0 + grime) + blotch * (${SCULPT.blotch.toFixed(3)} + grime * 0.6);
         float chip = wear > 0.0 ? smoothstep(0.0, 0.05, big.b - (1.0 - wear * 0.2)) : 0.0;

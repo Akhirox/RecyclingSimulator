@@ -249,6 +249,17 @@ export function extrude(outline: V2[] | THREE.Shape, depth: number, bevel = 0.01
   return creased(g, steps > 1 ? 40 : 30);
 }
 
+/** Flat plate given by its corners (convex, any plane), `t` thick around that plane: windows, pillars, brackets. */
+export function plate(corners: V3[], t: number): THREE.BufferGeometry {
+  const c = corners.map((p) => new THREE.Vector3(...p));
+  const n = c[1].clone().sub(c[0]).cross(c[2].clone().sub(c[0])).setLength(t / 2);
+  const pos: number[] = [], idx: number[] = [], k = c.length;
+  for (const s of [1, -1]) for (const p of c) pos.push(p.x + n.x * s, p.y + n.y * s, p.z + n.z * s);
+  for (let i = 1; i < k - 1; i++) idx.push(0, i, i + 1, k, k + i + 1, k + i);
+  for (let i = 0; i < k; i++) { const j = (i + 1) % k; idx.push(i, k + i, k + j, i, k + j, j); }
+  return creased(geometry(pos, null, idx), 1);
+}
+
 /** Thin sheet in the XZ plane, `fn` giving the position of each grid point (u, v ∈ −0.5..0.5). Faceted by default. */
 export function sheet(nx: number, nz: number, thick: number, fn: (u: number, v: number) => V3, creaseDeg = 0): THREE.BufferGeometry {
   const pos: number[] = [], idx: number[] = [];
