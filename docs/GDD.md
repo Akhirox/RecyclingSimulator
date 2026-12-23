@@ -62,7 +62,6 @@ Le centre a des **charges quotidiennes** (électricité, assurance, location du 
 Le joueur organise son espace comme il veut : il regarde une benne de tri, appuie sur **F**, puis la benne suit son regard sur une grille de 0,5 m. La molette la tourne d'un quart de tour, et un clic la pose si son empreinte au sol est verte. Le clic droit ou F annule.
 - Les bennes sont **semi-enterrées**, comme dans une vraie déchetterie : la benne est dans une fosse bordée de béton, et son rebord arrive à 0,8 m du sol. Le matériau est peint sur ses deux grands côtés, sans panneau. Une barrière invisible empêche le joueur de sauter dedans (il ne pourrait pas en ressortir), mais les objets la traversent. La fosse suit la benne quand on la déplace.
 - On ne peut rien poser sur les zones réservées : chemin des véhicules, zone de déchargement, emplacements des bennes déposées, abords de la décharge et du bureau. La **décharge ne bouge pas**.
-- Le **préau** n'existe plus au départ : c'est une construction à acheter (§ 8.4).
 - Le **bureau** est une cabane où l'on entre. L'écran du PC affiche en direct l'heure, la caisse et les clients qui attendent ; cliquer dessus (ou E) ouvre l'interface en grand.
 
 ### 3.5 Premiers pas
@@ -350,7 +349,6 @@ La boutique (section « Équipement ») s'ouvre le soir après le bilan, et auss
 | Benne supplémentaire (à placer) | Une deuxième benne pour un matériau, ou une benne « tri plus tard » | Le manque de place |
 | Zone de déchargement agrandie | Seuil de saturation à 700 kg | Les clients qui attendent |
 | Diable / chariot | Porter les objets lourds plus vite | La lenteur avec la poutrelle |
-| Préau (à placer) | Un toit au-dessus d'une zone de tri, puis la pluie en v0.3 | Trier sous la pluie |
 | Emplacement de dépose supplémentaire (après la location de bennes) | 3e porte-benne en même temps | Les porte-bennes qui attendent un emplacement |
 
 ### 8.5 Ligne de tri automatique (livrée)
@@ -392,7 +390,7 @@ Achat à la boutique (onglet « Ligne de tri »). **Les pièces achetées vont d
 | Faire tourner l'objet porté | Molette |
 | Sortir / ranger le grand balai (clic gauche maintenu : au sol) | R |
 | Interagir (bureau, boutons), régler une trieuse optique | E |
-| Déplacer une benne, le préau ou une machine | F |
+| Déplacer une benne ou une machine | F |
 | Sortir une machine de l'inventaire pour la poser | 1 à 6 |
 | En posant une machine : l'inverser | G |
 | Ranger la machine visée dans l'inventaire | X |
@@ -404,6 +402,8 @@ Achat à la boutique (onglet « Ligne de tri »). **Les pièces achetées vont d
 | Outils du mode dev | F2 |
 | Debug | F3 |
 | Pause, ou fermer le menu ouvert (ordinateur, boutique) | Échap |
+
+**La journée continue pendant que les menus sont ouverts** (ordinateur, tablette, boutique de jour, robot, carnet, outils) : les clients arrivent, les machines tournent, et la fenêtre se met à jour. Seul Échap, sans menu ouvert, met en pause. La touche qui ouvre un menu le ferme aussi.
 
 **Le ressenti du port d'objet est crucial.** L'objet suit un point devant la caméra au moyen d'un ressort amorti (joint ou force), pas d'une téléportation. Plus un objet est lourd, plus il est lent à suivre et plus le joueur ralentit. Les objets de plus de 40 kg ne peuvent pas être portés (*hors v0.1* : il faudra un chariot ou une machine).
 
@@ -417,7 +417,7 @@ Un réticule au centre de l'écran affiche le nom de l'objet visé, sa masse et 
 
 ### 9.1 Mon robot : expérience, modules, défis (touche C)
 
-- **Expérience** : chaque bon tri à la main rapporte (1,5 + 0,08 par kg), multiplié par la série (+5 % par tri, jusqu'à ×2), avec un bonus pour les lancers de plus de 5 m et +25 % depuis l'abri du préau. Le reste du travail compte aussi un peu (clients servis, ventes, journée réussie), pour qu'un centre automatisé fasse encore progresser le joueur.
+- **Expérience** : chaque bon tri à la main rapporte (1,5 + 0,08 par kg), multiplié par la série (+5 % par tri, jusqu'à ×2), avec un bonus pour les lancers de plus de 5 m. Le reste du travail compte aussi un peu (clients servis, ventes, journée réussie), pour qu'un centre automatisé fasse encore progresser le joueur.
 - **Série** : deux bons tris à moins de 8 s d'écart s'enchaînent. Tous les 10, une prime en argent (2 à 10 €). Une erreur remet la série à zéro.
 - **Un niveau = un module à installer**, au choix parmi 9, sur 3 niveaux chacun :
 
@@ -513,7 +513,7 @@ Les deux chemins se valent sur 30 jours : les robots arrivent plus tôt et coût
 - **Réglage** : E sur la borne ou sur le robot choisit ce qu'il ramasse : **tout**, les **métaux** ou le **tout-venant**. On peut ainsi se partager le travail entre robots, ou avec le joueur.
 - **Après la ligne : les trappes de débord.** E sur le plateau de réception ouvre ses trappes, au bout de ses deux parois latérales. Quand la ligne est pleine (l'entonnoir déborde), le plateau ne s'arrête plus : sur ses derniers 1,8 m, un détecteur pousse les **métaux** vers une trappe et les fait tomber au sol à côté, où les robots les prennent. Le tout-venant se regroupe au milieu et continue vers la ligne, qui l'emmène à la décharge. Les trappes s'ouvrent du côté où une borne de robot est à moins de 12 m (chaque borne compte pour la trappe la plus proche), ou des deux côtés s'il n'y en a aucune. La ligne garde la priorité : les trappes ne servent que quand elle est pleine. Mesuré à lots identiques (3 tirages, 4 minutes, plateau toujours chargé, deux robots à côté d'une trappe) : 180 à 231 objets traités trappes ouvertes, contre 95 à 107 trappes fermées. Le gain vient surtout du plateau qui ne s'arrête plus.
 - **Limites** : il ne prend rien sur une machine (sauf, par-dessus le bord, ce qui est posé sur le fond d'un plateau de réception arrêté), ni dans une benne, ni sur les emplacements des bennes déposées, ni sur le passage des véhicules. Si une benne est pleine, il laisse ces objets et l'écran de sa borne affiche « Bennes pleines ». À la fermeture, il lâche ce qu'il porte et rentre.
-- **Déplacement** : il calcule son chemin sur une grille de la cour (bennes, machines, poteaux du préau, décharge, passage des véhicules). Il ne prend que les objets qu'il peut porter jusqu'à une benne ou à la décharge par un chemin libre : une ligne peut couper la cour en deux. Il attend le joueur qui lui barre la route, contourne un autre robot arrêté sur son chemin, et passe au travers des objets au sol au lieu de les pousser. Deux robots ne vont pas chercher au même endroit d'un tas.
+- **Déplacement** : il calcule son chemin sur une grille de la cour (bennes, machines, décharge, passage des véhicules). Il ne prend que les objets qu'il peut porter jusqu'à une benne ou à la décharge par un chemin libre : une ligne peut couper la cour en deux. Il attend le joueur qui lui barre la route, contourne un autre robot arrêté sur son chemin, et passe au travers des objets au sol au lieu de les pousser. Deux robots ne vont pas chercher au même endroit d'un tas.
 - **Écran de la borne** : numéro du robot (R-01…), ce qu'il fait, son réglage, les objets et les kilos triés dans la journée. Le viseur sur la borne ou le robot affiche les mêmes informations.
 - **Son** : moteur électrique dont le sifflement suit la vitesse, servomoteur du bras et clic de la pince.
 
@@ -521,7 +521,7 @@ Les deux chemins se valent sur 30 jours : les robots arrivent plus tôt et coût
 
 Quand les machines font tourner le centre, le joueur l'agrandit et dirige son équipe.
 
-- **Quai n° 2** (3 500 €, après « pros ») : une deuxième zone de déchargement à l'est de la cour, +3 clients par jour. Deux véhicules déchargent en même temps ; chacun va au quai le moins encombré. Les véhicules réservent leur trajet et ne se croisent jamais au même endroit. Les bennes gênantes sont déplacées ; une machine ou le préau doit être déplacé avant l'achat. Le plateau de réception s'y pose aussi.
+- **Quai n° 2** (3 500 €, après « pros ») : une deuxième zone de déchargement à l'est de la cour, +3 clients par jour. Deux véhicules déchargent en même temps ; chacun va au quai le moins encombré. Les véhicules réservent leur trajet et ne se croisent jamais au même endroit. Les bennes gênantes sont déplacées ; une machine doit être déplacé avant l'achat. Le plateau de réception s'y pose aussi.
 - **Benne tout-venant** : livrée avec le quai 2 (1 000 kg). Son évacuation coûte 0,12 €/kg, mais ne remplit pas la décharge et n'ajoute pas d'impact.
 - **Équipe** : chaque robot a un numéro, un nom modifiable et de l'expérience, gagnée en triant (8 niveaux). Chaque niveau donne droit à une amélioration payante : moteurs, panier, bras renforcé, antenne ou télescope. Il y en a plus que de niveaux : il faut choisir. Le joueur règle le filtre et le poste de chaque robot, le matériau à ramasser en premier et la cadence de l'équipe (normale, turbo, éco). Un fanion affiche le nom et le niveau. Ranger une borne garde la progression.
 - **Contrat de collecte** (1 200 €, après « pros ») : un camion vient quand une benne atteint 85 % et vend celles remplies à au moins 50 %, contre 10 % du prix. Il peut être suspendu.

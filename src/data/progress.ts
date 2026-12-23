@@ -65,8 +65,6 @@ export const XP = {
   /** Throws landing right from at least this far (m): this much XP per meter. */
   longThrowM: 5,
   longThrowPerM: 0.4,
-  /** Sorting from under the shelter. */
-  shelterFactor: 1.25,
   /** Composite item broken by the player (its pieces are then sorted as usual), and in a single hit. */
   breakItem: 3,
   cleanBreak: 3,

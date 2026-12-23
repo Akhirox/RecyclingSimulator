@@ -109,7 +109,6 @@ export interface HandSort {
   combo: number;
   /** How far it was thrown from (m), 0 if dropped. */
   throwM: number;
-  sheltered: boolean;
 }
 
 export interface HandSortReward {
@@ -130,7 +129,7 @@ export function rewardHandSort(state: GameState, s: HandSort): HandSortReward {
   L.handSorted++;
   L.combo = Math.max(L.combo, s.combo);
   const longThrow = s.throwM >= XP.longThrowM;
-  const factor = Math.min(XP.comboMax, 1 + XP.comboStep * (s.combo - 1)) * (s.sheltered ? XP.shelterFactor : 1);
+  const factor = Math.min(XP.comboMax, 1 + XP.comboStep * (s.combo - 1));
   const xp = addXp(state, (XP.itemBase + XP.itemPerKg * s.kg + (longThrow ? XP.longThrowPerM * s.throwM : 0)) * factor);
   let comboEur = 0;
   if (s.combo > 0 && s.combo % COMBO.every === 0) {

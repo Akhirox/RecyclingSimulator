@@ -1,5 +1,10 @@
 import { MouseFilter } from './mouseFilter';
 
+/** How long the pointer is asked for again by itself (ms). */
+const CAPTURE_RETRY_MS = 2500;
+
+const isField = (t: EventTarget | null) => t instanceof HTMLInputElement && t.type !== 'range';
+
 /**
  * Keyboard + mouse input. Keys are tracked by `KeyboardEvent.code` (physical position),
  * so ZQSD on AZERTY and WASD on QWERTY both map to KeyW/KeyA/KeyS/KeyD.
@@ -15,12 +20,17 @@ export class Input {
   private mouseDy = 0;
   readonly mouse = new MouseFilter();
   private locked = false;
+  /** The game wants the pointer, and has not got it yet. */
+  private wanted = false;
   private lockListeners: ((locked: boolean) => void)[] = [];
   /** When the pointer was last freed (ms): the Échap that frees it must not also resume. */
   private unlockedAt = -1e9;
 
   constructor(private readonly element: HTMLElement) {
     window.addEventListener('keydown', (e) => {
+      // Typing in a field (a robot's name) is not playing.
+      if (isField(e.target)) return;
+      if (this.wanted && !this.locked && e.code !== 'Escape') this.tryLock();
       // F3 opens the browser search on some browsers; Space scrolls; Tab moves focus.
       if (e.code === 'F2' || e.code === 'F3' || e.code === 'Space' || e.code === 'Tab') e.preventDefault();
       if (!this.down.has(e.code)) this.pressedThisFrame.add(e.code);
@@ -37,6 +47,7 @@ export class Input {
     });
 
     document.addEventListener('mousedown', (e) => {
+      if (this.wanted && !this.locked) this.tryLock();
       if (!this.locked) return;
       this.buttons.add(e.button);
       this.buttonsPressed.add(e.button);
@@ -51,6 +62,7 @@ export class Input {
 
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === this.element;
+      if (this.locked) this.wanted = false;
       this.mouse.reset();
       this.mouseDx = this.mouseDy = 0;
       if (!this.locked) {
@@ -63,15 +75,31 @@ export class Input {
     });
   }
 
-  /** `onRefused`: the browser said no (some refuse a lock asked from the Échap key). */
-  requestLock(onRefused?: () => void): void {
-    // Chrome may reject if called too soon after an exit.
+  /**
+   * Takes the pointer back. The browser may refuse for about a second (the Échap key does not count as a gesture, and
+   * a lock just released can't be taken again at once): it is asked again a few times, then at the next key or click.
+   */
+  capture(): void {
+    this.wanted = true;
+    const until = performance.now() + CAPTURE_RETRY_MS;
+    const again = () => {
+      if (!this.wanted || this.locked) return;
+      this.tryLock();
+      if (performance.now() < until) setTimeout(again, 200);
+    };
+    again();
+  }
+
+  /** The pointer is needed elsewhere (a window, the pause). */
+  stopCapture(): void {
+    this.wanted = false;
+  }
+
+  private tryLock(): void {
     try {
       const res = this.element.requestPointerLock() as unknown;
-      if (res instanceof Promise) res.catch(() => onRefused?.());
-    } catch {
-      onRefused?.();
-    }
+      if (res instanceof Promise) res.catch(() => {});
+    } catch { /* asked again later */ }
   }
 
   /** The pointer was freed long enough ago for a new Échap to mean "resume". */

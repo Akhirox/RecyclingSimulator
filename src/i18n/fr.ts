@@ -7,6 +7,7 @@ export const fr = {
   ...frHelp,
   gameTitle: 'Centre de recyclage',
   clickToPlay: 'Cliquer pour reprendre',
+  freePointer: 'Cliquez pour reprendre les commandes',
   paused: 'Pause',
   sound: {
     volume: 'Volume',
@@ -24,7 +25,7 @@ export const fr = {
     ['Molette', 'Tourner l\'objet porté'],
     ['R', 'Sortir / ranger le grand balai (clic gauche maintenu : balai au sol, pour pousser)'],
     ['E', 'Agir : ordinateur, machine, robot, pont-bascule'],
-    ['F', 'Déplacer une benne, le préau ou une machine (en la regardant)'],
+    ['F', 'Déplacer une benne ou une machine (en la regardant)'],
     ['1 – 7', 'Sortir une machine ou un robot de l\'inventaire pour le poser'],
     ['G', 'En posant une machine : l\'inverser'],
     ['X', 'Ranger la machine visée dans l\'inventaire'],
@@ -321,7 +322,6 @@ export const fr = {
       dropoffs: 'Location de bennes de chantier',
       demolition: 'Gravats de démolition',
       cables: 'Câbles et électrique',
-      shelter: 'Préau',
       gantry: 'Portique de contrôle',
       pad: 'Emplacement de dépose P3',
       dock2: 'Quai n° 2',
@@ -339,7 +339,6 @@ export const fr = {
       demolition: 'Des camions-bennes de chantier (500 à 1 200 kg) : poutrelles, profilés, bois. +1 client par jour.',
       cables: 'Des lots de câbles et de tuyaux riches en cuivre, et des livraisons de câbles à commander. +1 client par jour.',
       gantry: 'Au pont-bascule, il juge les pesées suspectes à votre place : les menteurs paient, les honnêtes passent.',
-      shelter: 'Un toit sur 4 poteaux au-dessus d\'une zone de tri (déplaçable avec F). Trier depuis son abri donne 25 % d\'expérience en plus.',
       pad: 'Un 3e porte-benne peut déposer sa benne en même temps.',
       dock2: 'Une deuxième zone de déchargement, à l\'est de la cour : deux véhicules déchargent en même temps. Livrée avec une benne tout-venant ; le plateau de réception s\'y pose aussi. Les bennes qui gênent sont déplacées. +3 clients par jour.',
       collect: 'Un camion passe dès qu\'une benne est presque pleine et vend les bennes à moitié pleines ou plus, contre 10 % du prix. À suspendre quand vous voulez dans l\'onglet Ventes.',
@@ -355,7 +354,6 @@ export const fr = {
       dropoffs: '',
       demolition: '',
       cables: '',
-      shelter: '',
       gantry: 'les allers-retours au pont-bascule',
       pad: 'les porte-bennes qui attendent un emplacement',
       dock2: 'la file d\'attente au portail',
@@ -521,7 +519,6 @@ export const fr = {
   },
   layout: {
     pick: 'F : déplacer la benne',
-    pickShelter: 'F : déplacer le préau',
     moving: 'Clic gauche : poser · Molette : tourner · Clic droit ou F : annuler',
   },
   toast: {

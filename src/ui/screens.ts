@@ -79,6 +79,9 @@ interface WindowOpts {
   narrow?: boolean;
 }
 
+/** The key that opened a window closes it too. */
+const WINDOW_KEYS: Record<string, string> = { office: 'Tab', robot: 'KeyC', logbook: 'KeyH', dev: 'F2' };
+
 /** Full-screen screens (title, office, shop, report, game over), drawn as game windows. Only one is open at a time. */
 export class Screens {
   private readonly el: HTMLDivElement;
@@ -92,17 +95,34 @@ export class Screens {
   findPicture: (id: string) => string | null = () => null;
   /** Which window is shown, to keep its scroll position when it is redrawn (after a sale, a purchase). */
   private shown = '';
+  private lastHtml = '';
+  private pressed = false;
 
   constructor(root: HTMLElement) {
     this.el = document.createElement('div');
     this.el.className = 'screen interactive hidden';
     root.appendChild(this.el);
+    this.el.addEventListener('pointerdown', () => { this.pressed = true; });
+    window.addEventListener('pointerup', () => { this.pressed = false; });
     // The pointer is free while a screen is open, so the page gets Échap.
     window.addEventListener('keydown', (e) => {
-      if (e.code !== 'Escape' || !this.open || !this.onEscape || e.repeat) return;
+      if (!this.open || !this.onEscape || e.repeat) return;
+      // Échap, or the key that opened the window, unless a name is being typed.
+      const typing = e.target instanceof HTMLInputElement;
+      if (e.code !== 'Escape' && (typing || e.code !== WINDOW_KEYS[this.current])) return;
       e.preventDefault();
       this.onEscape();
     });
+  }
+
+  /** Redrawing it now would get in the way: a button is being pressed, a name typed. */
+  get isBusy(): boolean {
+    return this.pressed || (document.activeElement instanceof HTMLInputElement && this.el.contains(document.activeElement));
+  }
+
+  /** The game stops behind these (Échap does nothing, or it is not the working day); it runs behind the others. */
+  get stopsGame(): boolean {
+    return this.open && ['title', 'report', 'gameover'].includes(this.current);
   }
 
   get isOpen(): boolean {
@@ -123,8 +143,11 @@ export class Screens {
   }
 
   private showRaw(id: string, html: string, onEscape: (() => void) | null): void {
-    const prev = this.el.querySelector('.win-body')?.scrollTop ?? 0;
     const same = this.open && this.shown === id;
+    // Drawn again while the game runs: nothing to do if nothing changed.
+    if (same && html === this.lastHtml) return;
+    this.lastHtml = html;
+    const prev = this.el.querySelector('.win-body')?.scrollTop ?? 0;
     this.open = true;
     this.shown = id;
     this.onEscape = onEscape;
@@ -412,10 +435,10 @@ export class Screens {
       const chore = mt.chores[k] ? `<div class="chore">${t.chore(mt.chores[k])}</div>` : '';
       return `<div class="card ${placed + stock > 0 ? 'owned' : ''}">
         <div class="card-top">${MACHINE_ICONS[k]}<div><div class="card-name">${mt.names[k]}</div><div class="card-lvl">${mt.slot(i + 1)}</div></div></div>
-        <div class="stamp">${placed > 0 ? `<span class="badge-n">${mt.owned(placed)}</span>` : ''}${stock > 0 ? `<span class="badge-ok">${mt.inStock(stock)}</span>` : ''}</div>
+        <div class="stamp"><span class="badge-n ${placed > 0 ? '' : 'none'}">${mt.owned(placed)}</span><span class="badge-ok ${stock > 0 ? '' : 'none'}">${mt.inStock(stock)}</span></div>
         <div class="card-text">${mt.effects[k]}</div>${chore}
         <div class="card-foot"><div class="cost">${fr.eur0(d.price)}<small>${mt.perDay(fr.eur0(d.dailyCost))}</small></div>
-          <div class="acts">${stock > 0 ? `<button data-sellstock="${k}">${mt.sellOne(fr.eur0(resaleValue(k) + (k === 'robot' ? upgradeRefund(state) : 0)))}</button>` : ''}
+          <div class="acts"><button data-sellstock="${k}" class="${stock > 0 ? '' : 'none'}">${mt.sellOne(fr.eur0(resaleValue(k) + (k === 'robot' ? upgradeRefund(state) : 0)))}</button>
           <button class="primary" data-machine="${k}" ${ok ? '' : 'disabled'}>${ok ? t.buyShort : t.noCash}</button></div></div></div>`;
     }).join('');
     let body: string;
@@ -472,7 +495,6 @@ export class Screens {
   private dockBlocked(state: GameState): string {
     const b = dockBlockers(state);
     const names = b.machines.map((m) => m.kind === 'robot' ? esc(profileOf(state, m).name) : fr.machines.names[m.kind]);
-    if (b.shelter) names.push(fr.shop.names.shelter);
     return names.length > 0 ? fr.docks.blocked([...new Set(names)].join(', ')) : '';
   }
 

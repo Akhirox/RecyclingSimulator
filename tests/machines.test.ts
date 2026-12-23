@@ -5,7 +5,7 @@ import {
   beltYawRate, buyMachine, moveMachine, cycleSorterTarget, machinesDailyCost, feedsInto, placeMachine, storeMachine,
   sellStock, stockOf, stockTotal, receiverPose, machineRects, type BeltSample,
 } from '../src/systems/machines';
-import { canPlaceBin, canPlaceShelter } from '../src/systems/layout';
+import { canPlaceBin } from '../src/systems/layout';
 import { closeDay, beginDay } from '../src/systems/day';
 import { MACHINES, LINE } from '../src/data/machines';
 import { COSTS } from '../src/data/economy';
@@ -94,12 +94,10 @@ describe('sorting line: geometry', () => {
     const railZ = WORLD.landfill.z - WORLD.landfill.opening / 2 - 0.5;
     expect(canPlaceMachine(s, 'x', 'belt', x, railZ, 2, false)).toBe(true);
     expect(canPlaceMachine(s, 'x', 'belt', x - 0.5, railZ, 2, false)).toBe(false);
-    // Bins and the shelter's posts can't go on a machine either.
+    // Bins can't go on a machine either.
     s.machines.push(piece('belt', 22, -14, 0, false, 'a'));
     expect(canPlaceMachine(s, 'y', 'belt', 22.5, -14, 0, false)).toBe(false);
     expect(canPlaceBin(s, bin.id, 22, -14, 0)).toBe(false);
-    s.shelter = null;
-    expect(canPlaceShelter(s, 22 + 5 - 0.15, -14 + 4 - 0.15, 0)).toBe(false);
   });
 
   it('the chute lip overhangs: a bin can stand under it, another machine cannot', () => {

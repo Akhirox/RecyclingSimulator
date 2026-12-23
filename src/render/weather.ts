@@ -13,8 +13,8 @@ export const roofUniforms = {
   uRoofY: { value: new THREE.Vector4(0, 0, 0, 0) },
 };
 
-/** Slots: 0 is the office (fixed), 1 the player's shelter. */
-function setRoof(slot: number, r: Roof | null): void {
+/** Slot 0 is the office (fixed); the others are free for roofs the player buys. */
+export function setRoof(slot: number, r: Roof | null): void {
   roofUniforms.uRoofs.value[slot].set(r?.x0 ?? 0, r?.z0 ?? 0, r?.x1 ?? 0, r?.z1 ?? 0);
   roofUniforms.uRoofY.value.setComponent(slot, r?.y ?? 0);
 }
@@ -22,12 +22,6 @@ function setRoof(slot: number, r: Roof | null): void {
 {
   const o = WORLD.office, m = o.roof.overhang;
   setRoof(0, { x0: o.x - o.w / 2 - m, z0: o.z - o.d / 2 - m, x1: o.x + o.w / 2 + m, z1: o.z + o.d / 2 + m, y: o.height + 0.3 });
-}
-
-/** The player's shelter keeps the rain off (null = not bought). */
-export function setShelterRoof(p: { x: number; z: number; rot: number } | null): void {
-  const s = WORLD.shelter, w = (p && p.rot % 2 ? s.d : s.w) / 2 + 0.3, d = (p && p.rot % 2 ? s.w : s.d) / 2 + 0.3;
-  setRoof(1, p && { x0: p.x - w, z0: p.z - d, x1: p.x + w, z1: p.z + d, y: s.height });
 }
 
 /** GLSL: 1 when the point is under a roof. */
