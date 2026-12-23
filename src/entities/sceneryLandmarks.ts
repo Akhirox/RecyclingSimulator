@@ -5,6 +5,7 @@ import { fr } from '../i18n/fr';
 import { Kit, drawRecycleMark, paintedMaterial } from '../render/kit';
 import { pick, seeded } from '../render/noise';
 import { terrainHeight } from './sceneryTerrain';
+import { viaduct } from './sceneryTraffic';
 
 /**
  * What surrounds the site: the sorting hall and its silos behind the north fence, the scrap yard with its gantry
@@ -36,6 +37,8 @@ export function buildLandmarks(root: THREE.Object3D): Landmarks {
   town(kit, windows);
   const chimneys = factory(kit, windows);
   pylons(kit);
+  viaduct(kit);
+  skyline(kit, windows);
   const rotors = turbines(kit, root);
   kit.build(root, false);
   return { rotors, chimneys, windows };
@@ -311,6 +314,67 @@ function town(kit: Kit, windows: THREE.Material): void {
     kit.prism('grain', 0x7c6a64, [[-5, 0], [5, 0], [0, 6]], 0, 10, 0, 21);
     kit.box('grain', 0xe6d8bc, 0, 10, 12, 6, 20, 6);
     kit.cyl('grain', 0x59707c, 0, 27, 12, 4.4, 0.1, 14, 4, 0, Math.PI / 4);
+  });
+}
+
+/** Far shapes that tell the directions apart: flats and a tower crane to the east, a radio mast to the north-west, a ruined castle to the south. */
+function skyline(kit: Kit, windows: THREE.Material): void {
+  const L = SCENERY.landmarks;
+  L.flats.forEach(([x, z, floors], i) => {
+    const h = floors * 3.1, y = terrainHeight(x, z) - 1;
+    kit.at(x, y, z, -Math.PI / 2 + 0.25 * (i - 1), () => {
+      kit.box('grain', [0xf0e4d0, 0xe0b89a, 0xdfe4e2][i % 3], 0, h / 2, 0, 20, h, 11);
+      kit.box('grain', 0x7d8b92, 0, h + 0.4, 0, 20.6, 0.9, 11.6);
+      kit.box('grain', 0xb8a898, 4, h + 2, 0, 5, 3, 5);
+      for (let f = 0; f < floors; f++) {
+        kit.box('grain', [0xd2703f, 0x2f8f8a, 0x4d82a8][i % 3], 0, f * 3.1 + 1.1, 5.9, 18, 0.9, 0.9);
+        pane(kit, windows, 0, f * 3.1 + 2.3, 5.55, 17, 1.3);
+      }
+    });
+  });
+  const c = L.crane, Y = 0xeda42a;
+  kit.at(c.x, terrainHeight(c.x, c.z) - 1, c.z, 0.7, () => {
+    for (const a of [-1, 1]) for (const b of [-1, 1]) kit.box('paint', Y, a, c.h / 2, b, 0.4, c.h, 0.4);
+    for (let i = 0; i < 14; i++) {
+      const y0 = (i * c.h) / 14, y1 = ((i + 1) * c.h) / 14, s = i % 2 ? 1 : -1;
+      kit.bar('paint', Y, [-s, y0, 1], [s, y1, 1], 0.25);
+      kit.bar('paint', Y, [1, y0, -s], [1, y1, s], 0.25);
+    }
+    kit.box('paint', Y, 13, c.h + 1, 0, 38, 0.5, 1.2);
+    kit.box('paint', Y, 13, c.h + 2.6, 0, 36, 0.35, 0.35);
+    for (let i = 0; i < 12; i++) kit.bar('paint', Y, [-5 + i * 3, c.h + 1, 0], [-3.5 + i * 3, c.h + 2.6, 0], 0.22);
+    kit.box('concrete', 0x9a9a94, -9, c.h - 0.5, 0, 4, 3.4, 2.4);
+    kit.box('paint', 0xf2efe6, 1.8, c.h - 1.2, 1.4, 2.2, 2.6, 2);
+    kit.bar('paint', Y, [0, c.h + 8, 0], [30, c.h + 2.6, 0], 0.18);
+    kit.bar('paint', Y, [0, c.h + 8, 0], [-10, c.h + 1.2, 0], 0.18);
+    kit.box('paint', Y, 0, c.h + 4.5, 0, 0.8, 7, 0.8);
+    kit.box('paint', DARK, 22, c.h - 6, 0, 0.12, 13, 0.12);
+    // The building it works on.
+    kit.at(16, 0, 14, 0, () => { for (let f = 0; f < 6; f++) { kit.box('concrete', 0xd8d2c6, 0, f * 3.2 + 3, 0, 20, 0.4, 12); for (let k = 0; k < 5; k++) for (const s of [-1, 1]) kit.box('concrete', 0xc4beb2, -9 + k * 4.5, f * 3.2 + 1.5, s * 5.4, 0.5, 3, 0.5); } });
+  });
+  const m = L.mast;
+  kit.at(m.x, terrainHeight(m.x, m.z) - 1, m.z, 0.4, () => {
+    const n = 7, r = (k: number) => 5 * Math.pow(1 - k, 1.6) + 0.7;
+    for (let i = 0; i < n; i++) {
+      const a = i / n, b = (i + 1) / n, col = i % 2 ? 0xf4f0e6 : 0xd0483a;
+      for (const [u, w] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        kit.bar('paint', col, [u * r(a), a * m.h, w * r(a)], [u * r(b), b * m.h, w * r(b)], 0.7);
+        kit.bar('paint', col, [u * r(a), a * m.h, w * r(a)], [-w * r(b), b * m.h, u * r(b)], 0.4);
+      }
+    }
+    for (const y of [0.72, 0.86]) for (const s of [0, 1.6, 3.4]) kit.cyl('paint', 0xf4f0e6, Math.cos(s) * 2, m.h * y, Math.sin(s) * 2, 1.7, 1.7, 0.8, 12, Math.PI / 2, -s);
+    kit.box('paint', 0xd0483a, 0, m.h + 5, 0, 0.35, 10, 0.35);
+  });
+  const k = L.castle;
+  kit.at(k.x, terrainHeight(k.x, k.z) - 3, k.z, 0.3, () => {
+    const S = 0xc8b898;
+    for (const [x, z, h] of [[-16, -9, 19], [15, -10, 13], [14, 11, 22], [-15, 11, 11]]) {
+      kit.cyl('grain', S, x, h / 2, z, 4.4, 4, h, 12);
+      for (let i = 0; i < 8; i++) kit.box('grain', S, x + Math.cos(i * 0.785) * 3.8, h + 0.7, z + Math.sin(i * 0.785) * 3.8, 1.5, 1.6, 1.5, -i * 0.785);
+    }
+    for (const [x, z, w, d, h] of [[0, -10, 26, 2.4, 9], [0, 11, 26, 2.4, 11], [-15.5, 1, 2.4, 16, 8], [14.5, 1, 2.4, 16, 10]]) kit.box('grain', 0xbcab8a, x, h / 2, z, w, h, d);
+    kit.box('grain', S, -2, 13, 2, 10, 26, 10);
+    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { kit.box('grain', S, -5.8 + i * 2.5, 27, 2 + s * 4.4, 1.4, 1.8, 1.2); }
   });
 }
 

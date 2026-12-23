@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { ItemManager } from './items';
 import type { ItemId } from '../data/items';
 import type { VehicleKind } from '../data/economy';
+import { SCENERY } from '../data/scenery';
 import { VEHICLE_LOOK } from '../data/vehicles';
 import { WORLD } from '../data/world';
 import { buildVehicle, buildContainerMesh, type VehicleModel } from './vehicleModels';
@@ -253,6 +254,15 @@ export class Traffic {
   /** The collection truck (GDD § 8.8) comes in, stops on the weighbridge (`onCollect`) and leaves. One at a time. */
   collect(id: string, onCollect: () => void): void {
     if (!this.collecting) this.callers.push({ id, pad: null, onCollect });
+  }
+
+  /** A vehicle is on the public road's far lane, before the entrance: passing cars hold (sceneryTraffic). */
+  get farLaneBusy(): boolean {
+    for (const v of this.vehicles.values()) {
+      const p = v.model.root.position;
+      if (p.z > SCENERY.passing.z - 2.6 && p.x > SCENERY.passing.holdX) return true;
+    }
+    return false;
   }
 
   /** A collection truck is on its way or on the site. */

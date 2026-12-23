@@ -42,7 +42,7 @@ export function findsCorner(kit: Kit, solid: (x: number, y: number, z: number, w
     const pz = z + s * (w / 2 + 0.3);
     kit.box('boards', 0xf0dcc0, cx + 0.15, 0.24, pz, 1.5, 0.48, 0.42);
     solid(cx + 0.15, 0.24, pz, 1.5, 0.48, 0.42);
-    for (const dx of [-0.4, 0.15, 0.62]) out.bushes.push({ x: cx + 0.15 + dx, z: pz, y: 0.34, scale: 0.36 });
-    for (const dx of [-0.6, -0.15, 0.4]) out.flowers.push({ x: cx + 0.15 + dx, z: pz - s * -0.12, y: 0.44, scale: 1 });
+    for (const dx of [-0.52, -0.1, 0.28, 0.62]) out.sprigs.push({ x: cx + 0.15 + dx, z: pz, y: 0.32, scale: 0.52 });
+    for (const dx of [-0.6, -0.15, 0.4]) out.flowers.push({ x: cx + 0.15 + dx, z: pz + s * 0.12, y: 0.44, scale: 1 });
   }
 }

@@ -5,6 +5,7 @@ import { SCENERY } from '../data/scenery';
 import { WORLD } from '../data/world';
 import { fr } from '../i18n/fr';
 import { findsCorner } from './findsCorner';
+import { sceneryDetails } from './sceneryDetails';
 import { Kit, drawRecycleMark, paintedMaterial } from '../render/kit';
 import { windUniforms, type PlantSpot } from '../render/vegetation';
 import { surface } from '../render/textures';
@@ -20,7 +21,7 @@ const FONT = 'Bahnschrift, "Arial Narrow", system-ui, sans-serif';
 export const gateSign: { draw(name: string): void } = { draw: () => undefined };
 
 export interface Dressing {
-  bushes: PlantSpot[];
+  bushes: PlantSpot[]; sprigs: PlantSpot[];
   flowers: PlantSpot[];
 }
 
@@ -30,12 +31,13 @@ export function dressYard(root: THREE.Object3D, physics: PhysicsWorld, lights: Y
     physics.world.createCollider(R.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(x, y, z).setFriction(0.8));
   };
   const kit = new Kit();
-  const out: Dressing = { bushes: [], flowers: [] };
+  const out: Dressing = { bushes: [], sprigs: [], flowers: [] };
   entrance(kit, lights, out);
   posters(kit);
   office(kit, solid, lights, out);
   findsCorner(kit, solid, lights, out);
   staffCorner(root, kit, solid, out);
+  sceneryDetails(kit, solid, out);
   lamps(kit, lights);
   kit.build(root, true);
   return out;

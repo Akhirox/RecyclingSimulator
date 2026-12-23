@@ -457,7 +457,7 @@ async function bootstrap(): Promise<void> {
       reticle.updateGauge(isPlaying ? carry.throwChargeLevel : null);
       reticle.update(carry.aimed?.def ?? null, carry.heldItem?.def ?? null, isPlaying);
       renderer.setAtmosphere(state.clockMin, state.today.weather, frameDt);
-      yard.update(frameDt, renderer.atmosphere);
+      yard.update(frameDt, renderer.atmosphere, player.position, traffic.farLaneBusy);
       decorField.update(frameDt, renderer.atmosphere, state);
       landmarks.update(frameDt, renderer.atmosphere);
       if (isRunning) decorDesk?.update();

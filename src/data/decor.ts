@@ -208,4 +208,5 @@ export const SCENERY_SOLIDS = [
   box(SCENERY.props.container.x, SCENERY.props.container.z, SCENERY.props.container.width + 0.2, SCENERY.props.container.length + 0.2),
   ...SCENERY.props.pallets.map((p) => box(p.x, p.z, 1.4, 1.2)), ...SCENERY.props.barrels.map((p) => box(p.x, p.z, 0.7, 0.7)),
   box(SCENERY.props.tank.x, SCENERY.props.tank.z, 1.4, 1.4),
+  ...[SCENERY.storage.forklift, SCENERY.storage.gas, ...SCENERY.storage.tyres, ...SCENERY.storage.drums, ...SCENERY.storage.bigBags].map((p) => box(p.x, p.z, p.w + 0.2, p.d + 0.2)),
 ];
