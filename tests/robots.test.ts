@@ -8,6 +8,7 @@ import { ROBOT, noFocus, type RobotJob } from '../src/data/robots';
 import { robotTakes } from '../src/systems/team';
 import { WORLD } from '../src/data/world';
 import { buyMachine, placeMachine, receiverPose, toggleOverflow, overflowSides, overflowGate } from '../src/systems/machines';
+import { buildDemoLine } from '../src/systems/demoLine';
 import { LANDFILL_ID } from '../src/systems/containers';
 
 const fresh = () => {
@@ -183,6 +184,16 @@ describe('robots: the garage and waiting', () => {
       const { front } = garageBay(i);
       expect(isFree(g, front), `bay ${i}`).toBe(true);
       expect(connected(g, front, { x: 0, z: -2 })).toBe(true);
+    }
+  });
+
+  it('the demo line, with both docks, does not cut the yard in two: robots from the garage reach a container for everything', () => {
+    const s = fresh();
+    s.upgrades.dock2 = 1;
+    buildDemoLine(s);
+    const g = buildNavGrid(s), from = garageBay(0).front;
+    for (const m of ['steel', 'aluminium', 'copper', 'waste'] as const) {
+      expect(chooseDrop(g, dropSpotsFor(s, m, 5), from), m).not.toBeNull();
     }
   });
 

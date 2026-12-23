@@ -50,8 +50,8 @@ export const ROBOT = {
   scanS: 0.5,
   /** An item it could not reach is left alone this long (s). */
   ignoreS: 20,
-  /** Route-finding grid step (m) and the margin kept around obstacles, on top of the robot's radius (m). */
-  gridStep: 0.5,
+  /** Route-finding grid step (m; fine enough for the 1.4 m between two bins of a line) and the margin kept around obstacles, on top of the robot's radius (m). */
+  gridStep: 0.25,
   clearance: 0.1,
   /**
    * By a bin: its center stands this far (m) out from the bin's kerb, and the drop is this far inside its wall (within
@@ -79,6 +79,8 @@ export const ROBOT = {
   /** Goes round what stands in its way by veering this much (rad), if there is room `veerM` (m) to that side. */
   veerRad: 0.8,
   veerM: 0.95,
+  /** The player in its way: it never passes closer than `touchM` (m); in the only way through, asked after `patienceS`. */
+  player: { touchM: 0.88, patienceS: 4 },
   /** Waiting in line for a stand point (m), at most this long before it looks for another one (s). */
   queueM: 1.35,
   queueS: 3,
@@ -94,6 +96,8 @@ export const ROBOT = {
   lingerS: 25,
   /** ...aside, at least this far (m) from the containers' stand points and from the other robots. */
   waitClearM: 1.4,
+  /** Talking to a robot (E, G): the player looks at a cylinder this big (m), from this far (m). */
+  talk: { reach: 4, radius: 0.55, height: 1.75 },
   /** Following the player: stays this close (m), and forgets what they threw or pointed at after this long (s). */
   follow: { nearM: 2.3, farM: 3.4, replanS: 0.6, markS: 90 },
   /**

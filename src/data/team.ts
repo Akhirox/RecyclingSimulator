@@ -55,7 +55,7 @@ export const TEAM = {
   /** Telescopic arm (crane): highest item it takes out of a container (center height, m). */
   craneMaxY: 2.2,
   /** ...and how far it stretches from the shoulder (m). */
-  craneReach: 5.4,
+  craneReach: 5.6,
   /** Pad containers: the robot stands this far (m) from the container's yard-side end. */
   padStand: 1.0,
   /** Pennant on a mast at the robot's back (robot frame, m); its color changes every two levels. */

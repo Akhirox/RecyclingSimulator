@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { PhysicsWorld } from '../physics/physicsWorld';
 import { ROBOT } from '../data/robots';
+import { garageBay } from '../systems/robots';
 import { Kit, drawRecycleMark, paintedMaterial } from '../render/kit';
 import { fr } from '../i18n/fr';
 import { ScaleDisplay } from './scaleDisplay';
@@ -80,7 +81,7 @@ export class RobotGarage {
   }
 
   private bay(root: THREE.Group, i: number, physics: PhysicsWorld): void {
-    const z = G.z0 + (i + 0.5) * G.pitch, k = new Kit();
+    const z = garageBay(i).park.z, k = new Kit();
     // Charger on the back wall: cabinet, cable, contact.
     k.box('paint', 0xe4e6e2, G.x0 + 0.1, 1.0, z, 0.2, 0.62, 0.42);
     k.box('paint', 0x2a2d31, G.x0 + 0.21, 1.1, z, 0.02, 0.2, 0.3);

@@ -5,7 +5,6 @@ import type { ItemManager, Item } from './items';
 import type { GameState, RobotProfile } from '../state/gameState';
 import { ROBOT } from '../data/robots';
 import type { Chirp } from '../data/audio';
-import { WORLD } from '../data/world';
 import { groups, GROUP_HELD, GROUP_BARRIER, GROUP_TOOL, GROUP_ITEM, ITEM_GROUPS } from '../physics/groups';
 import type { Rect } from '../systems/layout';
 import {
@@ -112,6 +111,9 @@ interface Bot {
   yieldT: number;
   /** Waiting in line for a stand point (s). */
   queueT: number;
+  /** Waiting for the player to move (s), and until it looks for another way round them (s). */
+  askT: number;
+  detourIn: number;
   /** Already took a detour around what is in its way (once per wait). */
   detoured: boolean;
   blocked: boolean;
@@ -157,7 +159,7 @@ export class RobotSystem {
   private readonly ignored = new Map<number, number>();
   /** What the player threw or pointed at, for the robots that follow them, and until when. */
   private readonly marked = new Map<number, number>();
-  private readonly byCollider = new Map<number, string>();
+  private readonly byCollider = new Set<number>();
   private readonly boxes = new Map<string, { halfH: number; center: THREE.Vector3; sx: number; sz: number }>();
   private time = 0;
   private day = -1;
@@ -232,13 +234,27 @@ export class RobotSystem {
     for (const b of this.bots.values()) yield { id: b.p.id, x: b.x, z: b.z, speed: Math.abs(b.speed) / ROBOT.speed };
   }
 
-  /** The robot under the crosshair, close enough to talk to, or null. */
+  /** The robot under the crosshair, close enough to talk to, or null. Aimed at as a cylinder up to its head. */
   aimedAt(eye: THREE.Vector3, dir: THREE.Vector3, player: RAPIER.Collider): RobotProfile | null {
-    if (this.bots.size === 0) return null;
+    let best: Bot | null = null, near: number = ROBOT.talk.reach;
+    const a = dir.x * dir.x + dir.z * dir.z;
+    for (const b of this.bots.values()) {
+      const ox = eye.x - b.x, oz = eye.z - b.z, half = ox * dir.x + oz * dir.z, c = ox * ox + oz * oz - ROBOT.talk.radius ** 2;
+      const disc = half * half - a * c;
+      if (a < 1e-6 || disc < 0) continue;
+      // Where the look enters the cylinder and leaves it, kept between the ground and the head.
+      const in0 = (-half - Math.sqrt(disc)) / a, out0 = (-half + Math.sqrt(disc)) / a;
+      const ys = Math.abs(dir.y) < 1e-6 ? [-Infinity, Infinity] : [-eye.y / dir.y, (ROBOT.talk.height - eye.y) / dir.y].sort((p, q) => p - q);
+      const t = Math.max(in0, ys[0], 0);
+      if (t > Math.min(out0, ys[1]) || t >= near) continue;
+      near = t;
+      best = b;
+    }
+    if (!best) return null;
+    // Nothing in between.
     const ray = new this.physics.rapier.Ray({ x: eye.x, y: eye.y, z: eye.z }, { x: dir.x, y: dir.y, z: dir.z });
-    const hit = this.physics.world.castRay(ray, WORLD.layout.pickReach, true, undefined, undefined, player);
-    const id = hit && this.byCollider.get(hit.collider.handle);
-    return (id && this.bots.get(id)?.p) || null;
+    const hit = this.physics.world.castRay(ray, near, true, undefined, undefined, player, undefined, (c) => !this.byCollider.has(c.handle));
+    return hit ? null : best.p;
   }
 
   /** A robot that follows the player and could take this item (what they throw or point at), or null. */
@@ -369,7 +385,10 @@ export class RobotSystem {
 
   /** At work but not moving for long, whatever the reason: it lets go of everything and starts afresh. */
   private watch(b: Bot, g: NavGrid, dt: number): void {
-    if (b.task === 'idle' || b.task === 'park' || Math.hypot(b.x - b.anchor.x, b.z - b.anchor.z) > 0.3) {
+    const pp = this.playerPos();
+    // Waiting for the player to move is no fault.
+    const polite = b.blocked && Math.hypot(pp.x - b.x, pp.z - b.z) < ROBOT.seeM;
+    if (b.task === 'idle' || b.task === 'park' || polite || Math.hypot(b.x - b.anchor.x, b.z - b.anchor.z) > 0.3) {
       b.anchor = { x: b.x, z: b.z };
       b.stillT = 0;
       return;
@@ -557,6 +576,9 @@ export class RobotSystem {
       if (o.task === 'pick') busy.push({ x: o.x, z: o.z });
       else if (o.task === 'toItem' && o.path.length > 0) busy.push(o.path[o.path.length - 1]);
     }
+    // Nor at the player's feet, unless they asked.
+    const pp = this.playerPos();
+    if (b.p.job !== 'follow') busy.push({ x: pp.x, z: pp.z });
     const st = b.stats, job = b.p.job;
     return chooseItem(this.state, g, list, b, (id) => taken.has(id) || this.ignored.has(id), busy, {
       maxMassKg: st.maxMassKg, takes: (it) => robotTakes(b.p, it.material, it.def), priority: this.state.team.priority,
@@ -569,12 +591,17 @@ export class RobotSystem {
   private whyIdle(list: ItemView[], b: Bot): RobotLimit | null {
     const taken = new Set([...this.bots.values()].filter((o) => o !== b).map((o) => o.itemId));
     let orders = false, heavy = false, full = false, stuck = false;
+    const g = this.navGrid();
     for (const it of list) {
       if (taken.has(it.id) || it.speed > ROBOT.stillSpeed || it.y > ROBOT.maxItemY || overStructure(this.state, it)) continue;
       if (!robotTakes(b.p, it.material, it.def)) orders = true;
-      else if (dropSpotsFor(this.state, it.material, it.massKg, it.composite).length === 0) full = true;
-      else if (it.massKg > b.stats.maxMassKg) heavy = true;
-      else if (this.ignored.has(it.id)) stuck = true;
+      else {
+        const spots = dropSpotsFor(this.state, it.material, it.massKg, it.composite);
+        if (spots.length === 0) full = true;
+        else if (it.massKg > b.stats.maxMassKg) heavy = true;
+        // Cut off by a line, the item or every container for it.
+        else if (this.ignored.has(it.id) || !connected(g, b, it) || !spots.some((s) => connected(g, b, s.stand))) stuck = true;
+      }
     }
     return full ? 'full' : heavy ? 'heavy' : stuck ? 'unreachable' : orders ? 'orders' : null;
   }
@@ -789,7 +816,9 @@ export class RobotSystem {
     // Room for the whole load if possible, else for this one.
     const all = dropSpotsFor(this.state, mat, kg, comp);
     const claimed = [...this.bots.values()].filter((o) => o !== b && o.drop).map((o) => o.drop!.stand);
-    const spot = chooseDrop(g, all.length > 0 ? all : dropSpotsFor(this.state, mat, c.item.def.massKg, comp), b, claimed);
+    const spots = all.length > 0 ? all : dropSpotsFor(this.state, mat, c.item.def.massKg, comp), pp = this.playerPos();
+    const clear = spots.filter((s) => Math.hypot(s.stand.x - pp.x, s.stand.z - pp.z) > ROBOT.player.touchM);
+    const spot = chooseDrop(g, clear, b, claimed) ?? chooseDrop(g, spots, b, claimed);
     const path = spot ? findPath(g, b, spot.stand) : null;
     if (!spot || !path) {
       // Nowhere to go (full, or walled in): put it down and leave it for a while.
@@ -829,6 +858,7 @@ export class RobotSystem {
 
     let want = Math.atan2(-dz, dx);
     let limit = b.stats.speed * (b.duck > 0.3 ? ROBOT.belt.slow : 1);
+    if (b.task !== 'follow' && this.playerInWay(b, dt)) return;
     const way = this.giveWay(b, fx, fz, remaining, dt);
     if (way === 'again') return;
     want += way.veer;
@@ -853,6 +883,43 @@ export class RobotSystem {
   }
 
   /**
+   * The player stands on the next leg: never pushed, the robot plans its route around them. True when it must not move
+   * this step (it has a new route, or there is no other way and it waits).
+   */
+  private playerInWay(b: Bot, dt: number): boolean {
+    const P = ROBOT.player, p = this.playerPos();
+    const dist = Math.hypot(p.x - b.x, p.z - b.z);
+    b.askT = Math.max(0, b.askT - dt * 0.2);
+    if (dist > ROBOT.seeM) return false;
+    // How close the next leg passes, as far as it sees; a leg that leads away from the player is fine.
+    const wp = b.path[b.wp], lx = wp.x - b.x, lz = wp.z - b.z, len = Math.hypot(lx, lz) || 1;
+    const t = Math.max(0, Math.min(len, ROBOT.seeM, ((p.x - b.x) * lx + (p.z - b.z) * lz) / len));
+    const pass = Math.hypot(b.x + (lx / len) * t - p.x, b.z + (lz / len) * t - p.z);
+    if (pass >= P.touchM || pass > dist - 0.03) return false;
+    b.askT += dt * 1.2;
+    b.stuckT = 0;
+    b.detourIn -= dt;
+    if (b.detourIn <= 0) {
+      b.detourIn = ROBOT.detourS;
+      const end = b.path[b.path.length - 1], path = findPath(this.navGrid(), b, end, [p]);
+      if (path) {
+        this.go(b, b.task, path);
+        return true;
+      }
+    }
+    b.speed = 0;
+    b.blocked = b.askT > ROBOT.detourS;
+    if (b.askT < P.patienceS) return true;
+    // The only way: it asks, then goes for something else, or takes its load to another place.
+    b.askT = 0;
+    if (this.time > b.talkAt) this.say(b, fr.robots.says.sorry, 'ok');
+    if (b.task === 'toItem') this.giveUp(b, true);
+    else if (b.task === 'toDrop') this.toDrop(b);
+    else this.halt(b);
+    return true;
+  }
+
+  /**
    * What stands ahead: how much to veer round it and how fast to go. Robots keep to their right when they meet, slow
    * down behind one another, and wait their turn at a container's stand point. 'again': the route has just changed.
    */
@@ -863,38 +930,34 @@ export class RobotSystem {
     const room = (side: number) => isFree(g, { x: b.x + (fx * 0.8 - fz * side) * ROBOT.veerM, z: b.z + (fz * 0.8 + fx * side) * ROBOT.veerM });
     let veer = 0, limit = Infinity, wait = false, nearest = Infinity;
     const inWay: P2[] = [];
-    const see = (x: number, z: number, o: Bot | null) => {
+    const see = (x: number, z: number, o: Bot) => {
       const ox = x - b.x, oz = z - b.z, dist = Math.hypot(ox, oz), along = ox * fx + oz * fz;
       if (along <= 0 || dist > ROBOT.seeM) return;
       const right = -ox * fz + oz * fx;
       if (Math.abs(right) > ROBOT.seeWide) return;
-      if (o) {
-        // At the stand point it is going to: next in line.
-        if (b.task === 'toDrop' && o.task === 'drop' && Math.hypot(x - end.x, z - end.z) < ROBOT.radius * 2) {
-          if (dist < ROBOT.queueM) { limit = 0; b.queueT += dt; }
-          return;
-        }
-        // Going the same way: stay behind.
-        if (o.speed > 0.3 && Math.cos(o.heading - b.heading) > 0.5) {
-          limit = Math.min(limit, Math.max(0, o.speed * ((dist - ROBOT.radius * 2) / 0.5)));
-          return;
-        }
-        // Side by side already, waiting can't help both: the larger number drives on out of it.
-        if (dist < ROBOT.radius * 1.8 && b.p.num > o.p.num) return;
+      // At the stand point it is going to: next in line.
+      if (b.task === 'toDrop' && o.task === 'drop' && Math.hypot(x - end.x, z - end.z) < ROBOT.radius * 2) {
+        if (dist < ROBOT.queueM) { limit = 0; b.queueT += dt; }
+        return;
       }
+      // Going the same way: stay behind.
+      if (o.speed > 0.3 && Math.cos(o.heading - b.heading) > 0.5) {
+        limit = Math.min(limit, Math.max(0, o.speed * ((dist - ROBOT.radius * 2) / 0.5)));
+        return;
+      }
+      // Side by side already, waiting can't help both: the larger number drives on out of it.
+      if (dist < ROBOT.radius * 1.8 && b.p.num > o.p.num) return;
       // What it is about to reach is closer than what stands behind it.
       if (remaining < dist - ROBOT.radius) return;
       inWay.push({ x, z });
       if (dist > nearest) return;
       nearest = dist;
-      const side = o && o.speed > 0.2 && Math.abs(right) < 0.3 ? 1 : right > 0 ? -1 : 1;
+      const side = o.speed > 0.2 && Math.abs(right) < 0.3 ? 1 : right > 0 ? -1 : 1;
       const s = room(side) ? side : room(-side) ? -side : 0;
       wait = s === 0;
       veer = -s * ROBOT.veerRad * Math.min(1, (ROBOT.seeM - dist) / 0.5 + 0.3);
     };
     for (const o of this.bots.values()) if (o !== b && !o.parked && o.task !== 'park' && o.task !== 'arrive') see(o.x, o.z, o);
-    const pp = this.playerPos();
-    if (b.task !== 'follow') see(pp.x, pp.z, null);
     if (b.queueT > ROBOT.queueS) {
       this.toDrop(b);
       return 'again';
@@ -905,9 +968,8 @@ export class RobotSystem {
       return limit < Infinity ? { veer: 0, limit } : free;
     }
     b.yieldT += dt;
-    // Enough of it: another way, then right through (only through a robot: never into the player).
-    const player = inWay.some((p) => p.x === pp.x && p.z === pp.z);
-    if (b.yieldT > ROBOT.maxYieldS && !player) return free;
+    // Enough of it: another way, then right through.
+    if (b.yieldT > ROBOT.maxYieldS) return free;
     if (wait && b.yieldT > ROBOT.detourS && !b.detoured) {
       b.detoured = true;
       const path = findPath(g, b, end, inWay);
@@ -1088,7 +1150,7 @@ export class RobotSystem {
       R.ColliderDesc.cylinder(ROBOT.height / 2, ROBOT.radius).setCollisionGroups(ROBOT_GROUPS).setFriction(0.3),
       body,
     );
-    this.byCollider.set(col.handle, p.id);
+    this.byCollider.add(col.handle);
     const view = buildBotView();
     const badge = new RobotBadge(), bubble = new RobotBubble();
     view.root.add(badge.group);
@@ -1096,7 +1158,7 @@ export class RobotSystem {
     return {
       p, slot, x: park.x, z: park.z, heading: 0, speed: 0, body, view,
       task: 'idle', parked: true, path: [], wp: 0, target: null, itemId: null, drop: null, carried: null, basket: [],
-      arm: { ...REST }, armFrom: { ...REST }, t: 0, scanT: 0.5, best: 0, stuckT: 0, replans: 0, yieldT: 0, queueT: 0, detoured: false,
+      arm: { ...REST }, armFrom: { ...REST }, t: 0, scanT: 0.5, best: 0, stuckT: 0, replans: 0, yieldT: 0, queueT: 0, askT: 0, detourIn: 0, detoured: false,
       blocked: false, limit: null, idleT: 0, aside: false, anchor: { ...park }, stillT: 0, duck: 0, busyS: 0, dayS: 0,
       stats: robotStats(this.state, p), badge, bubble, gesture: null, gestureIn: 4, talkAt: 0, greeted: false,
     };

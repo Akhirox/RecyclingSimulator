@@ -79,26 +79,26 @@ const LINE_MODEL = {
 };
 
 /**
- * Sorting robots, as measured in the browser (one robot, its dock between the unloading zone and bins 13 m away):
+ * Sorting robots, as measured in the browser (one robot, the default bins 13 m from the unloading zone; see CHANGELOG):
  * items per minute, never wrong. Next to a receiving floor with its overflow gates open, they take the metals the
  * full line can't (two robots beside the gate: 3.6 a minute each).
  */
 export const ROBOT_MODEL = {
-  itemsPerMin: 3.9,
+  itemsPerMin: 4.9,
   overflowPerMin: 3.6,
   maxMassKg: 30,
   maxRobots: 4,
 };
 
 /**
- * Phase 4, as measured in the browser. Three robots on the same seeded pile of 148 items, 180 s, 3 runs: 32 items as
- * delivered, 57 with 3 motor tiers, 59 and 72 with one and two baskets, 108 with both.
+ * Phase 4, as measured in the browser. Three robots on the same seeded pile of 160 items, 180 s: 47 items as delivered,
+ * 127 with 3 motor tiers and two baskets.
  */
 export const CREW_MODEL = {
   motorPerTier: 0.26,
   basket: [1, 1.85, 2.25],
   /** Motor and basket together give a little less than their product. */
-  both: 0.85,
+  both: 0.68,
   /** Upgrades bought for each robot, in this order, as its levels allow. */
   order: ['motor', 'basket', 'motor', 'basket', 'motor'] as RobotUpgradeId[],
   maxRobots: 6,

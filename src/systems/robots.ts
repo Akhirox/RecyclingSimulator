@@ -70,10 +70,11 @@ export function duckAreas(state: GameState): Rect[] {
 /** Robot `i`'s bay: where it parks, and where it lines up in front before backing in. It faces the yard (+X). */
 export function garageBay(i: number): { park: P2; front: P2 } {
   const G = ROBOT.garage;
-  const z = G.z0 + (i + 0.5) * G.pitch;
+  // Bay 1 at the south end: numbered from left to right, seen from the yard.
+  const z = G.z0 + (G.bays - 0.5 - (i % G.bays)) * G.pitch;
   if (i < G.bays) return { park: { x: G.parkX, z }, front: { x: G.frontX, z } };
   // More robots than bays: in a row on the forecourt.
-  const p = { x: G.spareX, z: G.z0 + ((i % G.bays) + 0.5) * G.pitch };
+  const p = { x: G.spareX, z };
   return { park: p, front: p };
 }
 
@@ -141,11 +142,6 @@ export function lineOfSight(g: NavGrid, a: P2, b: P2): boolean {
 }
 
 /**
- * Route from `from` to `to` (A* on the grid, 8 directions, no cutting corners), smoothed into straight legs. Either
- * end may stand on a blocked cell (a robot at a bin's edge, a stand point by the landfill): the route then starts or
- * ends at the nearest free cell, and the leg to the exact point is a short straight move. Null if there is no way.
- */
-/**
  * Connected areas of the grid's free cells (a label per cell, −1 for blocked cells), computed once per grid. Two
  * points are connected if their (nearest free) cells share a label: a line of machines can cut the yard in two.
  */
@@ -189,6 +185,11 @@ export function connected(g: NavGrid, a: P2, b: P2): boolean {
   return r[si * g.n + sj] === r[ei * g.n + ej];
 }
 
+/**
+ * Route from `from` to `to` (A* on the grid, 8 directions, no cutting corners), smoothed into straight legs. Either
+ * end may stand on a blocked cell (a robot at a bin's edge, a stand point by the landfill): the route then starts or
+ * ends at the nearest free cell, and the leg to the exact point is a short straight move. Null if there is no way.
+ */
 export function findPath(g: NavGrid, from: P2, to: P2, avoid: P2[] = []): P2[] | null {
   if (avoid.length > 0) g = withDisks(g, avoid, ROBOT.radius * 2 + ROBOT.clearance);
   const s = isFree(g, from) ? from : nearestFree(g, from);

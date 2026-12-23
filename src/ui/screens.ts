@@ -96,6 +96,8 @@ export class Screens {
   /** Which window is shown, to keep its scroll position when it is redrawn (after a sale, a purchase). */
   private shown = '';
   private lastHtml = '';
+  /** The last draw changed the page: its buttons need their handlers (they keep them otherwise). */
+  private fresh = false;
   private pressed = false;
 
   constructor(root: HTMLElement) {
@@ -145,7 +147,8 @@ export class Screens {
   private showRaw(id: string, html: string, onEscape: (() => void) | null): void {
     const same = this.open && this.shown === id;
     // Drawn again while the game runs: nothing to do if nothing changed.
-    if (same && html === this.lastHtml) return;
+    this.fresh = !same || html !== this.lastHtml;
+    if (!this.fresh) return;
     this.lastHtml = html;
     const prev = this.el.querySelector('.win-body')?.scrollTop ?? 0;
     this.open = true;
@@ -177,6 +180,7 @@ export class Screens {
   }
 
   private on(selector: string, fn: (el: HTMLElement) => void): void {
+    if (!this.fresh) return;
     this.el.querySelectorAll<HTMLElement>(selector).forEach((b) => b.addEventListener('click', () => fn(b)));
   }
 
@@ -246,7 +250,7 @@ export class Screens {
     this.on('[data-contract]', (b) => h.contract(b.dataset.contract!));
     this.on('[data-order]', (b) => h.order(b.dataset.order!));
     this.on('[data-collect]', (b) => h.pauseCollection(b.dataset.collect === 'pause'));
-    if (tab === 'team') bindTeam(this.el, state, h.team, () => this.showOffice(state, zoneKg, wasteKg, h));
+    if (tab === 'team' && this.fresh) bindTeam(this.el, state, h.team, () => this.showOffice(state, zoneKg, wasteKg, h));
     this.on('[data-act=resume]', h.resume);
     this.on('[data-act=shop]', h.shop);
     this.on('[data-act=end]', h.endDay);
@@ -461,7 +465,7 @@ export class Screens {
       this.shopTab = id as ShopTab;
       this.showShop(state, h);
     });
-    if (tab === 'robots') bindTeam(this.el, state, h.team, () => this.showShop(state, h));
+    if (tab === 'robots' && this.fresh) bindTeam(this.el, state, h.team, () => this.showShop(state, h));
     this.on('[data-buy]', (b) => h.buy(b.dataset.buy as UpgradeId, b.dataset.mat as MaterialId | undefined));
     this.on('[data-machine]', (b) => h.buyMachine(b.dataset.machine as MachineKind));
     this.on('[data-sellstock]', (b) => h.sellStock(b.dataset.sellstock as MachineKind));
