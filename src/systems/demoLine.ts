@@ -51,8 +51,8 @@ const STEPS_2: Step[] = [
   { kind: 'sorter', rot: 1, mirror: true, target: 'aluminium', bin: 'aluminium' },
   { kind: 'sorter', rot: 1, target: 'copper', bin: 'copper' },
 ];
-/** From the last piece's output to the middle of the skip standing across it. */
-const SKIP_OFFSET = 1.5;
+/** From the last piece's output to the middle of the skip standing across it (clear of the copper bin). */
+const SKIP_OFFSET = { x: -0.5, z: -1.5 };
 
 /** A bin under a separator's chute: its long side along the flow, its middle this far right of the belt. */
 const BIN_OFFSET = 3.3;
@@ -70,7 +70,7 @@ export function buildDemoLine(state: GameState): void {
   if (line2.length > 0) {
     if (!state.bins.some((b) => b.accepts === 'waste')) addWasteSkip(state);
     const out = machinePorts(line2[line2.length - 1]).output;
-    Object.assign(state.bins.find((b) => b.accepts === 'waste')!, { x: r3(out.x), z: r3(out.z - SKIP_OFFSET), rot: 0 });
+    Object.assign(state.bins.find((b) => b.accepts === 'waste')!, { x: r3(out.x + SKIP_OFFSET.x), z: r3(out.z + SKIP_OFFSET.z), rot: 0 });
   }
   state.machines = [...line1, ...line2];
   state.machineSeq = Math.max(state.machineSeq, state.machines.length);
