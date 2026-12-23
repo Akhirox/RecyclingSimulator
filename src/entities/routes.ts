@@ -2,9 +2,10 @@
 //
 //   public road (z ≈ 37): vehicles come from the east on the near lane (heading −X) and queue there
 //   entry gate (east, x = +legX) → north to the corner → west along the site road (z = road.z), over the weighbridge
-//   → reverse onto a bay (unloading zone, or a drop-off pad) north of the road, then forward back onto the road
+//   → reverse onto a bay (an unloading dock, or a drop-off pad) north of the road, then forward back onto the road
 //   → west corner → south → exit gate (x = −legX) → right turn onto the public road, westwards.
 import { WORLD } from '../data/world';
+import { DOCKS } from '../data/docks';
 
 export interface Waypoint { x: number; z: number; reverse: boolean }
 interface Vec { x: number; z: number }
@@ -93,13 +94,6 @@ function fromQueue(x: number, overtake: boolean): { pts: Waypoint[]; end: Vec } 
   return { pts: [fwd(x - 6, t.overtakeZ), fwd(end.x, end.z)], end };
 }
 
-/** Refused or out of patience: carry on westwards along the public road (overtaking the queue if needed). */
-export function driveOn(x: number, overtake: boolean): Waypoint[] {
-  const t = WORLD.traffic, p = loopPoints();
-  if (!overtake) return [fwd(t.despawnX, t.inLaneZ)];
-  return [fwd(x - 6, t.overtakeZ), fwd(p.entryTurn.x - 4, t.overtakeZ), fwd(p.entryTurn.x - 14, t.inLaneZ), fwd(t.despawnX, t.inLaneZ)];
-}
-
 /** Into the site, past bay `bayX`, then reversing through a quarter turn of radius `r` and straight back to `stopZ`. */
 function toBay(start: Waypoint[], from: Vec, bayX: number, r: number, stopZ: number): Waypoint[] {
   const z = WORLD.road.z;
@@ -113,16 +107,22 @@ function toBay(start: Waypoint[], from: Vec, bayX: number, r: number, stopZ: num
   ];
 }
 
-/** From the queue at x to the unloading zone, stopping with the vehicle's centre at `stopZ`. */
-export function zoneRoute(x: number, overtake: boolean, stopZ: number): Waypoint[] {
+/** From the queue at x to unloading dock `dock`, stopping with the vehicle's centre at `stopZ`. */
+export function zoneRoute(x: number, overtake: boolean, dock: number, stopZ: number): Waypoint[] {
   const q = fromQueue(x, overtake);
-  return toBay(q.pts, q.end, WORLD.unloadingZone.x, WORLD.traffic.zoneTurnR, stopZ);
+  return toBay(q.pts, q.end, DOCKS[dock].zone.x, WORLD.traffic.zoneTurnR, stopZ);
 }
 
 /** From the queue at x (or straight from the far lane for a pickup) to drop-off pad `pad`. */
 export function padRoute(x: number, overtake: boolean, pad: number, stopZ: number): Waypoint[] {
   const q = fromQueue(x, overtake);
   return toBay(q.pts, q.end, WORLD.dropPads.pads[pad].x, WORLD.dropPads.reverseR, stopZ);
+}
+
+/** The collection truck: from the far lane onto the site road, up to the weighbridge. */
+export function weighbridgeRoute(x: number): Waypoint[] {
+  const q = fromQueue(x, true);
+  return [...q.pts, ...intoSite(q.end), fwd(WORLD.weighbridge.x, WORLD.road.z)];
 }
 
 /** From a bay at x (any depth), forward back onto the site road westwards, then out. */

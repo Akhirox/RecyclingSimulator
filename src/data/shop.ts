@@ -7,7 +7,8 @@ import type { CategoryId, VehicleKind } from './economy';
 
 export type UpgradeId =
   | 'ads' | 'pros' | 'dropoffs' | 'demolition' | 'cables'
-  | 'tablet' | 'binSize' | 'extraBin' | 'zone' | 'trolley' | 'shelter' | 'pad';
+  | 'tablet' | 'binSize' | 'extraBin' | 'zone' | 'trolley' | 'shelter' | 'pad'
+  | 'dock2' | 'collect';
 
 export interface UpgradeDef {
   id: UpgradeId;
@@ -30,13 +31,15 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'dropoffs', group: 'growth', prices: [600], clients: 1, vehicles: ['hookTruck'] },
   { id: 'demolition', group: 'growth', prices: [900], requires: 'pros', clients: 1, vehicles: ['dumpTruck'], categories: ['demolition'] },
   { id: 'cables', group: 'growth', prices: [1000], requires: 'pros', clients: 1, categories: ['cables'] },
+  { id: 'dock2', group: 'growth', prices: [3500], requires: 'pros', clients: 3 },
   { id: 'tablet', group: 'gear', prices: [450] },
   { id: 'binSize', group: 'gear', prices: [350, 700] },
-  { id: 'extraBin', group: 'gear', prices: [600, 900] },
+  { id: 'extraBin', group: 'gear', prices: [600, 900, 1200, 1500] },
   { id: 'zone', group: 'gear', prices: [400] },
   { id: 'trolley', group: 'gear', prices: [300] },
   { id: 'pad', group: 'gear', prices: [700], requires: 'dropoffs' },
   { id: 'shelter', group: 'gear', prices: [800] },
+  { id: 'collect', group: 'gear', prices: [1200], requires: 'pros' },
 ];
 
 export const SHOP = {

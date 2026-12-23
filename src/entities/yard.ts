@@ -184,6 +184,27 @@ function buildPitFloor(root: THREE.Object3D, physics: PhysicsWorld): void {
   });
 }
 
+/** `at`: the zone to paint (the second dock's, or the first one). */
+export function buildUnloadingZone(root: THREE.Object3D, at: { x: number; z: number; w: number; d: number } = WORLD.unloadingZone): void {
+  const u = { ...WORLD.unloadingZone, ...at };
+  const lw = u.lineWidth;
+  const mat = surface('paint', { color: u.color, roughness: 0.7, metalness: 0 });
+  const line = (x: number, z: number, w: number, d: number, rot = 0) => {
+    const m = new THREE.Mesh(boxGeo(w, 0.01, d), mat);
+    m.position.set(x, 0.006, z);
+    m.rotation.y = rot;
+    m.receiveShadow = true;
+    root.add(m);
+  };
+  line(u.x, u.z - u.d / 2, u.w, lw);
+  line(u.x, u.z + u.d / 2, u.w, lw);
+  line(u.x - u.w / 2, u.z, lw, u.d);
+  line(u.x + u.w / 2, u.z, lw, u.d);
+  // Hatched stripes along the front edge.
+  const n = 7;
+  for (let i = 0; i < n; i++) line(u.x - u.w / 2 + ((i + 0.5) * u.w) / n, u.z + u.d / 2 - 0.7, lw, 1.2, Math.PI / 4);
+}
+
 function buildLandfill(root: THREE.Object3D, physics: PhysicsWorld): void {
   const p = WORLD.landfill;
   const r = p.rail;

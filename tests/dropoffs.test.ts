@@ -40,7 +40,7 @@ describe('dropped containers (GDD § 4.3)', () => {
     for (const r of s.requests) r.status = 'done';
     expect(freePad(s)).toBe(-1);
     const third = dropReq(s);
-    expect(nextToUnload(s, 0, false)).toBeNull();
+    expect(nextToUnload(s, [0])).toBeNull();
     expect(startUnloading(s, third.id)).toHaveLength(0);
     expect(third.status).toBe('queued');
   });
@@ -49,7 +49,7 @@ describe('dropped containers (GDD § 4.3)', () => {
     const s = setup();
     const r = dropReq(s);
     s.requests = [r];
-    expect(nextToUnload(s, SCHEDULE.zoneSaturationKg + 500, false)?.id).toBe(r.id);
+    expect(nextToUnload(s, [SCHEDULE.zoneSaturationKg + 500])?.request.id).toBe(r.id);
   });
 
   it('emptied in time: full payment', () => {

@@ -11,6 +11,8 @@ import { WORLD } from '../data/world';
 import { PLAYER } from '../data/player';
 import { MACHINES, MACHINE_ORDER, LINE, isLinePiece, type MachineKind } from '../data/machines';
 import { binFootprint, canPlaceBin, moveBin, snap, shelterFootprint, shelterPosts, canPlaceShelter, moveShelter, type Rect } from '../systems/layout';
+import { openDocks } from '../systems/docks';
+import { profileOf } from '../systems/team';
 import { fr } from '../i18n/fr';
 import {
   canPlaceMachine, machineFootprint, machinePorts, moveMachine, snapMachine, cycleSorterTarget, cycleRobotFilter, toggleOverflow, placeMachine, storeMachine,
@@ -121,8 +123,8 @@ export class LayoutTool {
     });
     commands.register('setRobot', (c) => {
       const f = cycleRobotFilter(this.state, c.machineId);
-      const n = this.state.machines.filter((m) => m.kind === 'robot').findIndex((m) => m.id === c.machineId) + 1;
-      if (f) this.onMachinesChanged(fr.machines.robotSet(fr.robots.name(n), fr.robots.filters[f]));
+      const m = this.state.machines.find((x) => x.id === c.machineId);
+      if (f && m) this.onMachinesChanged(fr.machines.robotSet(profileOf(this.state, m).name, fr.robots.filters[f]));
     });
   }
 
@@ -222,8 +224,12 @@ export class LayoutTool {
       kind = t.type === 'machine' ? this.state.machines.find((x) => x.id === t.id)!.kind : t.kind;
       if (inp.wasPressed('KeyG') && MACHINES[kind].mirrorable) m.mirror = !m.mirror;
       if (kind === 'receiver') {
-        // A single spot: over the unloading zone.
-        Object.assign(m, receiverPose());
+        // A single spot per dock: the one nearest to the aim, a free one first.
+        const spots = openDocks(this.state).map((_, i) => receiverPose(i));
+        const dist2 = (p: { x: number; z: number }) => (p.x - hx) ** 2 + (p.z - hz) ** 2;
+        const taken = (p: { x: number; z: number }) => this.state.machines.some((o) => o.kind === 'receiver' && o.id !== id && o.x === p.x && o.z === p.z);
+        spots.sort((a, b) => Number(taken(a)) - Number(taken(b)) || dist2(a) - dist2(b));
+        Object.assign(m, spots[0]);
         m.linked = false;
       } else {
         const sp = snapMachine(this.state, id, kind, m.x, m.z, m.rot, m.mirror);

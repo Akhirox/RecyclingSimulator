@@ -33,7 +33,7 @@ export function deposit(state: GameState, containerId: string, material: Materia
     correct = material === bin.accepts;
   }
   // Recycling rate (GDD § 8.3): only the right recycling bin counts as recycled.
-  const recycled = correct && containerId !== LANDFILL_ID ? kg : 0;
+  const recycled = correct && material !== 'waste' ? kg : 0;
   for (const t of [state.recycling, state.ledger.recycling]) {
     t.totalKg += kg;
     t.recycledKg += recycled;

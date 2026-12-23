@@ -1,4 +1,4 @@
-import { createInitialState, type GameState, type MachineState } from '../../src/state/gameState';
+import { createInitialState, type GameState, type SaleRecord, type MachineState } from '../../src/state/gameState';
 import { beginDay, closeDay, startNextDay, GAME_MIN_PER_S } from '../../src/systems/day';
 import { deposit, LANDFILL_ID } from '../../src/systems/containers';
 import { sellBin } from '../../src/systems/market';
@@ -12,6 +12,11 @@ import { XP, SKILLS } from '../../src/data/progress';
 import { ITEMS, type ItemId } from '../../src/data/items';
 import { MACHINES, type MachineKind } from '../../src/data/machines';
 import { DAY } from '../../src/data/economy';
+import type { RobotUpgradeId } from '../../src/data/team';
+import { collectBins, collectionDue } from '../../src/systems/collection';
+import { dockCount } from '../../src/systems/docks';
+import { buyMachine } from '../../src/systems/machines';
+import { freeSlots, recordSorted, upgradePrice, upgradeRobot } from '../../src/systems/team';
 import type { UpgradeId } from '../../src/data/shop';
 
 /**
@@ -77,6 +82,28 @@ export const ROBOT_MODEL = {
   maxRobots: 4,
 };
 
+/**
+ * Phase 4, as measured in the browser. Three robots on the same seeded pile of 148 items, 180 s, 3 runs: 32 items as
+ * delivered, 57 with 3 motor tiers, 59 and 72 with one and two baskets, 108 with both.
+ */
+export const CREW_MODEL = {
+  motorPerTier: 0.26,
+  basket: [1, 1.85, 2.25],
+  /** Motor and basket together give a little less than their product. */
+  both: 0.85,
+  /** Upgrades bought for each robot, in this order, as its levels allow. */
+  order: ['motor', 'basket', 'motor', 'basket', 'motor'] as RobotUpgradeId[],
+  maxRobots: 6,
+};
+
+/** Pieces of the second dock's line (demo line): it ends over the waste skip. */
+export const LINE_2: MachineKind[] = ['receiver', 'magnet', 'sorter', 'sorter'];
+
+export function crewFactor(ups: Partial<Record<RobotUpgradeId, number>>): number {
+  const m = ups.motor ?? 0, b = ups.basket ?? 0;
+  return (1 + CREW_MODEL.motorPerTier * m) * CREW_MODEL.basket[b] * (m > 0 && b > 0 ? CREW_MODEL.both : 1);
+}
+
 export type LineLevel = 'none' | 'magnet' | 'full';
 
 /** Pieces of each automation step (the demo line's layout). */
@@ -107,6 +134,8 @@ export interface DayRow {
   fees: number;
   sales: number;
   net: number;
+  /** What the day brought in, purchases left out. */
+  earned: number;
   money: number;
   line: LineLevel;
   bought: string[];
@@ -147,7 +176,11 @@ export interface SimOptions {
   growIdle?: number;
   /** Automation choice: robots instead of the sorting line ('robots'), or the line, then robots once it is full. */
   automation?: 'line' | 'robots';
+  /** Phase 4 purchases, once the line is full or two robots work (default: all). */
+  phase4?: Phase4[];
 }
+
+export type Phase4 = 'crew' | 'dock2' | 'collect';
 
 export function simulate(o: SimOptions): SimResult {
   const p = o.profile;
@@ -159,6 +192,10 @@ export function simulate(o: SimOptions): SimResult {
   const firstBuy: Record<string, number> = {};
   let line: LineLevel = 'none';
   let robots = 0;
+  const phase4 = o.phase4 ?? ['crew', 'dock2', 'collect'];
+  let line2 = false;
+  let wasteTurn = false;
+  const robotUnits = () => state.machines.filter((m) => m.kind === 'robot');
   let carry: ItemId[] = [];
   /** Comfortable days in a row (cleared, with spare time). */
   let easy = 0;
@@ -175,6 +212,8 @@ export function simulate(o: SimOptions): SimResult {
     };
     const binOf = (id: ItemId) => {
       const m = ITEMS[id].material;
+      // The second dock's waste goes to its skip (one item out of two).
+      if (m === 'waste' && state.upgrades.dock2 > 0 && (wasteTurn = !wasteTurn)) return 'bin-waste-1';
       return m === 'waste' ? LANDFILL_ID : state.bins.find((b) => b.accepts === m)!.id;
     };
     /** A mistake: a metal lost in the landfill, or a waste item spoiling the steel bin. */
@@ -194,7 +233,12 @@ export function simulate(o: SimOptions): SimResult {
     const zone: ItemId[] = [...carry];
     const pads: { items: ItemId[]; price: number }[] = [];
     const queue = [...state.requests].sort((a, b) => a.arrivalMin - b.arrivalMin);
-    let fees = 0, dropPaid = 0, demandS = 0, idleS = 0, unloadingUntil = 0, lineAcc = 0, robotAcc = 0, lost = 0, itemCount = carry.length;
+    let fees = 0, dropPaid = 0, demandS = 0, idleS = 0, lineAcc = 0, robotAcc = 0, lost = 0, itemCount = carry.length;
+    /** When each dock is free again. */
+    const docks = Array<number>(dockCount(state)).fill(0);
+    const pace = robotUnits().map((m) => crewFactor(m.bot?.ups ?? {}));
+    const crewPace = pace.reduce((a, b) => a + b, 0);
+    let turn = 0;
     let work = (state.upgrades.tablet ?? 0) > 0 ? 0 : -GEAR.officeTripS;
     let combo = 0, idleAt = 0;
     for (const c of [...state.contracts.offers]) acceptContract(state, c.id);
@@ -205,9 +249,10 @@ export function simulate(o: SimOptions): SimResult {
       for (const r of queue) {
         if (r.status === 'scheduled' && r.arrivalMin <= min) r.status = 'queued';
       }
-      if (t >= unloadingUntil) {
+      const dock = docks.findIndex((until) => t >= until);
+      if (dock >= 0) {
         const r = queue.find((x) => x.status === 'queued' &&
-          (x.kind === 'dropoff' ? pads.length < padCount(state) : zoneKg() <= zoneLimitKg(state)));
+          (x.kind === 'dropoff' ? pads.length < padCount(state) : zoneKg() <= zoneLimitKg(state) * docks.length));
         if (r) {
           const items = maybeHideFind(state, drawLot(r.category, r.nominalKg, state)).filter((id) => {
             if (!isFind(id)) return true;
@@ -226,12 +271,12 @@ export function simulate(o: SimOptions): SimResult {
           if (r.kind === 'dropoff') pads.push({ items, price: r.price });
           else zone.push(...items);
           r.status = 'done';
-          unloadingUntil = t + GEAR.unloadS;
+          docks[dock] = t + GEAR.unloadS;
         }
       }
       // The line takes the floor in arrival order.
       if (lineTakesAll) {
-        lineAcc += LINE_MODEL.itemsPerMin / 60;
+        lineAcc += ((line2 ? 2 : 1) * LINE_MODEL.itemsPerMin) / 60;
         while (lineAcc >= 1 && zone.length > 0) {
           lineAcc--;
           const id = zone.shift()!;
@@ -246,7 +291,7 @@ export function simulate(o: SimOptions): SimResult {
       // Robots: what lies on the floor, light enough; with a receiving floor, the metals its overflow gates let out
       // (only once the line is full: the zone still holds a backlog), what the line won't sort first.
       if (robots > 0 && (!lineTakesAll || zone.length > 0)) {
-        robotAcc += (robots * (lineTakesAll ? ROBOT_MODEL.overflowPerMin : ROBOT_MODEL.itemsPerMin)) / 60;
+        robotAcc += (crewPace * (lineTakesAll ? ROBOT_MODEL.overflowPerMin : ROBOT_MODEL.itemsPerMin)) / 60;
         while (robotAcc >= 1) {
           const ok = zone.map((id, i) => ({ id, i }))
             .filter((x) => ITEMS[x.id].massKg <= ROBOT_MODEL.maxMassKg && (!lineTakesAll || ITEMS[x.id].material !== 'waste'));
@@ -255,6 +300,10 @@ export function simulate(o: SimOptions): SimResult {
           robotAcc--;
           const [id] = zone.splice(first.i, 1);
           put(id, 0);
+          // Experience, shared out by pace.
+          const units = robotUnits();
+          if (units[turn % units.length].bot) recordSorted(state, units[turn % units.length], ITEMS[id].massKg);
+          turn++;
         }
       }
       // The player.
@@ -267,7 +316,7 @@ export function simulate(o: SimOptions): SimResult {
           const best = manual.reduce((a, b) => (value(b.id) > value(a.id) ? b : a));
           pick = { from: zone, i: best.i };
         } else if (pads.length > 0) pick = { from: pads[0].items, i: 0 };
-        else if (zone.length > (lineTakesAll ? LINE_MODEL.itemsPerMin : 0)) {
+        else if (zone.length > (lineTakesAll ? LINE_MODEL.itemsPerMin * (line2 ? 2 : 1) : 0)) {
           // Without a line, or when the floor holds more than a minute of the line's work: sort by hand too.
           let bi = 0;
           zone.forEach((id, i) => { if (value(id) / handCost(id) > value(zone[bi]) / handCost(zone[bi])) bi = i; });
@@ -291,6 +340,7 @@ export function simulate(o: SimOptions): SimResult {
         }
       }
     }
+    // (The collection truck is checked once, when the day's work is in the bins.)
     carry = [...zone, ...pads.flatMap((x) => x.items)];
     const notUnloaded = queue.filter((r) => r.status !== 'done');
     const leftoverKg = carry.reduce((a, id) => a + ITEMS[id].massKg, 0);
@@ -301,20 +351,26 @@ export function simulate(o: SimOptions): SimResult {
 
     // Sell everything before closing.
     let sales = 0;
-    for (const b of state.bins) {
-      const rec = sellBin(state, b.id);
-      if (!rec) continue;
+    state.clockMin = DAY.startMin;
+    const sold = (rec: SaleRecord) => {
       sales += rec.revenue;
+      if (rec.revenue <= 0) return;
       addXp(state, rec.revenue * XP.perEuroSold);
       countSale(state, rec);
+    };
+    if (collectionDue(state)) collectBins(state).forEach(sold);
+    for (const b of state.bins) {
+      const rec = sellBin(state, b.id);
+      if (rec) sold(rec);
     }
     payContracts(state);
     collectMilestones(state);
     // Cleared: every vehicle came in and nothing is left (a vehicle turned away fails the day too).
     const report = closeDay(state, leftoverKg + (notUnloaded.length > 0 ? 1e-6 : 0));
     const idle = idleS / DAY.realDurationS;
+    const earned = state.money - startMoney;
     if (state.gameOver) {
-      rows.push({ day: report.day, clients: state.requests.length, items: itemCount, lost, idle, turnedAway: notUnloaded.length, impact: report.impactAfter, fine: report.fine, penalty: report.leftoverPenalty, bonuses: state.ledger.bonuses, level: levelInfo(state.player.xp).level, load, cleared: report.cleared, leftoverKg, fees: fees + dropPaid, sales, net: state.money - startMoney, money: state.money, line, bought: [] });
+      rows.push({ day: report.day, clients: state.requests.length, items: itemCount, lost, idle, turnedAway: notUnloaded.length, impact: report.impactAfter, fine: report.fine, penalty: report.leftoverPenalty, bonuses: state.ledger.bonuses, level: levelInfo(state.player.xp).level, load, cleared: report.cleared, leftoverKg, fees: fees + dropPaid, sales, net: state.money - startMoney, earned, money: state.money, line, bought: [] });
       break;
     }
 
@@ -331,6 +387,35 @@ export function simulate(o: SimOptions): SimResult {
       firstBuy[id] ??= report.day;
       return true;
     };
+    // Phase 4: once the center runs on its machines.
+    if (line === 'full' || robots >= 2) {
+      const spend = (key: string, price: number, doIt: () => boolean) => {
+        if (state.money - price < reserve || !doIt()) return false;
+        bought.push(key);
+        firstBuy[key] ??= report.day;
+        return true;
+      };
+      // Upgrades when the day was too much for the crew.
+      if (phase4.includes('crew') && !report.cleared) {
+        for (const m of robotUnits()) {
+          while (m.bot && freeSlots(m.bot) > 0) {
+            const ups = m.bot.ups, spent = (ups.motor ?? 0) + (ups.basket ?? 0);
+            const id = CREW_MODEL.order[spent];
+            if (!id || !spend(`up:${id}`, upgradePrice(m.bot, id) ?? Infinity, () => upgradeRobot(state, m.id, id))) break;
+          }
+        }
+      }
+      if (phase4.includes('dock2') && state.upgrades.dock2 === 0) buy('dock2');
+      const cost2 = LINE_2.reduce((a, k) => a + MACHINES[k].price, 0);
+      if (state.upgrades.dock2 > 0 && line === 'full' && !line2 && !report.cleared) {
+        spend('line2', cost2, () => {
+          state.money -= cost2;
+          state.machines.push(...LINE_2.map((kind, i): MachineState => ({ id: `sim2-${i}`, kind, x: 0, z: 0, rot: 0, mirror: false })));
+          return (line2 = true);
+        });
+      }
+      if (phase4.includes('collect') && state.upgrades.dock2 > 0 && state.upgrades.collect === 0) buy('collect');
+    }
     easy = report.cleared && idle >= growIdle ? easy + 1 : 0;
     if (easy >= 2) {
       easy = 0;
@@ -343,11 +428,12 @@ export function simulate(o: SimOptions): SimResult {
       for (const id of gear) if ((state.upgrades[id] ?? 0) === 0 && buy(id)) { got = true; break; }
       const robotPrice = MACHINES.robot.price;
       // Robots: instead of the line, or after the full line (beside its overflow gates).
-      const wantRobot = !got && !report.cleared && robots < ROBOT_MODEL.maxRobots && (o.automation === 'robots' || line === 'full');
+      const wantRobot = !got && !report.cleared && robots < (state.upgrades.dock2 > 0 ? CREW_MODEL.maxRobots : ROBOT_MODEL.maxRobots) && (o.automation === 'robots' || line === 'full');
       if (wantRobot && state.money - robotPrice >= reserve) {
-        state.money -= robotPrice;
+        buyMachine(state, 'robot');
         robots++;
-        state.machines.push({ id: `sim-r${robots}`, kind: 'robot', x: 0, z: 0, rot: 0, mirror: false });
+        delete state.inventory.robot;
+        state.machines.push({ id: `sim-r${robots}`, kind: 'robot', x: 0, z: 0, rot: 0, mirror: false, bot: state.team.pool.pop() });
         bought.push('robot');
         firstBuy[`robot${robots}`] ??= report.day;
         got = true;
@@ -369,7 +455,7 @@ export function simulate(o: SimOptions): SimResult {
     }
     rows.push({
       day: report.day, clients: state.requests.length, items: itemCount, lost, idle, turnedAway: notUnloaded.length, impact: report.impactAfter, fine: report.fine, penalty: report.leftoverPenalty, bonuses: state.ledger.bonuses, level: levelInfo(state.player.xp).level, load, cleared: report.cleared, leftoverKg,
-      fees: fees + dropPaid, sales, net: state.money - startMoney, money: state.money, line, bought,
+      fees: fees + dropPaid, sales, net: state.money - startMoney, earned, money: state.money, line, bought,
     });
     startNextDay(state);
   }

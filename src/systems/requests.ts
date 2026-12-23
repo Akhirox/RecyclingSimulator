@@ -9,6 +9,7 @@ import type { ItemId } from '../data/items';
 import { zoneLimitKg } from './shop';
 import { dayEvent, entryFeeFactor } from './dayEvents';
 import { maybeHideFind } from './finds';
+import { dockCount } from './docks';
 
 /**
  * Today's vehicles (GDD § 3.2, § 4): the clients are drawn each morning and all come in on their own; the player
@@ -161,23 +162,38 @@ export function spawnArrivals(state: GameState): Request[] {
 }
 
 /**
- * Next vehicle allowed in, in arrival order: none while another is in the yard; a dump waits for the zone to be
- * under the saturation threshold, a drop-off for a free pad.
+ * Next vehicle allowed in, in arrival order, and the dock it goes to: a dump needs a dock under the saturation
+ * threshold (`zoneKg`: what lies on each) where nobody is unloading, the emptiest first; a drop-off needs a free pad.
+ * `canGo`: whether the road there is clear (`dock` null: to the pad `pad`).
  */
-export function nextToUnload(state: GameState, zoneKg: number, yardBusy: boolean): Request | null {
-  if (yardBusy) return null;
-  if (state.requests.some((r) => r.status === 'unloading')) return null;
-  const zoneOk = zoneKg <= zoneLimitKg(state);
-  const padOk = freePad(state) >= 0;
-  return state.requests.find((r) => r.status === 'queued' && (r.kind === 'dropoff' ? padOk : zoneOk)) ?? null;
+export function nextToUnload(
+  state: GameState, zoneKg: number[], canGo: (r: Request, dock: number | null, pad: number) => boolean = () => true,
+): { request: Request; dock: number | null } | null {
+  const limit = zoneLimitKg(state), pad = freePad(state);
+  const docks = zoneKg.slice(0, dockCount(state)).map((kg, i) => ({ kg, i }))
+    .filter((d) => d.kg <= limit && !state.requests.some((r) => r.status === 'unloading' && r.kind !== 'dropoff' && (r.dock ?? 0) === d.i))
+    .sort((a, b) => a.kg - b.kg || a.i - b.i);
+  for (const r of state.requests) {
+    if (r.status !== 'queued') continue;
+    if (r.kind === 'dropoff') {
+      if (pad >= 0 && canGo(r, null, pad)) return { request: r, dock: null };
+      continue;
+    }
+    for (const d of docks) if (canGo(r, d.i, -1)) return { request: r, dock: d.i };
+  }
+  return null;
 }
 
-/** The vehicle starts unloading: the content is drawn now (a drop-off books its pad), a client pays their fee. */
-export function startUnloading(state: GameState, id: string): ItemId[] {
+/**
+ * The vehicle starts unloading (on unloading dock `dock`): the content is drawn now (a drop-off books its pad), a
+ * client pays their fee.
+ */
+export function startUnloading(state: GameState, id: string, dock = 0): ItemId[] {
   const r = state.requests.find((x) => x.id === id);
   if (!r || r.status !== 'queued') return [];
   if (r.kind === 'dropoff' && !bookDropoff(state, r)) return [];
   r.status = 'unloading';
+  if (r.kind !== 'dropoff') r.dock = dock;
   if (r.kind === 'fee') {
     state.money += r.price;
     state.ledger.fees += r.price;

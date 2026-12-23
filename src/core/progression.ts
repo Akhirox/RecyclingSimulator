@@ -131,6 +131,8 @@ export class Progression {
   /** A bin was sold: counters and contracts. */
   onSale(rec: { material: 'steel' | 'aluminium' | 'copper' | 'waste'; revenue: number } & Parameters<typeof countSale>[1]): void {
     const { state } = this.d;
+    // The mixed-waste skip is hauled away at a cost: nothing sold.
+    if (rec.revenue <= 0) return;
     bumpStat(state, 'soldEur', rec.revenue);
     addXp(state, rec.revenue * XP.perEuroSold);
     countSale(state, rec);

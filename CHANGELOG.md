@@ -2,6 +2,25 @@
 
 ## [Non publié] — v0.1 en cours
 
+### Second quai et équipe de robots
+- **Quai n° 2** : deuxième zone de déchargement, deux véhicules à la fois, une jauge par quai, le plateau de réception s'y pose. Livré avec une **benne tout-venant**, évacuée contre paiement.
+- **Onglet « Équipe »** (ordinateur) : noms, niveaux, améliorations, postes, priorités et cadence des robots.
+- **Robots** : panier (plusieurs objets par voyage), bras télescopique pour les bennes des clients, contournement du joueur, fanion.
+- **Contrat de collecte** : un camion vend les bennes pleines, moins 10 %.
+- **Circulation** : les véhicules réservent leur trajet sur le site et ne se chevauchent plus, y compris dans la file.
+- **Bennes supplémentaires** : 4 niveaux. **Debug (F3)** : la ligne de démo en pose une deuxième sur le quai 2.
+- **Mesuré** : 3 robots, même tas de 148 objets, 3 minutes : 27 à 37 objets triés sans amélioration, 101 à 114 avec moteurs et panier au maximum.
+- **Déchargement** : la charge tombe plus loin sur le plateau. Sur une journée avec une ligne, 3 objets sur 167 retombent derrière, contre 23 sur 159 avant.
+- **Corrigé** : un gel du jeu (balai sorti puis E sur une trouvaille disparue) ; recharger en pleine journée après un achat rendait les déchets en gardant l'argent.
+
+### Décisions (second quai et équipe)
+- L'achat du quai 2 déplace les bennes, mais il est refusé si une machine ou le préau gêne.
+- Un robot vendu est toujours le moins expérimenté ; la moitié du prix de ses améliorations est remboursée.
+- Si la journée se termine avant la fin de l'arrêt du camion de collecte, rien n'est vendu.
+- Le tout-venant évacué ne compte pas comme recyclé.
+- Le jeu ne sauvegarde que le soir : recharger en journée ramène à la boutique du soir précédent.
+- Le quai 2 coûte 3 500 € au lieu des 2 500 € prévus : avec les primes, il arrivait trop tôt.
+
 ### Progression du robot, trouvailles, nouveau décor et nouveaux modèles
 - **Mon robot (touche C)** : chaque bon tri à la main donne de l'expérience, plus en série et de loin. Un niveau = un module à installer, parmi 9 : bras, jambes, pince grappe (plusieurs objets à la fois), paume magnétique, scanner (V)…
 - **Défis** sur toute la partie, **note du jour** (S à D) au bilan du soir, et **premiers pas** guidés en 8 étapes pour une nouvelle partie.

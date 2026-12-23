@@ -1,9 +1,12 @@
 import { MACHINES, LINE, SORTER_TARGETS, isLinePiece, type MachineKind } from '../data/machines';
 import { ROBOT, ROBOT_FILTERS, type RobotFilter } from '../data/robots';
+import { DOCKS } from '../data/docks';
 import { WORLD } from '../data/world';
 import type { MaterialId } from '../data/materials';
 import type { GameState, MachineState } from '../state/gameState';
 import { binFootprint, overlaps, shelterPosts, type Rect } from './layout';
+import { noBuildAreas, openDocks } from './docks';
+import { newProfile, robotToSell, robotUpkeep, takeFromPool, upgradeRefund } from './team';
 
 /**
  * Sorting line (GDD § 8.5): pure rules (placement, ports, snapping, purchase) and the belts' velocity field.
@@ -85,11 +88,11 @@ export interface Port {
 }
 
 /**
- * The receiving floor's only spot: over the unloading zone, its back edge on the zone's back edge (vehicle side, +Z),
- * flowing toward the yard (−Z, one quarter turn).
+ * The receiving floor's only spot on a dock: over its unloading zone, its back edge on the zone's back edge (vehicle
+ * side, +Z), flowing toward the yard (−Z, one quarter turn).
  */
-export function receiverPose(): { x: number; z: number; rot: number; mirror: boolean } {
-  const zone = WORLD.unloadingZone;
+export function receiverPose(dock = 0): { x: number; z: number; rot: number; mirror: boolean } {
+  const zone = DOCKS[dock].zone;
   const back = zone.z + zone.d / 2 - 0.1;
   return { x: zone.x, z: back - MACHINES.receiver.length / 2, rot: 1, mirror: false };
 }
@@ -113,11 +116,12 @@ export function machinePorts(m: Pick<MachineState, 'kind' | 'x' | 'z' | 'rot' | 
  * The no-build areas, with the landfill's cut back to its rail: a line may end over the pit. The receiving floor
  * stands on the unloading zone: the zone's own area is left out for it.
  */
-function machineNoBuild(kind: MachineKind): Rect[] {
-  const lf = WORLD.landfill, zone = WORLD.unloadingZone;
+function machineNoBuild(state: GameState, kind: MachineKind): Rect[] {
+  const lf = WORLD.landfill, all = noBuildAreas(state);
+  const inside = (r: Rect, p: { x: number; z: number }) => r.x0 <= p.x && r.x1 >= p.x && r.z0 <= p.z && r.z1 >= p.z;
   const rects = kind === 'receiver'
-    ? WORLD.layout.noBuild.filter((r) => !(r.x0 <= zone.x && r.x1 >= zone.x && r.z0 <= zone.z && r.z1 >= zone.z))
-    : WORLD.layout.noBuild;
+    ? all.filter((r) => !DOCKS.some((d) => inside(r, d.zone)))
+    : all;
   return rects.flatMap((r) => {
     const isLandfill = r.x0 < lf.x && r.x1 > lf.x && r.z0 < lf.z && r.z1 > lf.z;
     if (!isLandfill) return [r];
@@ -160,14 +164,17 @@ export function machineFootprints(state: GameState, exceptId?: string, withOverh
  */
 export function canPlaceMachine(state: GameState, id: string, kind: MachineKind, x: number, z: number, rot: number, mirror: boolean): boolean {
   if (kind === 'receiver') {
-    const p = receiverPose();
-    if (Math.abs(x - p.x) > 1e-3 || Math.abs(z - p.z) > 1e-3 || rot !== p.rot || mirror) return false;
+    const onDock = openDocks(state).some((_, i) => {
+      const p = receiverPose(i);
+      return Math.abs(x - p.x) <= 1e-3 && Math.abs(z - p.z) <= 1e-3 && rot === p.rot;
+    });
+    if (!onDock || mirror) return false;
   }
   const fs = machineRects(kind, x, z, rot, mirror);
   const reach = machineRects(kind, x, z, rot, mirror, true);
   const B = WORLD.layout.bound;
   if (reach.some((r) => r.x0 < -B || r.x1 > B || r.z0 < -B || r.z1 > B)) return false;
-  const noBuild = machineNoBuild(kind);
+  const noBuild = machineNoBuild(state, kind);
   if (reach.some((a) => noBuild.some((r) => overlaps(a, r)))) return false;
   const bins = state.bins.map((b) => binFootprint(b.x, b.z, b.rot));
   if (fs.some((a) => bins.some((b) => overlaps(a, b)))) return false;
@@ -250,6 +257,7 @@ export function buyMachine(state: GameState, kind: MachineKind): boolean {
   if (!canBuyMachine(state, kind)) return false;
   state.money -= MACHINES[kind].price;
   addStock(state, kind, 1);
+  if (kind === 'robot') state.team.pool.push(newProfile(state));
   return true;
 }
 
@@ -262,10 +270,11 @@ export function placeMachine(state: GameState, kind: MachineKind, x: number, z: 
   if (!canPlaceMachine(state, id, kind, x, z, r, mir)) return null;
   state.machineSeq += 1;
   addStock(state, kind, -1);
+  const bot = kind === 'robot' ? takeFromPool(state) : null;
   state.machines.push({
     id, kind, x, z, rot: r, mirror: mir,
     ...(kind === 'sorter' ? { target: SORTER_TARGETS[1] } : {}),
-    ...(kind === 'robot' ? { filter: ROBOT_FILTERS[0] } : {}),
+    ...(kind === 'robot' ? { filter: bot!.filter ?? ROBOT_FILTERS[0], bot: bot! } : {}),
   });
   return id;
 }
@@ -274,8 +283,9 @@ export function placeMachine(state: GameState, kind: MachineKind, x: number, z: 
 export function storeMachine(state: GameState, id: string): MachineKind | null {
   const i = state.machines.findIndex((m) => m.id === id);
   if (i < 0) return null;
-  const kind = state.machines[i].kind;
+  const { kind, bot, filter } = state.machines[i];
   state.machines.splice(i, 1);
+  if (kind === 'robot') state.team.pool.push({ ...(bot ?? newProfile(state)), filter });
   addStock(state, kind, 1);
   return kind;
 }
@@ -289,7 +299,11 @@ export function resaleValue(kind: MachineKind): number {
 export function sellStock(state: GameState, kind: MachineKind): number {
   if (stockOf(state, kind) <= 0) return 0;
   addStock(state, kind, -1);
-  const refund = resaleValue(kind);
+  const refund = resaleValue(kind) + (kind === 'robot' ? upgradeRefund(state) : 0);
+  if (kind === 'robot') {
+    const sold = robotToSell(state);
+    state.team.pool = state.team.pool.filter((p) => p !== sold);
+  }
   state.money += refund;
   return refund;
 }
@@ -355,7 +369,7 @@ export function cycleRobotFilter(state: GameState, id: string): RobotFilter | nu
 }
 
 export function machinesDailyCost(state: GameState): number {
-  return state.machines.reduce((a, m) => a + MACHINES[m.kind].dailyCost, 0);
+  return state.machines.reduce((a, m) => a + (m.kind === 'robot' ? robotUpkeep(state, m) : MACHINES[m.kind].dailyCost), 0);
 }
 
 export function machineCount(state: GameState, kind: MachineKind): number {

@@ -21,6 +21,9 @@ import { Billboard } from './entities/billboard';
 import { Broom } from './player/broom';
 import { Hands } from './player/hands';
 import { MachineField } from './entities/machines';
+import { DockMarkings } from './entities/dock2';
+import { openDocks } from './systems/docks';
+import { levelOf, profileOf } from './systems/team';
 import { ConveyorSystem } from './entities/conveyors';
 import { MACHINES } from './data/machines';
 import { buildDemoLine } from './systems/demoLine';
@@ -72,10 +75,15 @@ async function bootstrap(): Promise<void> {
   const containers = new ContainerSystem(renderer.scene, items, carry, state, events, binField);
   const shelter = new Shelter(renderer.scene, physics);
   const billboard = new Billboard(renderer.scene);
+  const docks = new DockMarkings(renderer.scene);
   const machineField = new MachineField(renderer.scene, physics);
   const conveyors = new ConveyorSystem(items, carry.isHeld);
-  const robots = new RobotSystem(renderer.scene, physics, items, state, (it) => carry.isHeld(it), () => player.position,
-    (h, id) => machineField.linkCollider(h, id));
+  const robots = new RobotSystem(renderer.scene, physics, items, state, carry.isHeld, () => player.position,
+    (h, id) => machineField.linkCollider(h, id),
+    (dock) => {
+      const p = profileOf(state, dock);
+      hudBarRef?.toast(fr.team.levelUp(p.name, levelOf(p)));
+    });
   /** Rebuilds the machines that changed; items where a piece now stands are lifted onto it. */
   const syncMachines = () => {
     const changed = machineField.syncFromState(state);
@@ -91,13 +99,14 @@ async function bootstrap(): Promise<void> {
   const traffic = new Traffic(renderer.scene, items);
   const drops = new DropContainers(renderer.scene, physics, items);
   drops.syncPads(state);
-  // Mass lying in the unloading zone (with a small margin): a vehicle won't unload on a saturated zone.
-  const uz = WORLD.unloadingZone;
+  // Mass lying in each unloading zone (with a small margin): a vehicle won't unload on a saturated zone.
   const zoneKg = () => {
-    let kg = 0;
+    const zones = openDocks(state).map((d) => d.zone), kg = zones.map(() => 0);
     for (const it of items.all()) {
       const p = it.body.translation();
-      if (Math.abs(p.x - uz.x) <= uz.w / 2 + 0.5 && Math.abs(p.z - uz.z) <= uz.d / 2 + 0.5 && p.y < 3) kg += it.def.massKg;
+      zones.forEach((z, i) => {
+        if (Math.abs(p.x - z.x) <= z.w / 2 + 0.5 && Math.abs(p.z - z.z) <= z.d / 2 + 0.5 && p.y < 3) kg[i] += it.def.massKg;
+      });
     }
     return kg;
   };
@@ -136,7 +145,12 @@ async function bootstrap(): Promise<void> {
 
   let progress: Progression | null = null;
   const session = new Session(state, {
-    items, containers, traffic, bins: binField, drops, isHeld: carry.isHeld, zoneKg, wasteKg, screens, hudBar, commands, play,
+    items, containers, traffic, bins: binField, drops, isHeld: carry.isHeld, zoneKg, wasteKg,
+    robotLive: (id) => {
+      const r = robots.info(id);
+      return r && { status: fr.robots.status[r.status], limit: r.limit ? fr.team.limits[r.limit] : null, busy: r.busy };
+    },
+    screens, hudBar, commands, play,
     dropHeld: () => commands.dispatch({ type: 'release', playerId: LOCAL_PLAYER_ID }),
     syncWorld: () => {
       binField.syncFromState(state);
@@ -144,6 +158,7 @@ async function bootstrap(): Promise<void> {
       shelter.syncFromState(state);
       billboard.sync(state);
       setShelterRoof(state.shelter);
+      docks.sync(state);
       drops.syncPads(state);
       syncMachines();
       progress?.sync();
@@ -204,7 +219,7 @@ async function bootstrap(): Promise<void> {
     const m = layout.aimedMachine;
     if (m?.kind === 'robot') {
       const r = robots.info(m.id);
-      if (r) return fr.machines.pickRobot(fr.robots.name(r.num), fr.robots.status[r.status], fr.robots.filters[m.filter ?? 'all']);
+      if (r) return fr.machines.pickRobot(profileOf(state, m).name, fr.robots.status[r.status], fr.robots.filters[m.filter ?? 'all']);
     }
     if (m) {
       if (m.kind === 'sorter') return fr.machines.pickSorter(fr.materials[m.target ?? 'aluminium']);
@@ -294,8 +309,8 @@ async function bootstrap(): Promise<void> {
       else carry.aimed = null; // Nothing is aimed at with the broom out: no stale target.
       broom.frameUpdate(renderer.camera, frameDt);
       if (isPlaying) {
-        const rec = state.machines.find((m) => m.kind === 'receiver');
-        machineField.frameUpdate(frameDt, !rec || conveyors.floorRunning(rec.id), !!rec?.overflow);
+        const recs = state.machines.filter((m) => m.kind === 'receiver');
+        machineField.frameUpdate(frameDt, recs.length === 0 || recs.some((r) => conveyors.floorRunning(r.id)), recs.some((r) => r.overflow));
       }
       robots.frameUpdate(isPlaying ? frameDt : 0);
       hands.update({

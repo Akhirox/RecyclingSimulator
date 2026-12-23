@@ -4,133 +4,11 @@ import type { ItemId } from '../data/items';
 import type { VehicleKind } from '../data/economy';
 import { WORLD } from '../data/world';
 import { buildVehicle, buildContainerMesh, type VehicleModel } from './vehicleModels';
-import type { Waypoint } from './routes';
+import { DOCKS, COLLECTION, ROADS } from '../data/docks';
 import { dropPile } from './spawn';
-import { driveOn, zoneRoute, padRoute, bayExit } from './routes';
-
-const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-
-/** A stretch of path driven in one gear: a polyline with its cumulative lengths. */
-interface Run {
-  xs: number[];
-  zs: number[];
-  cum: number[];
-  len: number;
-  reverse: boolean;
-}
-
-/**
- * Path driven like a vehicle: the waypoints are grouped into runs (one gear each); along a run the speed follows a
- * profile (accelerate, slow down before tight turns, brake to the end of the run), and the heading follows the
- * path's chord over the vehicle's length, eased in, so turns are smooth. A short stop at each gear change.
- */
-class Path {
-  private readonly runs: Run[] = [];
-  private run = 0;
-  private s = 0;
-  private v = 0;
-  private yaw: number;
-  private pause = 0;
-
-  constructor(startX: number, startZ: number, startYaw: number, pts: Waypoint[]) {
-    this.yaw = startYaw;
-    let ax = startX, az = startZ;
-    let cur: Run | null = null;
-    for (const p of pts) {
-      const len = Math.hypot(p.x - ax, p.z - az);
-      if (len < 1e-3) continue;
-      if (!cur || cur.reverse !== p.reverse) {
-        cur = { xs: [ax], zs: [az], cum: [0], len: 0, reverse: p.reverse };
-        this.runs.push(cur);
-      }
-      cur.len += len;
-      cur.xs.push(p.x);
-      cur.zs.push(p.z);
-      cur.cum.push(cur.len);
-      ax = p.x; az = p.z;
-    }
-  }
-
-  get done(): boolean {
-    return this.run >= this.runs.length;
-  }
-
-  /** Point at distance `d` along run `r`, extended in a straight line past both ends. */
-  private point(r: Run, d: number, out: { x: number; z: number }): { x: number; z: number } {
-    const n = r.cum.length;
-    let i: number;
-    if (d <= 0) i = 0;
-    else if (d >= r.len) i = n - 2;
-    else {
-      let lo = 0, hi = n - 1;
-      while (hi - lo > 1) {
-        const m = (lo + hi) >> 1;
-        if (r.cum[m] <= d) lo = m; else hi = m;
-      }
-      i = lo;
-    }
-    const seg = r.cum[i + 1] - r.cum[i];
-    const k = (d - r.cum[i]) / seg;
-    out.x = r.xs[i] + (r.xs[i + 1] - r.xs[i]) * k;
-    out.z = r.zs[i] + (r.zs[i + 1] - r.zs[i]) * k;
-    return out;
-  }
-
-  /** Direction of travel at `d` (radians, atan2(dx, dz)) from the chord around it. */
-  private heading(r: Run, d: number): number {
-    const h = WORLD.traffic.headingChordM / 2;
-    const a = this.point(r, d - h, _pa), b = this.point(r, d + h, _pb);
-    return Math.atan2(b.x - a.x, b.z - a.z);
-  }
-
-  /** Speed allowed at `d`: limited by the curvature there. */
-  private turnSpeed(r: Run, d: number, vmax: number): number {
-    const t = WORLD.traffic, h = t.headingChordM / 2;
-    const dh = Math.abs(wrapAngle(this.heading(r, d + h) - this.heading(r, d - h)));
-    const k = dh / (2 * h);
-    return k < 1e-4 ? vmax : Math.min(vmax, Math.sqrt(t.lateralAccel / k));
-  }
-
-  /** Advances and writes the pose. */
-  update(dt: number, o: THREE.Object3D): void {
-    const t = WORLD.traffic;
-    if (this.done) return;
-    if (this.pause > 0) {
-      this.pause -= dt;
-      return;
-    }
-    const r = this.runs[this.run];
-    const vmax = r.reverse ? t.reverseSpeed : t.speed;
-    // Target speed: the tightest of the turns ahead (reachable by braking), and stopping at the run's end.
-    let target = Math.min(vmax, Math.sqrt(2 * t.decel * Math.max(0, r.len - this.s)));
-    const look = (this.v * this.v) / (2 * t.decel) + 2;
-    for (let ahead = 0; ahead <= look; ahead += 1) {
-      if (this.s + ahead > r.len) break;
-      const vc = this.turnSpeed(r, this.s + ahead, vmax);
-      target = Math.min(target, Math.sqrt(vc * vc + 2 * t.decel * ahead));
-    }
-    target = Math.max(target, t.minSpeed);
-    this.v += Math.max(-t.decel * 1.5 * dt, Math.min(t.accel * dt, target - this.v));
-    const ds = this.v * dt;
-    this.s += ds;
-    if (this.s >= r.len) {
-      this.point(r, r.len, _pa);
-      o.position.set(_pa.x, 0, _pa.z);
-      this.run++;
-      this.s = 0;
-      this.v = 0;
-      if (!this.done) this.pause = t.gearPauseS;
-      return;
-    }
-    this.point(r, this.s, _pa);
-    o.position.set(_pa.x, 0, _pa.z);
-    const want = this.heading(r, this.s) + (r.reverse ? Math.PI : 0);
-    this.yaw += wrapAngle(want - this.yaw) * Math.min(1, ds / t.yawRelaxM);
-    o.rotation.y = this.yaw;
-  }
-}
-
-const _pa = { x: 0, z: 0 }, _pb = { x: 0, z: 0 };
+import { zoneRoute, padRoute, bayExit, outOfSite, weighbridgeRoute, type Waypoint } from './routes';
+import { Path, wrapAngle } from './drivePath';
+import { SiteRoads, planRoute, sharesGround, vehicleBoxes, type Box, type RoutePlan } from './siteRoads';
 
 /** What the animation remembers from the last frame: speed, suspension, steering, trailer. */
 interface Dyn {
@@ -149,10 +27,13 @@ interface Dyn {
   az: number;
 }
 
-type VState = 'queue' | 'entering' | 'opening' | 'dumping' | 'closing' | 'leaving' | 'dropping' | 'waitingPad' | 'loading';
+/** 'waitingExit': done here, waiting for the road out to be clear. */
+type VState = 'queue' | 'entering' | 'opening' | 'dumping' | 'closing' | 'waitingExit' | 'leaving' | 'dropping' | 'waitingPad' | 'loading' | 'collecting';
 
 interface Vehicle {
   id: string;
+  /** Number on the site roads. */
+  n: number;
   kind: VehicleKind;
   model: VehicleModel;
   state: VState;
@@ -162,103 +43,234 @@ interface Vehicle {
   dumpTimer: number;
   /** Called once the load is fully dumped (the vehicle then leaves). */
   onDone: (() => void) | null;
-  /** Leaving from the queue (refused / out of patience) vs. after unloading. */
-  fromYard: boolean;
+  /** Unloading dock it dumps on. */
+  dock: number;
   /** Hook-lift truck: target pad, and the container being animated between truck and pad. */
   pad?: number;
   pickup?: boolean;
+  /** Collection truck: called when it is on the weighbridge. */
+  onCollect?: () => void;
   onDropped?: () => void;
   box?: THREE.Group;
   /** Animation state, from the previous frame (null until the first frame). */
   dyn: Dyn | null;
 }
 
+/** A truck coming on its own (container pickup, collection), waiting off-screen for the road to be clear. */
+interface Caller { id: string; pad: number | null; onCollect?: () => void }
+
 /**
  * Vehicles on the road and in the yard (GDD § 4.1), driven by the session from the request states.
- * Purely visual: the GameState stays the source of truth.
+ * Purely visual: the GameState stays the source of truth. Every move on the site is reserved on the SiteRoads first.
  */
 export class Traffic {
   private readonly vehicles = new Map<string, Vehicle>();
   /** Queue order (arrival order) of vehicles still on the road. */
   private readonly queue: string[] = [];
-  private readonly zoneRearZ: number;
+  private readonly roads = new SiteRoads();
+  private readonly callers: Caller[] = [];
+  /** Vehicles ready to leave, longest wait first. */
+  private readonly exits: string[] = [];
+  /** Routes held back for a vehicle that only waits for others to drive past: nobody else may cut in. */
+  private wanted: RoutePlan[] = [];
+  private readonly plans = new Map<string, RoutePlan>();
+  private seq = 0;
+  private checkT = 0;
 
-  constructor(private readonly scene: THREE.Scene, private readonly items: ItemManager) {
-    const u = WORLD.unloadingZone;
-    this.zoneRearZ = u.z + u.d / 2;
-  }
+  constructor(private readonly scene: THREE.Scene, private readonly items: ItemManager) {}
 
   /** A new client shows up at the far end of the road and joins the queue. */
   arrive(id: string, kind: VehicleKind): void {
     const t = WORLD.traffic;
     const model = buildVehicle(kind);
-    model.root.position.set(t.spawnX, 0, t.inLaneZ);
+    // Behind the last one, if several come at once.
+    const last = this.queue.length > 0 ? this.vehicles.get(this.queue[this.queue.length - 1])!.model.root.position.x : -Infinity;
+    model.root.position.set(Math.max(t.spawnX, last + t.queueSpacing), 0, t.inLaneZ);
     model.root.rotation.y = -Math.PI / 2;
     this.scene.add(model.root);
-    this.vehicles.set(id, { id, kind, model, state: 'queue', path: null, items: [], t: 0, dumpTimer: 0, onDone: null, fromYard: false, dyn: null });
+    this.vehicles.set(id, this.vehicle(id, kind, model, 'queue'));
     this.queue.push(id);
   }
 
-  /** Refused or out of patience: drive on along the public road. */
-  sendAway(id: string): void {
-    const v = this.vehicles.get(id);
-    if (!v || v.state !== 'queue') return;
-    const ahead = this.queue.indexOf(id) > 0;
-    this.removeFromQueue(id);
-    const p = v.model.root.position;
-    v.state = 'leaving';
-    v.fromYard = false;
-    v.path = new Path(p.x, p.z, v.model.root.rotation.y, driveOn(p.x, ahead));
+  private vehicle(id: string, kind: VehicleKind, model: VehicleModel, state: VState): Vehicle {
+    return { id, n: ++this.seq, kind, model, state, path: null, items: [], t: 0, dumpTimer: 0, onDone: null, dock: 0, dyn: null };
   }
 
-  /** Accepted and allowed in: drive in, reverse onto the zone's bay, dump `items`, drive on and leave. */
-  enter(id: string, items: ItemId[], onDone: () => void): void {
+  /** Whether the road is clear from the queue to unloading dock `dock`, or to pad `pad` if `dock` is null. */
+  canEnter(id: string, dock: number | null, pad: number): boolean {
+    const v = this.vehicles.get(id);
+    if (!v || v.state !== 'queue') return false;
+    // It must have rolled up to its place in the queue.
+    const slot = this.queue.indexOf(id), x = v.model.root.position.x;
+    if (Math.abs(x - this.slotX(slot)) > 0.01) return false;
+    return this.isClear(this.entryPlan(v, slot, dock, pad), v.n);
+  }
+
+  /** In (the road is clear): reverse onto the dock's bay, dump `items`, leave. */
+  enter(id: string, dock: number, items: ItemId[], onDone: () => void): void {
     const v = this.vehicles.get(id);
     if (!v || v.state !== 'queue') return;
-    const ahead = this.queue.indexOf(id) > 0;
-    this.removeFromQueue(id);
-    const t = WORLD.traffic;
-    const L = t.kinds[v.kind].length;
-    const p = v.model.root.position;
-    const stopZ = this.zoneRearZ + t.stopGap + L / 2;
-    // Overtake the vehicles still waiting ahead, drive in, reverse onto the zone's bay.
-    const pts = zoneRoute(p.x, ahead, stopZ);
     v.items = [...items];
     v.onDone = onDone;
-    v.state = 'entering';
-    v.path = new Path(p.x, p.z, v.model.root.rotation.y, pts);
+    v.dock = dock;
+    this.driveIn(v, dock, -1);
   }
 
   /** Hook-lift truck from the queue: drives to its pad, drops the container (then `onDropped`), leaves (then `onDone`). */
   enterDropoff(id: string, pad: number, onDropped: () => void, onDone: () => void): void {
     const v = this.vehicles.get(id);
     if (!v || v.state !== 'queue') return;
-    const ahead = this.queue.indexOf(id) > 0;
-    this.removeFromQueue(id);
-    const p = v.model.root.position;
-    const pts = this.padApproach(p.x, ahead, pad, v.kind);
     v.pad = pad;
     v.onDropped = onDropped;
     v.onDone = onDone;
-    v.state = 'entering';
-    v.path = new Path(p.x, p.z, v.model.root.rotation.y, pts);
+    this.driveIn(v, null, pad);
   }
 
-  /** The driver comes back for a container: an empty hook-lift truck drives straight to the pad and waits there. */
+  private slotX(slot: number): number {
+    return WORLD.traffic.queueFrontX + slot * WORLD.traffic.queueSpacing;
+  }
+
+  private entryRoute(kind: VehicleKind, slot: number, dock: number | null, pad: number): Waypoint[] {
+    const t = WORLD.traffic, x = this.slotX(slot);
+    if (dock === null) return this.padApproach(x, slot > 0, pad, kind);
+    const u = DOCKS[dock].zone;
+    return zoneRoute(x, slot > 0, dock, u.z + u.d / 2 + t.stopGap + t.kinds[kind].length / 2);
+  }
+
+  private entryPlan(v: Vehicle, slot: number, dock: number | null, pad: number): RoutePlan {
+    return this.plan(`in|${v.kind}|${slot}|${dock ?? `p${pad}`}`, v.kind, this.slotX(slot), WORLD.traffic.inLaneZ, -Math.PI / 2,
+      () => this.entryRoute(v.kind, slot, dock, pad));
+  }
+
+  /** A route foreseen once per kind of vehicle and places. */
+  private plan(key: string, kind: VehicleKind, x: number, z: number, yaw: number, pts: () => Waypoint[]): RoutePlan {
+    let p = this.plans.get(key);
+    if (!p) this.plans.set(key, (p = planRoute(kind, x, z, yaw, pts())));
+    return p;
+  }
+
+  private isClear(plan: RoutePlan, n: number): boolean {
+    return this.roads.blockers(plan, n).size === 0 && !this.wanted.some((w) => sharesGround(w, plan));
+  }
+
+  private driveIn(v: Vehicle, dock: number | null, pad: number): void {
+    const slot = this.queue.indexOf(v.id);
+    const p = v.model.root.position;
+    this.roads.reserve(this.entryPlan(v, slot, dock, pad), v.n);
+    this.removeFromQueue(v.id);
+    v.state = 'entering';
+    v.path = new Path(p.x, p.z, v.model.root.rotation.y, this.entryRoute(v.kind, slot, dock, pad));
+  }
+
+  /** The driver comes back for a container: an empty hook-lift truck drives to the pad and waits there. */
   pickup(id: string, pad: number): void {
-    const t = WORLD.traffic;
+    this.callers.push({ id, pad });
+  }
+
+  /** The collection truck (GDD § 8.8) comes in, stops on the weighbridge (`onCollect`) and leaves. One at a time. */
+  collect(id: string, onCollect: () => void): void {
+    if (!this.collecting) this.callers.push({ id, pad: null, onCollect });
+  }
+
+  /** A collection truck is on its way or on the site. */
+  get collecting(): boolean {
+    if (this.callers.some((c) => c.pad === null)) return true;
+    for (const v of this.vehicles.values()) if (v.onCollect) return true;
+    return false;
+  }
+
+  /** Where those trucks appear on the public road: on the far lane, behind the queue. */
+  private get callerX(): number {
+    return this.slotX(4);
+  }
+
+  private callerRoute(c: Caller): Waypoint[] {
+    return c.pad === null ? weighbridgeRoute(this.callerX + 6) : this.padApproach(this.callerX + 6, true, c.pad, 'hookTruck');
+  }
+
+  private callerPlan(c: Caller): RoutePlan {
+    return this.plan(`call|${c.pad ?? 'w'}`, 'hookTruck', this.callerX, WORLD.traffic.overtakeZ, -Math.PI / 2, () => this.callerRoute(c));
+  }
+
+  private callIn(c: Caller): void {
+    const z = WORLD.traffic.overtakeZ;
     const model = buildVehicle('hookTruck');
-    model.cargo!.visible = false;
-    const x0 = t.queueFrontX + 4 * t.queueSpacing;
-    model.root.position.set(x0, 0, t.overtakeZ);
+    // The collection truck comes with its own container.
+    if (c.pad !== null) model.cargo!.visible = false;
+    model.root.position.set(this.callerX, 0, z);
     model.root.rotation.y = -Math.PI / 2;
     this.scene.add(model.root);
-    const v: Vehicle = {
-      id, kind: 'hookTruck', model, state: 'entering', items: [], t: 0, dumpTimer: 0, onDone: null, fromYard: false,
-      pad, pickup: true, dyn: null,
-      path: new Path(x0, t.overtakeZ, -Math.PI / 2, this.padApproach(x0 + 6, true, pad, 'hookTruck')),
+    const v = this.vehicle(c.id, 'hookTruck', model, 'entering');
+    if (c.pad !== null) {
+      v.pad = c.pad;
+      v.pickup = true;
+    }
+    v.onCollect = c.onCollect;
+    v.path = new Path(this.callerX, z, -Math.PI / 2, this.callerRoute(c));
+    this.roads.reserve(this.callerPlan(c), v.n);
+    this.vehicles.set(c.id, v);
+  }
+
+  /** Way out from where the vehicle is parked. */
+  private exitRoute(v: Vehicle): Waypoint[] {
+    const x = v.model.root.position.x;
+    if (v.onCollect) return outOfSite();
+    return bayExit(x, v.pad !== undefined ? WORLD.dropPads.reverseR : WORLD.traffic.zoneTurnR);
+  }
+
+  private exitPlan(v: Vehicle): RoutePlan {
+    const o = v.model.root, p = o.position;
+    return this.plan(`out|${v.kind}|${v.onCollect ? 'w' : v.pad !== undefined ? `p${v.pad}` : v.dock}`, v.kind, p.x, p.z, o.rotation.y, () => this.exitRoute(v));
+  }
+
+  /** Done here: leaves as soon as the way out is clear. */
+  private leave(v: Vehicle): void {
+    const done = v.onDone;
+    v.onDone = null;
+    this.setState(v, 'waitingExit');
+    this.exits.push(v.id);
+    done?.();
+  }
+
+  /**
+   * Lets waiting vehicles go: those leaving first, then the trucks that were called. The queue comes last (session).
+   * One that only waits for moving vehicles gets its route kept for it, so newcomers can't make it wait forever; one
+   * behind a parked vehicle doesn't hold up the others.
+   */
+  private control(): void {
+    this.wanted = [];
+    const moving = new Set<number>();
+    for (const v of this.vehicles.values()) if (v.path && !v.path.done) moving.add(v.n);
+    const tryGo = (plan: RoutePlan, n: number): boolean => {
+      if (this.isClear(plan, n)) return true;
+      if ([...this.roads.blockers(plan, n)].every((b) => moving.has(b))) this.wanted.push(plan);
+      return false;
     };
-    this.vehicles.set(id, v);
+    for (const id of [...this.exits]) {
+      const v = this.vehicles.get(id)!;
+      const plan = this.exitPlan(v);
+      if (!tryGo(plan, v.n)) continue;
+      this.exits.splice(this.exits.indexOf(id), 1);
+      const o = v.model.root;
+      this.roads.reserve(plan, v.n);
+      moving.add(v.n);
+      this.setState(v, 'leaving');
+      v.path = new Path(o.position.x, o.position.z, o.rotation.y, this.exitRoute(v));
+    }
+    for (const c of [...this.callers]) {
+      if (!tryGo(this.callerPlan(c), 0)) continue;
+      this.callers.splice(this.callers.indexOf(c), 1);
+      this.callIn(c);
+      moving.add(this.seq);
+    }
+  }
+
+  /** The ground each vehicle covers right now (automated checks). */
+  footprints(): { id: string; state: string; boxes: Box[] }[] {
+    return [...this.vehicles.values()].map((v) => {
+      const o = v.model.root;
+      return { id: v.id, state: v.state, boxes: vehicleBoxes(v.kind, o.position.x, o.position.z, o.rotation.y, v.dyn?.trailer ?? 0) };
+    });
   }
 
   /** Whether the pickup truck is parked at its pad, waiting. */
@@ -277,16 +289,6 @@ export class Traffic {
     this.setState(v, 'loading');
   }
 
-  /** One vehicle in the yard at a time (entering, unloading, or not yet out of the way). */
-  get yardBusy(): boolean {
-    for (const v of this.vehicles.values()) {
-      if (v.state === 'entering' || v.state === 'opening' || v.state === 'dumping' || v.state === 'closing') return true;
-      const p = v.model.root.position;
-      if (v.state === 'leaving' && v.fromYard && p.z < WORLD.ground.halfSize && p.x > WORLD.traffic.clearX) return true;
-    }
-    return false;
-  }
-
   /**
    * For the sound: each vehicle's position, signed speed (m/s, negative when reversing), whether it is waiting in the
    * queue, and whether its hydraulics run (bed tipping, hook arm).
@@ -296,7 +298,7 @@ export class Traffic {
       const p = v.model.root.position;
       yield {
         id: v.id, kind: v.kind, x: p.x, z: p.z, v: v.dyn?.v ?? 0,
-        idle: v.state === 'queue' || v.state === 'dumping' || v.state === 'waitingPad',
+        idle: v.state === 'queue' || v.state === 'dumping' || v.state === 'waitingPad' || v.state === 'waitingExit' || v.state === 'collecting',
         hydraulics: v.state === 'opening' || v.state === 'closing' || v.state === 'dropping' || v.state === 'loading',
       };
     }
@@ -304,10 +306,21 @@ export class Traffic {
 
   update(dt: number): void {
     const t = WORLD.traffic;
-    // Queue: each vehicle rolls up to its slot.
+    this.checkT -= dt;
+    if (this.checkT <= 0) {
+      this.checkT = ROADS.checkS;
+      this.control();
+    }
+    // Queue: each vehicle rolls up to its slot, not into one ahead that is still pulling out of the lane.
     this.queue.forEach((id, i) => {
-      const o = this.vehicles.get(id)!.model.root;
-      const target = t.queueFrontX + i * t.queueSpacing;
+      const v = this.vehicles.get(id)!, o = v.model.root, half = t.kinds[v.kind].length / 2;
+      let target = this.slotX(i);
+      for (const w of this.vehicles.values()) {
+        const p = w.model.root.position;
+        if (w.state === 'queue' ? this.queue.indexOf(w.id) >= i : p.x > o.position.x) continue;
+        if (p.z > t.overtakeZ - 0.3 || p.z < t.inLaneZ - 4) continue;
+        target = Math.max(target, p.x + t.kinds[w.kind].length / 2 + half + ROADS.queueGap);
+      }
       if (o.position.x > target) o.position.x = Math.max(target, o.position.x - t.queueSpeed * dt * Math.min(1, 0.3 + (o.position.x - target) / 5));
     });
 
@@ -317,7 +330,8 @@ export class Traffic {
         case 'entering':
           v.path!.update(dt, v.model.root);
           if (v.path!.done) {
-            if (v.pickup) this.setState(v, 'waitingPad');
+            if (v.onCollect) this.setState(v, 'collecting');
+            else if (v.pickup) this.setState(v, 'waitingPad');
             else if (v.pad !== undefined) this.startDrop(v);
             else this.setState(v, 'opening');
           }
@@ -337,17 +351,23 @@ export class Traffic {
         }
         case 'closing':
           this.setOpen(v, 1 - Math.min(v.t / t.openS, 1));
-          if (v.t >= t.openS) this.leaveYard(v);
+          if (v.t >= t.openS) this.leave(v);
           break;
         case 'leaving':
           v.path!.update(dt, v.model.root);
           if (v.path!.done) this.remove(v.id);
+          break;
+        case 'collecting':
+          if (v.t < COLLECTION.stopS) break;
+          v.onCollect!();
+          this.leave(v);
           break;
         case 'dropping':
         case 'loading':
           this.animateContainer(v, Math.min(v.t / WORLD.dropPads.dropS, 1));
           break;
       }
+      if (v.path) this.roads.advance(v.n, v.path.progress);
       if (this.vehicles.has(v.id)) this.animate(v, dt);
     }
   }
@@ -420,7 +440,7 @@ export class Traffic {
         continue;
       }
       if (v.onDone) {
-        dropPile(this.items, v.items, WORLD.unloadingZone);
+        dropPile(this.items, v.items, DOCKS[v.dock].zone);
         v.items = [];
         const done = v.onDone;
         v.onDone = null;
@@ -433,6 +453,10 @@ export class Traffic {
   clear(): void {
     for (const id of [...this.vehicles.keys()]) this.remove(id);
     this.queue.length = 0;
+    this.callers.length = 0;
+    this.exits.length = 0;
+    this.wanted = [];
+    this.roads.clear();
   }
 
   /** From the road at x into the site and onto pad `pad`, reversing. */
@@ -475,27 +499,7 @@ export class Traffic {
     } else {
       v.model.cargo!.visible = true;
     }
-    this.leavePad(v);
-  }
-
-  private leavePad(v: Vehicle): void {
-    const p = v.model.root.position;
-    const done = v.onDone;
-    v.onDone = null;
-    this.setState(v, 'leaving');
-    v.fromYard = true;
-    v.path = new Path(p.x, p.z, v.model.root.rotation.y, bayExit(p.x, WORLD.dropPads.reverseR));
-    done?.();
-  }
-
-  private leaveYard(v: Vehicle): void {
-    const p = v.model.root.position;
-    const done = v.onDone;
-    v.onDone = null;
-    v.state = 'leaving';
-    v.fromYard = true;
-    v.path = new Path(p.x, p.z, v.model.root.rotation.y, bayExit(p.x, WORLD.traffic.zoneTurnR));
-    done?.();
+    this.leave(v);
   }
 
   private setState(v: Vehicle, s: VState): void {
@@ -512,15 +516,15 @@ export class Traffic {
   }
 
   private spawnOne(v: Vehicle, id: ItemId): void {
-    const k = WORLD.traffic.kinds[v.kind];
+    const T = WORLD.traffic, k = T.kinds[v.kind];
     const o = v.model.root.position;
     const rear = o.z - k.length / 2;
     const x = o.x + (Math.random() - 0.5) * (k.width - 0.6);
     const y = k.dumpY + Math.random() * 0.6;
-    const z = rear - 0.5 - Math.random() * 0.3;
+    const z = rear - T.dumpBack[0] - Math.random() * T.dumpBack[1];
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 6.3, Math.random() * 6.3, Math.random() * 6.3));
     const item = this.items.spawn(id, { x, y, z }, q);
-    item.body.setLinvel({ x: (Math.random() - 0.5) * 2.5, y: 0.5 + Math.random(), z: -1.5 - Math.random() * 3 }, true);
+    item.body.setLinvel({ x: (Math.random() - 0.5) * 2.5, y: 0.5 + Math.random(), z: -T.dumpPush[0] - Math.random() * T.dumpPush[1] }, true);
     item.body.setAngvel({ x: (Math.random() - 0.5) * 4, y: (Math.random() - 0.5) * 4, z: (Math.random() - 0.5) * 4 }, true);
   }
 
@@ -533,6 +537,7 @@ export class Traffic {
     const v = this.vehicles.get(id);
     if (!v) return;
     if (v.box) this.scene.remove(v.box);
+    this.roads.release(v.n);
     this.scene.remove(v.model.root);
     v.model.root.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
     this.vehicles.delete(id);

@@ -176,7 +176,7 @@ export class ContainerSystem {
       }
       const purityColor = sale.purity >= 0.95 ? '#7ddc7a' : sale.purity >= 0.8 ? '#f2c230' : '#ff6b5b';
       v.display.draw([
-        { text: fr.binSigns[v.state.accepts], size: 34, color: hex(MATERIALS[v.state.accepts].color), bold: true },
+        { text: fr.binNames[v.state.accepts], size: 34, color: hex(MATERIALS[v.state.accepts].color), bold: true },
         { text: fr.kg(sale.totalKg), size: 58, bold: true },
         fill >= 0.999
           ? { text: fr.office.full, size: 38, color: '#ff6b5b', bold: true }

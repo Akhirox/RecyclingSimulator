@@ -243,7 +243,9 @@ export class Soundscape {
     const { state, conveyors } = this.d;
     const line = state.machines.filter((m) => isLinePiece(m.kind));
     const pieces = line.filter((m) => m.kind !== 'receiver');
-    const rec = line.find((m) => m.kind === 'receiver');
+    // The nearest receiving floor (one per dock).
+    const rec = line.filter((m) => m.kind === 'receiver')
+      .sort((a, b) => (a.x - _pos.x) ** 2 + (a.z - _pos.z) ** 2 - (b.x - _pos.x) ** 2 - (b.z - _pos.z) ** 2)[0];
     if (pieces.length > 0 || rec) {
       this.conveyor ??= this.v.conveyorLoop({ x: 0, y: 1, z: 0 });
       // The drone comes from the nearest piece.

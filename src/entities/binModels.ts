@@ -104,7 +104,7 @@ export function binLabelMaterial(material: MaterialId): THREE.Material {
   g.font = `900 ${Math.round(H * 0.62)}px Bahnschrift, "Arial Narrow", system-ui, sans-serif`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(fr.binSigns[material], (H * 1.15 + 1024 - 140) / 2, H / 2 + H * 0.04, 1024 - 140 - H * 1.15 - 40);
+  g.fillText(fr.binNames[material], (H * 1.15 + 1024 - 140) / 2, H / 2 + H * 0.04, 1024 - 140 - H * 1.15 - 40);
   g.strokeStyle = dark;
   g.lineWidth = 12;
   g.strokeRect(6, 6, 1012, H - 12);

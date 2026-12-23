@@ -458,6 +458,15 @@ Les deux chemins se valent sur 30 jours : les robots arrivent plus tôt et coût
 - **Écran de la borne** : numéro du robot (R-01…), ce qu'il fait, son réglage, les objets et les kilos triés dans la journée. Le viseur sur la borne ou le robot affiche les mêmes informations.
 - **Son** : moteur électrique dont le sifflement suit la vitesse, servomoteur du bras et clic de la pince.
 
+### 8.8 Agrandir le centre et gérer son équipe
+
+Quand les machines font tourner le centre, le joueur l'agrandit et dirige son équipe.
+
+- **Quai n° 2** (3 500 €, après « pros ») : une deuxième zone de déchargement à l'est de la cour, +3 clients par jour. Deux véhicules déchargent en même temps ; chacun va au quai le moins encombré. Les véhicules réservent leur trajet et ne se croisent jamais au même endroit. Les bennes gênantes sont déplacées ; une machine ou le préau doit être déplacé avant l'achat. Le plateau de réception s'y pose aussi.
+- **Benne tout-venant** : livrée avec le quai 2 (1 000 kg). Son évacuation coûte 0,12 €/kg, mais ne remplit pas la décharge et n'ajoute pas d'impact.
+- **Équipe** : chaque robot a un numéro, un nom modifiable et de l'expérience, gagnée en triant (8 niveaux). Chaque niveau donne droit à une amélioration payante : moteurs, panier, bras renforcé, antenne ou télescope. Il y en a plus que de niveaux : il faut choisir. Le joueur règle le filtre et le poste de chaque robot, le matériau à ramasser en premier et la cadence de l'équipe (normale, turbo, éco). Un fanion affiche le nom et le niveau. Ranger une borne garde la progression.
+- **Contrat de collecte** (1 200 €, après « pros ») : un camion vient quand une benne atteint 85 % et vend celles remplies à au moins 50 %, contre 10 % du prix. Il peut être suspendu.
+
 ## 12. Feuille de route
 
 ### v0.1 — « Est-ce que trier est fun ? » (livrée, boucle remplacée par la v0.1.1)
@@ -580,21 +589,24 @@ Chaque étape doit rester jouable et testable.
 - ~~Boutique du soir et premières machines : chariot, benne supplémentaire, aimant + convoyeur~~ (aimant et convoyeur livrés avec la ligne de tri)
 - ~~Bennes déplaçables~~ (livré en v0.1.1)
 - ~~Boutique du soir avec les premières améliorations (§ 8.4)~~ (livrée : tablette, bennes agrandies, benne supplémentaire, zone agrandie, diable, préau, emplacement P3 ; la publicité est devenue une extension)
-- Contrats de fond sur plusieurs jours : taux de recyclage pour la mairie, livraisons pour une fonderie (§ 4.4)
-- Camion de collecte qui vient vider une benne vendue
+- [x] Contrats sur plusieurs jours (§ 4.4)
+- [x] Progression du robot joueur : expérience, modules, défis, note du jour, premiers pas (§ 3.5, 3.6, 9.1)
+- [x] Trouvailles et vitrine (§ 5.5), événements du jour et météo (§ 3.6)
+- [x] Camion de collecte (§ 8.8)
 - Incinérateur, particules et filtres
 - Déchets toxiques et conteneur spécial ; bennes spéciales à acheter, dont une cuve à huile avec mini-physique de liquide (bidons à vider, § 6.3)
 - Objets composites et établi de démontage
-- Sons et retours visuels plus riches
+- [x] Sons et retours visuels plus riches
 
 ### v0.3 — Gestion
-- Employés (trieur, cariste) avec salaires
+- [x] ~~Employés (trieur, cariste) avec salaires~~ remplacés par l'équipe de robots (§ 8.8)
 - ~~Séparateur à courants de Foucault~~ (remplacé par la trieuse optique réglable), broyeur, presse à balles
 - Réputation des vendeurs, outils d'inspection, négociation
 - Événements (inspection, incendie de batterie, client pressé)
 
 ### v0.4+ — Automatisation et coop
 - ~~Tri optique~~ (livré), usine entièrement automatisée
+- [x] Second quai de déchargement (§ 8.8)
 - Agrandissement du terrain
 - **Coop en ligne** (hôte qui fait autorité, WebRTC ou WebSocket)
 - Emballage pour Steam (Electron / Tauri)
