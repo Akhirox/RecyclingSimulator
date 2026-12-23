@@ -243,8 +243,8 @@ export class Screens {
       const color = hex(MATERIALS[mat].color);
       return `<div class="row-card sell" style="border-left-color:${color}">
         <div class="mat-name"><span class="swatch" style="background:${color}"></span>${fr.binNames[mat]}</div>
-        <div class="price">${arrow} ${p.pricePerKg.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €/kg</div>
-        <div><div class="mini"><span style="width:${Math.round(sat * 100)}%;background:linear-gradient(90deg,var(--accent),var(--bad))"></span></div></div>
+        <div class="price">${mat === 'waste' ? '' : `${arrow} `}${p.pricePerKg.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €/kg</div>
+        <div>${mat === 'waste' ? '' : `<div class="mini"><span style="width:${Math.round(sat * 100)}%;background:linear-gradient(90deg,var(--accent),var(--bad))"></span></div>`}</div>
         <div class="stock"><b>${fr.kg(p.totalKg)}</b> <span class="detail">/ ${fr.kg(b.capacityKg)}</span> ${full ? `<b class="neg">${fr.office.full}</b>` : ''}
           <div class="mini"><span style="width:${Math.round(Math.min(1, ratio) * 100)}%;background:${color}"></span></div>
           ${p.totalKg > 0 ? `<div class="detail ${purityCls}">${fr.office.purity(p.purity)}</div>` : ''}</div>

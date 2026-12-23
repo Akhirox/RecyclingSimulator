@@ -209,6 +209,7 @@ export class RobotSystem {
     for (const b of this.bots.values()) {
       const dock = this.state.machines.find((m) => m.id === b.dockId)!;
       b.stats = robotStats(this.state, dock);
+      this.dropGone(b);
       if (working) {
         b.dayS += dt;
         if (b.task !== 'idle' && b.task !== 'home') b.busyS += dt;
@@ -684,12 +685,21 @@ export class RobotSystem {
     }
   }
 
+  /** Items gone while it carried them (cleared with the yard, a new game): their bodies no longer exist. */
+  private dropGone(b: Bot): void {
+    const gone = (c: Carried) => this.items.get(c.item.id) !== c.item;
+    if (b.basket.some(gone)) b.basket = b.basket.filter((c) => !gone(c));
+    if (b.carried && gone(b.carried)) {
+      b.carried = null;
+      this.giveUp(b, false);
+    }
+  }
+
   /** Body and carried item follow the simulated position. */
   private carry(b: Bot): void {
     _q.setFromAxisAngle(UP, b.heading);
     b.body.setNextKinematicTranslation({ x: b.x, y: ROBOT.height / 2 + 0.02, z: b.z });
     b.body.setNextKinematicRotation({ x: _q.x, y: _q.y, z: _q.z, w: _q.w });
-    b.basket = b.basket.filter((c) => this.items.get(c.item.id) === c.item);
     const B = TEAM.basket;
     b.basket.forEach((c, i) => {
       _q2.setFromAxisAngle(UP, b.heading).multiply(c.align);
@@ -698,12 +708,6 @@ export class RobotSystem {
     });
     const c = b.carried;
     if (!c) return;
-    // The item is gone (cleared with the yard, a new day): the robot's hand is empty.
-    if (this.items.get(c.item.id) !== c.item) {
-      b.carried = null;
-      this.giveUp(b, false);
-      return;
-    }
     const grip = this.gripPoint(b);
     // Turning from its pick-up orientation to the carry one while it is lifted.
     const lift = b.task === 'pick' ? ease((b.t - 0.5) / 0.5) : 1;
