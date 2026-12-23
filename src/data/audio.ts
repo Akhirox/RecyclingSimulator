@@ -103,6 +103,22 @@ export const ITEM_SOUND: Record<ItemId, ImpactSound> = {
   sofa: 'soft',
   cardboardBox: 'cardboard',
   rubbleBag: 'rubble',
+  goldenGnome: 'metalSolid',
+  vintageRadio: 'wood',
+  gramophone: 'wood',
+  cuckooClock: 'wood',
+  toyRobot: 'plastic',
+  rocketToy: 'plastic',
+  divingHelmet: 'metalHollow',
+  typewriter: 'metalSolid',
+  arcadeCabinet: 'wood',
+  trophyCup: 'metalHollow',
+  oldCamera: 'wood',
+  musicBox: 'wood',
+  sewingMachine: 'metalSolid',
+  globe: 'plastic',
+  crown: 'metalPipe',
+  ammonite: 'rubble',
 };
 
 /** Correct deposits chain up a pentatonic scale (semitones above the base note). */
