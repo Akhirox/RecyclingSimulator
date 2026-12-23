@@ -24,4 +24,21 @@ export const VEHICLE_LOOK = {
   containerFrame: 0x1f5c50,
   /** Share of the cars that come with a loaded roof rack. */
   roofRackChance: 0.45,
+  /** Windows: tint, opacity, strength of the sky's reflection; clear lenses of the headlights. */
+  glass: { color: 0x2b4450, opacity: 0.27, rough: 0.06, reflect: 2.2, lens: 0xf4f8ff },
+  /** Cabins: trim, dashboard, seats. `glow`: light of their own, or they would be too dark behind the glass. */
+  cabin: { glow: 0.07, trim: 0x4d473f, dash: 0x383430, floor: 0x2b2826, seats: [0x59606b, 0x7a6552, 0x46607c, 0x6b4a48] },
+  /** The people in the vehicles: everything is drawn at random. */
+  people: {
+    passengerChance: { car: 0.4, van: 0.35, truck: 0.15 }, glow: 0.14, headScale: 1.1,
+    skins: [0xf0c4a0, 0xe0a87c, 0xc68a5e, 0x9a6844, 0x6f4a32],
+    hairs: [0x2b221d, 0x5a3a24, 0x8a5a30, 0xd9a850, 0xb04a22, 0xb9b4ac],
+    tops: [0x3f78bd, 0xc2503c, 0xe3ae38, 0x57935a, 0x8a5aa8, 0xe8e2d2, 0x3f8f92],
+    trousers: [0x34455e, 0x4a4238, 0x3a3d42],
+    /** Work clothes (truck drivers wear them more often): high-visibility vests and their bands. */
+    vests: [0xf28a1c, 0xd6e02e], vestBand: 0xeef0ea, vestChance: { car: 0.08, van: 0.35, truck: 0.7 },
+    caps: [0xc2503c, 0x2f5fa8, 0x3a7d4f, 0xe3ae38, 0x33363c],
+    hairStyles: ['short', 'short', 'quiff', 'bun', 'long', 'bald', 'cap', 'cap', 'beanie'] as const,
+    beardChance: 0.3, moustacheChance: 0.25, glassesChance: 0.25, sleevesChance: 0.55,
+  },
 };
