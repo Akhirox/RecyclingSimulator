@@ -296,7 +296,7 @@ export class RobotSystem {
     }
     const list = views();
     const st = b.stats, center = workCenter(this.state, dock, park);
-    const can = { maxMassKg: st.maxMassKg, workRadius: st.workRadius, center, priority: this.state.team.priority, crane: st.crane };
+    const can = { maxMassKg: st.maxMassKg, workRadius: st.workRadius, center, priority: this.state.team.priority, crane: st.crane, containersFirst: dock.bot?.post === 'pads' };
     const pick = chooseItem(this.state, g, list, b, park, dock.filter ?? 'all', (id) => taken.has(id) || this.ignored.has(id), busy, can);
     if (pick) {
       const path = findPath(g, b, pick.stand);
@@ -536,7 +536,8 @@ export class RobotSystem {
       return along > 0 && Math.hypot(ox, oz) < ROBOT.yieldM + ROBOT.radius && Math.abs(ox * fz - oz * fx) < ROBOT.radius * 2;
     };
     const pp = this.playerPos();
-    let wait = ahead(pp.x, pp.z);
+    const playerInWay = ahead(pp.x, pp.z);
+    let wait = playerInWay;
     const inWay: Bot[] = [];
     if (b.yieldT < ROBOT.maxYieldS) for (const o of this.bots.values()) {
       if (o === b || !ahead(o.x, o.z)) continue;
@@ -549,12 +550,12 @@ export class RobotSystem {
       target = 0;
       b.blocked = true;
       b.yieldT += dt;
-      // A robot in the way: go around it (the larger number tries first, so two facing robots don't both swerve).
+      // Someone in the way: go around them (between robots, the larger number tries first, so two facing robots don't both swerve).
       const after = ROBOT.detourS * (inWay.some((o) => o.num > b.num) ? 2 : 1);
-      if (inWay.length > 0 && b.yieldT > after && !b.detoured) {
+      if (b.yieldT > after && !b.detoured) {
         b.detoured = true;
         const end = b.path[b.path.length - 1];
-        const path = end ? findPath(this.navGrid(), b, end, inWay.map((o) => ({ x: o.x, z: o.z }))) : null;
+        const path = end ? findPath(this.navGrid(), b, end, [...inWay.map((o) => ({ x: o.x, z: o.z })), ...(playerInWay ? [{ x: pp.x, z: pp.z }] : [])]) : null;
         if (path) {
           this.go(b, b.task, path);
           b.yieldT = 0;

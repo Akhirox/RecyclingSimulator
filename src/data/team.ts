@@ -36,7 +36,7 @@ export const TEAM = {
   /** Items sorted (in total) to reach each level, from level 1. */
   levels: [0, 40, 110, 210, 340, 500, 700, 950],
   /** Driving speed, acceleration and turning: × (1 + this × tier). */
-  motorStep: 0.18,
+  motorStep: 0.25,
   /** Arm moves' duration: × (1 − this × tier). */
   armStep: 0.2,
   /** Heaviest item (kg) and work radius (m) per tier (tier 0: ROBOT.maxMassKg, ROBOT.workRadius). */

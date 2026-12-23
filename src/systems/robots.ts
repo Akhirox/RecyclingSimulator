@@ -412,6 +412,8 @@ export interface RobotAbility {
   priority?: TeamPriority;
   /** Has the telescopic arm that empties the clients' containers. */
   crane?: boolean;
+  /** Posted on the pads: their containers go before the rest. */
+  containersFirst?: boolean;
 }
 
 /** For an item lying in a client's container on its pad: where to stand to take it out (yard side), else null. */
@@ -440,7 +442,7 @@ export function chooseItem(
 ): { item: ItemView; stand: P2 } | null {
   const center = can.center ?? dock, maxMass = can.maxMassKg ?? ROBOT.maxMassKg;
   const near = ROBOT.radius * 2 + ROBOT.clearance + 0.2;
-  let best: { item: ItemView; stand: P2 } | null = null, bd = Infinity, bestFirst = false;
+  let best: { item: ItemView; stand: P2 } | null = null, bd = Infinity, bestRank = 0;
   const R2 = (can.workRadius ?? ROBOT.workRadius) ** 2;
   for (const it of items) {
     if (skip(it.id)) continue;
@@ -448,11 +450,11 @@ export function chooseItem(
     if (it.massKg > maxMass || it.y > (inContainer ? TEAM.craneMaxY : ROBOT.maxItemY) || it.speed > ROBOT.stillSpeed) continue;
     if (!robotTakes(filter, it.material)) continue;
     if ((it.x - center.x) ** 2 + (it.z - center.z) ** 2 > R2) continue;
-    // The crew's priority material goes before anything else.
-    const first = it.material === can.priority;
-    if (bestFirst && !first) continue;
+    // The containers go first for a robot posted there, then the crew's priority material, then the nearest item.
+    const rank = (can.containersFirst && inContainer ? 2 : 0) + (it.material === can.priority ? 1 : 0);
+    if (rank < bestRank) continue;
     const d = (it.x - robot.x) ** 2 + (it.z - robot.z) ** 2;
-    if (d >= bd && first === bestFirst) continue;
+    if (d >= bd && rank === bestRank) continue;
     if (!inContainer && overStructure(state, it)) continue;
     const stand = inContainer ? nearestFree(g, inContainer, 1.2) : pickStand(g, it);
     if (!stand || !connected(g, dock, stand)) continue;
@@ -460,7 +462,7 @@ export function chooseItem(
     // Somewhere to take it that the robot can drive to.
     if (!dropSpotsFor(state, it.material, it.massKg).some((s) => connected(g, stand, s.stand))) continue;
     bd = d;
-    bestFirst = first;
+    bestRank = rank;
     best = { item: it, stand };
   }
   return best;

@@ -450,7 +450,7 @@ export const fr = {
     posts: { auto: 'Autour de sa borne', dock1: 'Quai 1', dock2: 'Quai 2', pads: 'Bennes clients' } as Record<string, string>,
     upgrades: { motor: 'Moteurs', arm: 'Bras rapide', lift: 'Bras renforcé', antenna: 'Antenne', crane: 'Télescope' } as Record<string, string>,
     upgradeText: {
-      motor: 'Roule 18 % plus vite par niveau',
+      motor: 'Roule 25 % plus vite par niveau',
       arm: 'Prend et dépose 20 % plus vite par niveau',
       lift: 'Soulève 40 puis 60 kg : aussi les canapés',
       antenna: 'Travaille à 17 puis 24 m de son poste',
