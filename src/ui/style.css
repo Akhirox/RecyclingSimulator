@@ -211,9 +211,16 @@ kbd.mouse { background: linear-gradient(#ffe08a, var(--accent)); box-shadow: 0 3
 .slot.sel { border-bottom-color: var(--accent); background: linear-gradient(rgba(245,181,25,0.25), var(--panel)); }
 .slot.sel .ico { color: var(--accent); }
 
+/* Ten slots beside the cards of the bottom left corner; above them on a narrow window. */
+@media (max-width: 1480px) {
+  .slot { width: 58px; height: 62px; }
+  .slot .nm { font-size: 9px; letter-spacing: 0; }
+  .slot.empty { width: 40px; }
+}
+@media (max-width: 1240px) {
+  .hotbar { bottom: 214px; }
+}
 @media (max-width: 1180px) {
-  .hotbar { bottom: 150px; }
-  .slot { width: 64px; height: 62px; }
   .hud-right { width: 290px; }
   .hud-goal .head { font-size: 11px; letter-spacing: 0.8px; }
 }
@@ -507,6 +514,7 @@ kbd.mouse { background: linear-gradient(#ffe08a, var(--accent)); box-shadow: 0 3
 .dev-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
 /* --- Shop: speed of each sorting line --- */
 .line-speed { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; }
+.line-speed h3, .line-speed p { margin: 0; }
 .line-row { display: grid; grid-template-columns: 90px 70px 1fr 240px; gap: 12px; align-items: center; padding: 10px 14px; background: var(--panel-2); clip-path: var(--chamfer-s); }
 .line-row b { font-size: 16px; text-transform: uppercase; }
 .line-row .mk { padding: 3px 8px; font-weight: 800; text-align: center; color: #14181c; }

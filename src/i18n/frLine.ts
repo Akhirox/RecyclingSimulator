@@ -44,7 +44,7 @@ export const frLine = {
     perDay: (eur: string) => `${eur} / jour`,
   },
   requires: (name: string) => `Il faut d'abord : ${name}`,
-  names: { longBelt: 'Tapis roulant long (6 m)', splitter: 'Aiguillage', crusher: 'Broyeur' },
+  names: { longBelt: 'Tapis long (6 m)', splitter: 'Aiguillage', crusher: 'Broyeur' },
   short: { longBelt: 'Tapis 6 m', splitter: 'Aiguillage', crusher: 'Broyeur' },
   effects: {
     longBelt: 'Deux tapis en un, pour les grandes distances.',

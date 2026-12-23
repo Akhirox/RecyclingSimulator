@@ -59,7 +59,7 @@ export class LayoutTool {
   private holdingB: { id: string; since: number; stopped: boolean } | null = null;
   /** What was inside a crusher put away. */
   onSpill: ((ids: ItemId[], at: MachineState) => void) | null = null;
-  /** Machines: arrows at the input and the output, showing the flow. */
+  /** Machines: arrows at the input and the output(s), showing the flow. */
   private readonly arrows: THREE.Mesh[];
   private readonly arrowMat: THREE.MeshBasicMaterial;
   /** Rotation and mirroring kept between pieces placed in a row. */
@@ -84,7 +84,7 @@ export class LayoutTool {
     shape.moveTo(-0.55, -0.12).lineTo(0.15, -0.12).lineTo(0.15, -0.3).lineTo(0.55, 0).lineTo(0.15, 0.3).lineTo(0.15, 0.12).lineTo(-0.55, 0.12).closePath();
     const arrowGeo = new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
     this.arrowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthTest: false, side: THREE.DoubleSide });
-    this.arrows = [0, 1].map(() => {
+    this.arrows = [0, 1, 2].map(() => {
       const a = new THREE.Mesh(arrowGeo, this.arrowMat);
       a.renderOrder = 4;
       a.visible = false;
@@ -269,7 +269,7 @@ export class LayoutTool {
         return;
       }
     }
-    for (const a of this.arrows) a.visible = kind !== null && isLinePiece(kind);
+    this.arrows.forEach((a, i) => { a.visible = kind !== null && isLinePiece(kind) && (i < 2 || kind === 'splitter'); });
     this.showGhost(t, kind, m.mirror);
     // A hair above the ground: the flat parts do not flicker with it, nor with the piece it still stands on.
     this.ghost.root.position.set(m.x, 0.012, m.z);
@@ -370,6 +370,7 @@ export class LayoutTool {
     // One just inside the input, one just past the output (where the items will drop or go on).
     put(this.arrows[0], inp, kind === 'receiver' ? -2 : -0.7, low);
     put(this.arrows[1], out, -0.7, y);
+    if (ports.side) put(this.arrows[2], ports.side, -0.7, y);
   }
 
   /**

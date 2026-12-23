@@ -5,6 +5,7 @@ import { ITEMS, type ItemId } from '../data/items';
 import type { GameState, MachineState } from '../state/gameState';
 import { crush, crushTime, emptyHopper, hasRoom, overHopper, takeIn } from '../systems/crusher';
 import { machineFrame, toWorld, type MachineFrame } from '../systems/machines';
+import type { Debris } from '../render/debris';
 import type { Item, ItemManager } from './items';
 import type { ConveyorSystem } from './conveyors';
 
@@ -12,7 +13,10 @@ export interface CrusherDeps {
   scene: THREE.Scene;
   items: ItemManager;
   conveyors: ConveyorSystem;
+  debris: Debris;
   isHeld: (it: Item) => boolean;
+  /** An item is in the machine now, no longer in the yard. */
+  onTaken: (itemId: number) => void;
   /** Dust at a point, 0..1. */
   dust: (p: { x: number; y: number; z: number }, k: number) => void;
 }
@@ -38,9 +42,9 @@ interface Unit {
   outT: number;
 }
 
-const _box = new THREE.Box3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3();
+const _box = new THREE.Box3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _at = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
 const C = LINE.crusher;
-const SPARKS = 90;
 
 /**
  * The crushers at work (GDD § 8.5): takes in what falls in a hopper, shows it going down between the rollers, and lets
@@ -49,23 +53,8 @@ const SPARKS = 90;
 export class CrusherSystem {
   private units: Unit[] = [];
   readonly noises: CrushNoise[] = [];
-  private readonly sparks: { pos: THREE.BufferAttribute; v: Float32Array; life: Float32Array; next: number; points: THREE.Points };
 
-  constructor(private readonly d: CrusherDeps) {
-    const g = new THREE.BufferGeometry();
-    const pos = new THREE.BufferAttribute(new Float32Array(SPARKS * 3).fill(-50), 3);
-    g.setAttribute('position', pos);
-    const mat = new THREE.PointsMaterial({ color: 0xffc061, size: 0.045, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-    const points = new THREE.Points(g, mat);
-    points.frustumCulled = false;
-    d.scene.add(points);
-    this.sparks = { pos, v: new Float32Array(SPARKS * 3), life: new Float32Array(SPARKS), next: 0, points };
-  }
-
-  /** To keep out of the ambient occlusion pass. */
-  get objects(): THREE.Object3D[] {
-    return [this.sparks.points];
-  }
+  constructor(private readonly d: CrusherDeps) {}
 
   /** After the machines changed. */
   sync(state: GameState): void {
@@ -110,7 +99,10 @@ export class CrusherSystem {
       this.noise(u, 'bite', id);
       const p = this.mid(u);
       if (Math.random() < 0.45) this.d.dust({ x: p.x, y: C.rimHeight - 0.2, z: p.z }, 0.25);
-      if (COMPOSITES[id as CompositeId].crash !== 'plastic') this.burstSparks(u, 5 + Math.floor(Math.random() * 8));
+      _at.set(p.x + (Math.random() - 0.5) * 0.7, C.rollerY + 0.35, p.z + (Math.random() - 0.5) * 0.7);
+      if (COMPOSITES[id as CompositeId].crash === 'sheet') this.d.debris.spark(_at, UP, 6);
+      const model = u.shown[0]?.obj;
+      if (model instanceof THREE.Mesh) this.d.debris.burst(_at, 4, model.geometry, UP, 0.2);
     }
   }
 
@@ -132,6 +124,7 @@ export class CrusherSystem {
       const obj = this.d.items.model(it.def.id), r = it.body.rotation();
       obj.position.set(t.x, t.y, t.z);
       obj.quaternion.set(r.x, r.y, r.z, r.w);
+      this.d.onTaken(it.id);
       this.d.items.despawn(it);
       takeIn(u.m, it.def.id);
       this.show(u, it.def.id, obj);
@@ -205,32 +198,5 @@ export class CrusherSystem {
         s.obj.scale.setScalar(1 - 0.3 * done);
       });
     }
-    this.updateSparks(dt);
-  }
-
-  private burstSparks(u: Unit, n: number): void {
-    const S = this.sparks, p = this.mid(u);
-    for (let k = 0; k < n; k++) {
-      const i = S.next;
-      S.next = (i + 1) % SPARKS;
-      S.pos.setXYZ(i, p.x + (Math.random() - 0.5) * 0.7, p.y + 0.15, p.z + (Math.random() - 0.5) * 0.7);
-      S.v.set([(Math.random() - 0.5) * 2.4, 2.2 + Math.random() * 2.6, (Math.random() - 0.5) * 2.4], i * 3);
-      S.life[i] = 0.35 + Math.random() * 0.4;
-    }
-  }
-
-  private updateSparks(dt: number): void {
-    const S = this.sparks;
-    let any = false;
-    for (let i = 0; i < SPARKS; i++) {
-      if (S.life[i] <= 0) continue;
-      any = true;
-      S.life[i] -= dt;
-      S.v[i * 3 + 1] -= 9.81 * dt;
-      if (S.life[i] <= 0) S.pos.setY(i, -50);
-      else S.pos.setXYZ(i, S.pos.getX(i) + S.v[i * 3] * dt, S.pos.getY(i) + S.v[i * 3 + 1] * dt, S.pos.getZ(i) + S.v[i * 3 + 2] * dt);
-    }
-    S.points.visible = any;
-    if (any) S.pos.needsUpdate = true;
   }
 }

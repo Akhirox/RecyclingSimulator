@@ -430,7 +430,7 @@ export const fr = {
     placing: (mirror: boolean) => `Clic gauche : poser · Molette : tourner${mirror ? ' · G : inverser' : ''} · Clic droit : annuler`,
     moving: (mirror: boolean) => `Clic gauche : poser · Molette : tourner${mirror ? ' · G : inverser' : ''} · X : ranger · Clic droit ou F : annuler`,
     placingReceiver: (isNew: boolean) => `Clic gauche : poser sur la zone de déchargement${isNew ? '' : ' · X : ranger'} · Clic droit : annuler`,
-    receiverBlocked: 'Place occupée : dégagez l\'entonnoir et le tapis montant (vous, une machine, une benne)',
+    receiverBlocked: 'Place occupée, dégagez l\'entonnoir et le tapis montant (vous, une machine, une benne)',
     linked: 'raccordée',
     sold: (refund: string) => `Machine revendue : ${refund}`,
     sorterSet: (mat: string) => `Trieuse optique réglée sur : ${mat}`,

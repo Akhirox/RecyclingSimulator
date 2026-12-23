@@ -82,9 +82,9 @@ export interface LineTier {
 }
 
 export const LINE_TIERS: LineTier[] = [
-  { speed: 1, price: 0, upkeep: 1, itemsPerMin: 16, accent: 0xe8c22a, frame: 0x3e6d8c },
-  { speed: 1.5, price: 0.6, upkeep: 1.6, itemsPerMin: 24, accent: 0x27b6e6, frame: 0xd5dadd },
-  { speed: 2.1, price: 1, upkeep: 2.4, itemsPerMin: 32, accent: 0xa65cff, frame: 0x33373f },
+  { speed: 1, price: 0, upkeep: 1, itemsPerMin: 22, accent: 0xe8c22a, frame: 0x3e6d8c },
+  { speed: 1.5, price: 0.6, upkeep: 1.6, itemsPerMin: 33, accent: 0x27b6e6, frame: 0xd5dadd },
+  { speed: 2.1, price: 1, upkeep: 2.4, itemsPerMin: 50, accent: 0xa65cff, frame: 0x33373f },
 ];
 
 /** Where the splitter sends items, in the order E cycles through. */
@@ -189,6 +189,8 @@ export const LINE = {
    * center line at the top, so they enter the next belt between its rails.
    */
   inclineTopHalf: 0.35,
+  /** Length (m) of the guides that close in to the belt's width at the top of the incline. */
+  inclineGuide: 1.6,
   /** Separators: items are ejected when their center is within ± this (m) of the piece's middle. */
   ejectZone: 0.6,
   /** Eject velocity (m/s): sideways toward the chute and upwards. */

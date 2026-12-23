@@ -90,8 +90,11 @@ async function bootstrap(): Promise<void> {
   const machineField = new MachineField(renderer.scene, physics);
   const conveyors = new ConveyorSystem(items, carry.isHeld);
   const dust = new Dust(renderer.scene);
-  const crushers = new CrusherSystem({ scene: renderer.scene, items, conveyors, isHeld: carry.isHeld, dust: (p, k) => dust.spawn(p, k) });
-  renderer.aoHidden.push(...crushers.objects);
+  const debris = new Debris(renderer.scene);
+  renderer.aoHidden.push(...debris.objects);
+  const crushers = new CrusherSystem({
+    scene: renderer.scene, items, conveyors, debris, isHeld: carry.isHeld, dust: (p, k) => dust.spawn(p, k), onTaken: (id) => conveyors.onTaken?.(id),
+  });
   const robots = new RobotSystem(renderer.scene, physics, items, state, carry.isHeld, () => player.position,
     (h, id) => machineField.linkCollider(h, id),
     (dock) => {
@@ -306,8 +309,6 @@ async function bootstrap(): Promise<void> {
       popups.spawn(e.position, (e.clean ? fr.composite.clean : fr.composite.broken)(String(Math.round(xp)), fr.eur0(eur)), 'good', true);
     },
   });
-  const debris = new Debris(renderer.scene);
-  renderer.aoHidden.push(...debris.objects);
   const hammer = new Sledgehammer({
     physics, player, input, items, breakage, debris, state,
     onSwing: (k) => sound?.hammerSwing(k),

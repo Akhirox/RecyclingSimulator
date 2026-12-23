@@ -18,7 +18,7 @@ export const frHelp = {
     ] as [string, string][],
     names: {
       wrongBin: 'Une erreur de tri', composite: 'Un objet mixte', zoneFull: 'Quai saturé', broom: 'Le grand balai', heavy: 'Charge lourde', sellBin: 'Benne bien remplie',
-      weighing: 'Pesée suspecte', reputation: 'Votre réputation', find: 'Un objet rare', dropoff: 'Benne déposée', machine: 'Poser une machine',
+      weighing: 'Pesée suspecte', reputation: 'Votre réputation', find: 'Un objet rare', dropoff: 'Benne déposée', machine: 'Poser une machine', line: 'Piloter la ligne',
       robot: 'Installer un robot', gate: 'L\'accueil', intercom: 'L\'interphone', impact: 'Pollution', closing: 'Bientôt 19 h', contracts: 'Les contrats', orders: 'Encore du temps ?', untidy: 'Des restes d\'hier',
     } as Record<TipId, string>,
     text: {
@@ -34,7 +34,8 @@ export const frHelp = {
       reputation: 'Un site vidé le soir et des clients bien traités font monter votre réputation. Les droits d\'entrée suivent, et à 4 étoiles un client de plus vient chaque jour.',
       find: 'Objet rare ! Ne le jetez pas : touche E pour le garder. Il ira dans la vitrine, près du bureau, et attirera des visiteurs.',
       dropoff: 'Videz la benne posée sur l\'emplacement vert avant l\'heure affichée. En retard, le client paie de moins en moins.',
-      machine: 'Une machine vous attend dans l\'inventaire. Touches 1 à 7 pour la sortir, molette pour la tourner, clic pour la poser. Commencez par le plateau de réception, sur le quai.',
+      machine: 'Une machine vous attend dans l\'inventaire. Touches 1 à 9 pour la sortir, molette pour la tourner, clic pour la poser. Commencez par le plateau de réception, sur le quai.',
+      line: 'Un bourrage, une erreur ? Visez une machine : B l\'arrête ou la relance, B maintenu arrête toute la ligne. Ce qui arrive attend derrière, et vous pouvez vous servir sur le tapis. U accélère la machine visée. Sa balise : verte en marche, rouge à l\'arrêt, orange quand ça bourre.',
       robot: 'Posez la borne du robot (touche 7) près d\'un tas à trier. Touche E devant elle pour choisir ce qu\'il ramasse ; ses améliorations sont au bureau, onglet Équipe.',
       impact: 'L\'impact monte à chaque kilo enfoui, et bien plus vite avec du métal. Au-delà du trait blanc, vous payez une amende chaque soir.',
       closing: 'Tout ce qui reste au sol à 19 h coûte des frais de stockage, et la journée est ratée. Le balai aide à finir vite.',

@@ -769,6 +769,9 @@ export class MachineField {
       c.s.bar(tint('steel', C.leg), c.at(u1 - 0.2, 0.15, wv), c.at(cu + 0.3, yAt(cu + 0.3) - 0.15, wv), 0.025, 6);
       for (const u of [u1 - 0.2, cu + 0.3]) c.box(u, 0.012, wv, 0.2, 0.024, 0.2, C.leg, { collider: false });
     }
+    // Guides closing in to the next belt's width at the top: nothing stops beside its rails and falls off.
+    const gu = u1 - LINE.inclineGuide, gy = yAt(gu) + 0.05;
+    for (const v of [-1, 1]) c.wallSegment(gu, v * (half - 0.03), u1 - 0.02, v * (LINE.beltWidth / 2 + 0.06), gy, H + LINE.railHeight - gy, C.rail);
     this.motor(c, u1 - 0.45, H - 0.52, 0.45);
     if (c.tier > 1) this.motor(c, u1 - 0.45, H - 0.52, -0.35);
     for (let i = 1; i < c.tier; i++) for (const v of [-1, 1]) c.box(cu + nU * (0.25 + i * 0.07), cy + nY * (0.25 + i * 0.07), v * (half + 0.105), len - 0.5, 0.025, 0.012, c.accent, { collider: false, emissive: true, pitch: a });
