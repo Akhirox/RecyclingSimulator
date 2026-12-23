@@ -19,6 +19,27 @@
 - Le triporteur n'a jamais de poids suspect.
 - Test « masse annoncée d'un lot » : la marge devient l'objet le plus lourd (le canapé, 38 kg) au lieu de 30 kg, car un lot s'arrête sur l'objet qui atteint sa masse.
 
+### Ligne de tri : arrêt, vitesses, broyeur, vrais fantômes
+- **Arrêter une machine** : B sur la machine visée ; B maintenu arrête ou relance toute la ligne. Balise verte, rouge ou orange, boîtier à boutons sur chaque pièce, coup de poing rouge sur le plateau, sons d'arrêt et de reprise.
+- **Fini les empilements** : une pièce arrêtée, pleine ou en bourrage fait attendre celles d'avant. Un séparateur dont la benne est pleine retient ses objets au lieu de les envoyer à la décharge.
+- **Trois vitesses** (Mk I, II, III) par pièce (U) ou pour toute la ligne (boutique, onglet « Ligne de tri »), avec modèles, animation et son différents. Le goulot est indiqué.
+- **Broyeur** (2 400 €, après une trieuse) : il broie les objets mixtes arrivés par le tapis ou jetés à la main, et rend leurs morceaux un par un.
+- **Aiguillage** (280 €) et **tapis long de 6 m** (110 €).
+- **Fantôme** : le vrai modèle remplace la boîte, pour les machines et les bennes.
+- **Inventaire** : touches 1 à 9 puis 0, cases vides resserrées.
+- **Corrigé** : des objets tombaient à côté de la ligne en haut du tapis montant, au bout des goulottes et à la jonction des pièces.
+- **Mode dev (F2)** : la ligne montée a un broyeur ; bouton « Ligne : vitesse suivante ». **Astuce** « Piloter la ligne ».
+- **Mesuré** (mêmes chargements, 92 à 124 objets) : 22, 33 et 50 objets par minute en Mk I, II et III.
+- **Mesuré** (journée accélérée, deux quais, broyeur) : @@DAY@@
+
+### Décisions (ligne de tri)
+- B et U : touches libres, sous la main gauche ou proches. E garde le réglage de la trieuse, des trappes et de l'aiguillage.
+- La vitesse ne dégrade pas le tri (environ 1 % d'erreurs partout). Son prix est l'achat et l'entretien.
+- Une ancienne sauvegarde charge ses machines en Mk I, en marche.
+- Le broyeur ne touche pas la prime de démontage : casser à la masse garde son intérêt.
+- Dans le modèle économique, broyeur et vitesses sont des achats de fin de partie (jours 24, 45 et 53 en moyenne). Ils n'y rapportent pas plus d'argent : 1 827 €/jour contre 1 958 € sans eux, aux jours 41 à 60 (20 parties). Ils font gagner du temps au joueur et dépensent une caisse qui dormait. Les bornes du test n'ont pas changé.
+- Le débit de la ligne du modèle passe de 16 à 22 objets par minute en Mk I, d'après la nouvelle mesure.
+
 ### La masse remplace le bloc de casse
 - **Bloc de casse supprimé**, avec sa zone interdite.
 - **Masse (touche T)**, possédée dès le début, tenue par les deux bras du robot. Clic gauche : frapper, maintenu pour enchaîner. Clic droit maintenu : grand coup chargé. Relâché au bon moment, c'est un coup parfait.

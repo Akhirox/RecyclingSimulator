@@ -144,7 +144,7 @@ export const LINE = {
    * Leveling bar across the bottom of the incline, this high above the belt (m): what is piled higher waits in the
    * mouth, so the line carries one layer. Higher than any item's smallest side (a sofa: 0.8 m) so everything can pass.
    */
-  levelerHeight: 0.95,
+  levelerHeight: 1.2,
   levelerAt: 0.5,
   /**
    * Receiving floor (u from its back edge): a slow moving floor at `floorHeight` under the unloading zone, then a
@@ -226,6 +226,9 @@ export const LINE = {
   jamHopGrowth: 0.4,
   jamHopMax: 3.2,
   jamSpin: 3,
+  /** From this many nudges in a row, one in two tips the item back instead (rad/s): too tall, it lies down. */
+  jamTipAfter: 3,
+  jamTipSpin: 4.5,
   /**
    * Still stuck after this many nudges in a row (a heap of furniture tangled at the feeder's mouth): the item passes
    * through the other items for `jamGhostS` and slides out of the heap. Overlaps left afterwards part gently.

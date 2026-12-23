@@ -496,7 +496,11 @@ export class ConveyorSystem {
       const v = it.body.linvel();
       const hop = Math.min(LINE.jamHopMax, LINE.jamHopSpeed * (1 + LINE.jamHopGrowth * t.level));
       it.body.setLinvel({ x: v.x, y: hop, z: v.z }, true);
-      it.body.setAngvel({ x: 0, y: ((it.id + t.level) % 2 ? 1 : -1) * LINE.jamSpin, z: 0 }, true);
+      if (t.level >= LINE.jamTipAfter && t.level % 2 === 1) {
+        // Its top goes back, its foot forward.
+        const w = LINE.jamTipSpin / Math.hypot(this.s.ax, this.s.az);
+        it.body.setAngvel({ x: -this.s.az * w, y: 0, z: this.s.ax * w }, true);
+      } else it.body.setAngvel({ x: 0, y: ((it.id + t.level) % 2 ? 1 : -1) * LINE.jamSpin, z: 0 }, true);
       this.stats.jams++;
       t.nudges++;
       t.level++;
