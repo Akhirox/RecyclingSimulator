@@ -4,6 +4,7 @@ import { MATERIALS } from '../data/materials';
 import { SCENERY } from '../data/scenery';
 import { WORLD } from '../data/world';
 import { fr } from '../i18n/fr';
+import { findsCorner } from './findsCorner';
 import { Kit, drawRecycleMark, paintedMaterial } from '../render/kit';
 import { windUniforms, type PlantSpot } from '../render/vegetation';
 import { surface } from '../render/textures';
@@ -33,6 +34,7 @@ export function dressYard(root: THREE.Object3D, physics: PhysicsWorld, lights: Y
   entrance(kit, lights, out);
   posters(kit);
   office(kit, solid, lights, out);
+  findsCorner(kit, solid, lights, out);
   staffCorner(root, kit, solid, out);
   lamps(kit, lights);
   kit.build(root, true);
@@ -190,7 +192,7 @@ function posters(kit: Kit): void {
 
 function office(kit: Kit, solid: Solid, lights: YardLights, out: Dressing): void {
   const o = WORLD.office, s = SCENERY.office;
-  const z0 = o.z - o.d / 2, x0 = o.x - o.w / 2;
+  const z0 = o.z - o.d / 2;
   // Solar panels on both slopes of the roof.
   const slope = Math.atan2(o.roof.rise, o.w / 2);
   for (const sgn of [-1, 1]) {
@@ -205,8 +207,9 @@ function office(kit: Kit, solid: Solid, lights: YardLights, out: Dressing): void
     });
   }
   // Air conditioner, aerial, gutters, meter box.
-  kit.box('paint', 0xe6e6e0, x0 - 0.2, 1.9, o.z + 0.9, 0.38, 0.65, 0.95);
-  kit.cyl('paint', DARK, x0 - 0.4, 1.9, o.z + 0.9, 0.24, 0.24, 0.02, 16, 0, 0, Math.PI / 2);
+  const zb = o.z + o.d / 2;
+  kit.box('paint', 0xe6e6e0, o.x + 1.6, 1.9, zb + 0.2, 0.95, 0.65, 0.38);
+  kit.cyl('paint', DARK, o.x + 1.6, 1.9, zb + 0.4, 0.24, 0.24, 0.02, 16, Math.PI / 2);
   kit.cyl('paint', STEEL, o.x + 0.4, o.height + o.roof.rise + 0.9, o.z + 1.6, 0.025, 0.02, 1.8, 6);
   for (const [y, w] of [[1.7, 0.7], [1.45, 0.5], [1.2, 0.9]]) kit.box('paint', STEEL, o.x + 0.4, o.height + o.roof.rise + y - 0.05, o.z + 1.6, w, 0.03, 0.03);
   for (const sgn of [-1, 1]) {

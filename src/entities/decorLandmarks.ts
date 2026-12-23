@@ -404,6 +404,9 @@ function paintMural(g: CanvasRenderingContext2D, W: number, H: number): void {
   for (let x = 0; x < W; x += 60) g.fillRect(x, 0, 2.5, H);
 }
 
+/** Distance of the shop's pictures, in sizes of the model. */
+const PICTURE_FAR: Record<LandmarkId, number> = { mural: 1, greenRoof: 1.35, pond: 1.2, solar: 1.6, totem: 2, balloon: 2 };
+
 /** Builds and animates the works the player owns. */
 export class DecorLandmarks {
   /** Not drawn by the AO pass. */
@@ -426,6 +429,7 @@ export class DecorLandmarks {
         b.lights?.build(b.soft);
         const solids = b.solids.map(([x, y, z, w, h, d]) => this.physics.world.createCollider(R.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(x, y, z)));
         this.built.set(id, { b, solids });
+        b.update?.(this.t, { lamps: 0, rain: 0 } as AtmosphereSample);
       } else if (!want && has) {
         has.b.root.removeFromParent();
         has.b.soft.removeFromParent();
@@ -454,7 +458,7 @@ export class DecorLandmarks {
         b.root.removeFromParent();
         for (const o of b.soft.children.filter((x) => x instanceof THREE.Line)) o.removeFromParent();
       }
-      this.pictures.set(id, (url = renderPicture(g, 240, 160, id === 'mural' ? 1.3 : id === 'balloon' ? 2.3 : 1.8)));
+      this.pictures.set(id, (url = renderPicture(g, 240, 160, PICTURE_FAR[id])));
     }
     return url;
   }

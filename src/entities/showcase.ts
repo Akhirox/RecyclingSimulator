@@ -39,8 +39,10 @@ export class Showcase {
     for (let c = 0; c <= S.cols; c++) add(t, H, S.depth, -W / 2 + c * S.cellW, y0 + H / 2, 0, wood);
     for (let r = 0; r <= S.rows; r++) add(W + 2 * t, t, S.depth + 0.04, 0, y0 + r * S.cellH, 0, wood);
     add(W + 0.4, 0.14, S.depth + 0.3, 0, y0 + H + 0.09, 0.04, dark);
-    this.sign = new ScaleDisplay(W * 0.8, 0.34, '#ffc93c');
-    this.sign.mesh.position.set(0, y0 + H + 0.36, 0.1);
+    // On the front edge of the canopy (entities/findsCorner).
+    const C = S.corner;
+    this.sign = new ScaleDisplay(W * 0.8, 0.28, '#ffc93c');
+    this.sign.mesh.position.set(0, C.front + 0.13, S.x - (C.wallX - C.depth) + 0.1);
     this.group.add(this.sign.mesh);
     // A colored light strip under each find: grey until found.
     FINDS.forEach((f, i) => {

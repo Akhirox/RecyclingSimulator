@@ -148,7 +148,18 @@ export const SEATS: Partial<Record<DecorKind, { x: number; y: number; z: number;
 };
 export const DRINK_KINDS = ['coffee', 'vending'] as const;
 /** The dev tools' decorated yard: one of (almost) everything, where a player with taste would put it. */
-export const SHOW_YARD: [DecorKind, number, number, number][] = [];
+export const SHOW_YARD: [DecorKind, number, number, number][] = [
+  // A square around the fountain, east of the docks.
+  ['fountain', 21, 3, 0], ['bench', 21, -0.25, 0], ['bench', 21, 6.25, 4], ['bench', 24.5, 3, 6],
+  ['topiary', 18.75, 0.75, 0], ['topiary', 23.25, 0.75, 0], ['topiary', 18.75, 5.25, 0], ['topiary', 23.25, 5.25, 0],
+  ['flowerBed', 18, 3, 2], ['lampPost', 17.75, -0.5, 0], ['lampPost', 24.5, 6.75, 0], ['garland', 21, 7.75, 0], ['garland', 21, -1.75, 0],
+  ['coffee', 17, 10.5, 4], ['vending', 19.25, 10.75, 4], ['arcade', 20.75, 10.75, 4], ['picnicTable', 23.5, 10, 0], ['catBasket', 15.25, 10.75, 3], ['radio', 25.25, 10.75, 5],
+  ['goldRobot', 28, 3, 6], ['goldCan', 28.25, 0, 6], ['trophy', 28.25, 6, 6], ['topiary', 28.25, 1.5, 0], ['topiary', 28.25, 4.5, 0],
+  ['neon', 24.5, -4, 6], ['robotSculpture', 27.5, -4.5, 7], ['dogSculpture', 19, -3.5, 1], ['clock', 16.25, 1.5, 2], ['bikeRack', 27.25, 9.5, 2],
+  ['tubeMan', 16, -5, 0], ['flag', 9.75, 28.75, 0], ['pinwheel', -2.5, 28.75, 0], ['dragonfly', -9, 21.75, 0], ['flowerCart', -7, 21.5, 1],
+  ['beehive', -4.5, 29, 4], ['birdHouse', -8.75, 28, 4], ['gnome', -12, 21, 5], ['gnome', -11.25, 21.25, 4], ['flamingo', -17.75, 21.25, 3], ['pottedTree', 8, 25.75, 0],
+  ['pathLight', -10, 20, 0], ['pathLight', -6, 20, 0], ['pathLight', -14, 20, 0], ['pottedTree', 15.5, 7.75, 0], ['pottedTree', 26.75, 7.5, 0],
+];
 /** Length of a game on the arcade machine (s). */
 export const ARCADE_S = 8;
 

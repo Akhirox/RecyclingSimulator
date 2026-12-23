@@ -62,11 +62,11 @@ function themes(state: GameState): string {
       <button class="primary" data-act="sign" ${signOk ? '' : 'disabled'}>${state.decor.ownSign ? t.signChange : `${t.signButton} · ${fr.eur0(SITE_NAME.price)}`}</button></div></div>`;
   return sign + THEME_GROUPS.map((g) => {
     const now = themeOf(state, g).id;
-    return `<div class="card theme"><div class="card-name">${t.groups[g]}</div><div class="swatches">${THEMES[g].map((o) => {
+    return `<div class="card theme"><div class="card-name">${t.groups[g]}</div><div class="paint-row">${THEMES[g].map((o) => {
       const own = ownsTheme(state, g, o.id), lock = own ? null : lockText(state, o.unlock), on = o.id === now;
       const note = on ? t.active : own ? t.use_ : lock ?? fr.eur0(o.price);
-      return `<button class="swatch ${on ? 'on' : ''}" data-theme="${g}:${o.id}" ${!own && (lock || state.money < o.price) ? 'disabled' : ''}>
-        <span class="chips">${o.colors.map((c) => `<i style="background:${hex(c)}"></i>`).join('')}</span><b>${t.options[`${g}:${o.id}`]}</b><small>${note}</small></button>`;
+      return `<button class="paint-chip ${on ? 'on' : ''}" data-theme="${g}:${o.id}" ${!own && (lock || state.money < o.price) ? 'disabled' : ''}>
+        <span class="paint-colors">${o.colors.map((c) => `<i style="background:${hex(c)}"></i>`).join('')}</span><b>${t.options[`${g}:${o.id}`]}</b><small>${note}</small></button>`;
     }).join('')}</div></div>`;
   }).join('');
 }

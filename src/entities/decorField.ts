@@ -148,8 +148,8 @@ export class DecorField {
   update(dt: number, a: AtmosphereSample, state: GameState): void {
     this.time += dt;
     const t = this.time;
-    glowUniforms.lamp.value = 0.12 + a.lamps * 2.4;
-    glowUniforms.neon.value = 0.9 + a.lamps * 1.3 + 0.08 * Math.sin(t * 23);
+    glowUniforms.lamp.value = 0.12 + a.lamps * 1.2;
+    glowUniforms.neon.value = 0.5 + a.lamps * 0.7 + 0.05 * Math.sin(t * 23);
     this.lights?.update(a);
     this.screen.update(dt);
     const min = state.clockMin;

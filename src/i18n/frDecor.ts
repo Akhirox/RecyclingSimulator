@@ -49,8 +49,8 @@ export const frDecor = {
     empty: 'Aucune décoration en stock. Il y en a à la boutique, onglet Décoration.',
     full: (n: number) => `La cour compte déjà ${n} décorations`,
     dev: 'Toutes les décorations',
-    placing: (name: string, more: boolean) => `${name} — clic : poser · Molette : tourner${more ? ' · B : autre décoration' : ''} · Clic droit : annuler`,
-    pick: (name: string, use: string) => `${name} — ${use ? `E : ${use} · ` : ''}F : déplacer · X : ranger`,
+    placing: (name: string, more: boolean) => `${name} · Clic gauche : poser · Molette : tourner${more ? ' · B : autre décoration' : ''} · Clic droit : annuler`,
+    pick: (name: string, use: string) => `${name} · ${use ? `E : ${use} · ` : ''}F : déplacer · X : ranger`,
     stand: 'E : se lever',
     use: {
       bench: 's\'asseoir', picnicTable: 's\'asseoir', radio: 'allumer ou éteindre', coffee: 'se servir un café', vending: 'prendre une boisson',
