@@ -9,10 +9,10 @@ import { addXp } from './progress';
 /** Weighbridge checks (GDD § 4.6): the weight does not match, the client gives a reason, the player judges. Pure rules. */
 
 /** Whether the reason given holds up: everything it takes is on the screen or in the sky. */
-export function plausible(excuse: ExcuseId, excessKg: number, vehicle: VehicleKind, weather: WeatherId): boolean {
+export function plausible(excuse: ExcuseId, excessKg: number, vehicle: VehicleKind, weather: WeatherId, aboard: number): boolean {
   switch (excuse) {
     case 'rain': return weather === 'rain';
-    case 'people': return excessKg <= WEIGHING.peopleMaxKg;
+    case 'people': return aboard > 1 && excessKg <= WEIGHING.peopleMaxKg;
     case 'tools': return WEIGHING.workVehicles.includes(vehicle) && excessKg <= WEIGHING.toolsMaxKg;
     case 'scale': return false;
   }
@@ -26,12 +26,12 @@ export function makeWeighing(state: GameState, r: Pick<Request, 'vehicle' | 'nom
   const W = WEIGHING, weather = state.today.weather;
   if (nextRandom(state) < W.cheatShare) {
     const excessKg = round(Math.max(W.cheatMinKg, r.nominalKg * randRange(state, W.cheatExtra)));
-    const lies = (['rain', 'people', 'tools', 'scale'] as ExcuseId[]).filter((e) => !plausible(e, excessKg, r.vehicle, weather));
-    return { excessKg, excuse: pick(state, lies), cheat: true, stage: 'road', leftS: W.waitS };
+    const lies = (['rain', 'people', 'tools', 'scale'] as ExcuseId[]).filter((e) => !plausible(e, excessKg, r.vehicle, weather, 1));
+    return { excessKg, excuse: pick(state, lies), aboard: 1, cheat: true, stage: 'road', leftS: W.waitS };
   }
-  const reasons = (['rain', 'people', 'tools'] as const).filter((e) => plausible(e, W.honestKg[e][1], r.vehicle, weather));
+  const reasons = (['rain', 'people', 'tools'] as const).filter((e) => plausible(e, W.honestKg[e][1], r.vehicle, weather, 2));
   const excuse = pick(state, [...reasons]);
-  return { excessKg: round(randRange(state, W.honestKg[excuse])), excuse, cheat: false, stage: 'road', leftS: W.waitS };
+  return { excessKg: round(randRange(state, W.honestKg[excuse])), excuse, aboard: excuse === 'people' ? 2 : 1, cheat: false, stage: 'road', leftS: W.waitS };
 }
 
 /** Morning: a few of the day's clients have an odd weight. A cheat's hidden waste really is in the load. */

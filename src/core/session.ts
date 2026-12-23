@@ -233,7 +233,7 @@ export class Session {
     if (s.phase !== 'work') return;
     this.keepRich();
     for (const r of spawnArrivals(s)) {
-      this.d.traffic.arrive(r.id, r.vehicle);
+      this.d.traffic.arrive(r.id, r.vehicle, r.weighing?.aboard);
       const what = `${fr.categories[r.category]} ${fr.offers.approxKg(r.nominalKg)}`;
       this.d.hudBar.toast(r.kind === 'order' ? fr.toast.orderArrived(what)
         : r.kind === 'dropoff' ? fr.toast.dropoffArrived(what, fr.eur0(r.price))

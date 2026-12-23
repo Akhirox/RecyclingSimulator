@@ -575,7 +575,7 @@ function buildSouthArea(root: THREE.Object3D, physics: PhysicsWorld): void {
   // Staff car park: two parked vehicles (the bays are painted on the ground).
   const pk = a.parking;
   pk.parked.forEach((p) => {
-    const v = buildVehicle(p.kind, true);
+    const v = buildVehicle(p.kind, 'empty');
     v.root.position.set(pk.x0 + (p.bay + 0.5) * pk.bayW, 0, H - pk.depth / 2 - 0.3);
     v.root.rotation.y = Math.PI;
     root.add(v.root);

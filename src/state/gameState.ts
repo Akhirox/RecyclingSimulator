@@ -68,6 +68,8 @@ export interface Weighing {
   /** Shown on the bridge on top of what was declared (kg). */
   excessKg: number;
   excuse: ExcuseId;
+  /** People seen in the cab: 1 or 2. */
+  aboard: number;
   /** The difference is waste the client hides. */
   cheat: boolean;
   stage: 'road' | 'asked' | 'done';

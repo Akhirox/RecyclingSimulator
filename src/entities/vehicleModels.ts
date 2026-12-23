@@ -3,7 +3,7 @@ import type { VehicleKind } from '../data/economy';
 import { VEHICLE_LOOK } from '../data/vehicles';
 import { WORLD } from '../data/world';
 import { shade, tint, type Ink, type Sculpt } from '../render/sculpt';
-import { bench, framed, furnish, glassMesh, headlight, hollow, inset, leaning, memo, Model, openTop, shape as cached } from './vehicleCabin';
+import { bench, framed, furnish, glassMesh, headlight, hollow, inset, leaning, memo, Model, openTop, shape as cached, type Crew } from './vehicleCabin';
 import * as geo from '../render/geometry';
 import type { V2 } from '../render/geometry';
 
@@ -177,7 +177,7 @@ function containerSculpt(): Sculpt {
 type CarShape = 'hatch' | 'wagon' | 'mini';
 
 /** Small car centered at z = cz. Returns its body parts, and its tailgate pivot. */
-function car(s: Sculpt, g: Sculpt, cz: number, color: number, shape: CarShape, empty: boolean): { hatch: THREE.Group; wheelsZ: number[] } {
+function car(s: Sculpt, g: Sculpt, cz: number, color: number, shape: CarShape, crew: Crew): { hatch: THREE.Group; wheelsZ: number[] } {
   const W = 1.8, belt = 0.96, k = 0.26;
   const paint = bodyPaint(color), dk = shade(paint, 0.72);
   const wz = [1.3, -1.3];
@@ -195,7 +195,7 @@ function car(s: Sculpt, g: Sculpt, cz: number, color: number, shape: CarShape, e
     furnish(s, {
       seat: [0.37, 0.42, -0.1], wheel: { y: 0.93, z: 0.4, r: 0.18, tiltDeg: 24 }, crew: 'car',
       dash: { hw: W / 2 - 0.1, profile: [[0.56, 0.66], [0.9, 0.6], [0.9, 0.985], [0.68, 0.965], [0.54, 0.9]], hood: [0.985, 0.6] },
-    }, empty);
+    }, crew);
     s.add(cached(`car roof ${shape}`, () => taper(slice([[cab.rt - 0.1, cab.h - 0.09], [cab.rt - 0.03, cab.h - 0.01], [cab.rt + 0.25, cab.h + 0.03], [cab.ft - 0.2, cab.h + 0.03], [cab.ft + 0.05, cab.h - 0.04], [cab.ft + 0.1, cab.h - 0.09]], hw * 2 + 0.03, 0.035), belt, k)), paint);
     s.sides((e) => {
       const x = (y: number, o = 0.008) => e * (hw * at(y) + o);
@@ -293,7 +293,7 @@ function emblem(kind: (typeof VEHICLE_LOOK.vanLiveries)[number]['emblem']): V2[]
   return Array.from({ length: 16 }, (_, i): V2 => { const t = i / 15, a = t * Math.PI, w = 0.14 * Math.sin(a); return i < 8 ? [-0.24 + t * 0.96, -0.05 + w + t * 0.2] : [0.72 - t * 0.96, 0.15 - w - (t - 0.5) * 0.4]; });
 }
 
-function van(s: Sculpt, g: Sculpt, L: number, W: number, color: number, empty: boolean): { hatch: THREE.Group; wheelsZ: number[] } {
+function van(s: Sculpt, g: Sculpt, L: number, W: number, color: number, crew: Crew): { hatch: THREE.Group; wheelsZ: number[] } {
   const paint = bodyPaint(color), dk = shade(paint, 0.72);
   const wz = [L / 2 - 1.0, -L / 2 + 1.0], zf = L / 2, zr = -L / 2, k = 0.05;
   const high = Math.random() < 0.5 ? 0.14 : 0;
@@ -309,7 +309,7 @@ function van(s: Sculpt, g: Sculpt, L: number, W: number, color: number, empty: b
   furnish(s, {
     seat: [0.5, 1.02, zb + 0.25], wheel: { y: 1.49, z: zf - 1.1, r: 0.2, tiltDeg: 36 }, crew: 'van', size: 1.06,
     dash: { hw: W / 2 - 0.12, profile: [[zf - 1.06, 1.1], [zf - 0.9, 1.1], [zf - 0.9, belt + 0.02], [zf - 0.98, belt + 0.03], [zf - 1.07, 1.36]], hood: [belt + 0.05, zf - 0.97] },
-  }, empty);
+  }, crew);
   // Windscreen.
   const p0: V2 = [zf - 0.85, belt - 0.01], p1: V2 = [zf - 1.32, 2.17];
   const ws = leaning(p0, p1, 1), w0 = half(p0[1]) - 0.05, w1 = half(p1[1]) - 0.05;
@@ -386,7 +386,7 @@ function van(s: Sculpt, g: Sculpt, L: number, W: number, color: number, empty: b
 // ---------- trucks ----------
 
 /** Truck chassis and cab (front at +L/2). Returns the cab's rear z. */
-function truckFront(s: Sculpt, g: Sculpt, L: number, W: number, cab: number, stripe: number, wheelsZ: number[], empty: boolean): number {
+function truckFront(s: Sculpt, g: Sculpt, L: number, W: number, cab: number, stripe: number, wheelsZ: number[], crew: Crew): number {
   const zf = L / 2, zr = zf - 2.0;
   const paint = truckPaint(cab), dk = shade(paint, 0.7), band = tint('white', stripe);
   // Chassis rails and cross members.
@@ -404,7 +404,7 @@ function truckFront(s: Sculpt, g: Sculpt, L: number, W: number, cab: number, str
   furnish(s, {
     seat: [0.6, 1.56, zf - 1.05], wheel: { y: 1.98, z: zf - 0.56, r: 0.22, tiltDeg: 42 }, crew: 'truck', size: 1.1,
     dash: { hw: W / 2 - 0.13, profile: [[zf - 0.36, 1.45], [zf - 0.12, 1.45], [zf - 0.12, belt + 0.02], [zf - 0.3, belt + 0.05], [zf - 0.4, belt - 0.06]], hood: [belt + 0.08, zf - 0.3] },
-  }, empty);
+  }, crew);
   const P0: V2 = [zf - 0.015, belt], P1: V2 = [zf - 0.135, 2.76];
   const ws = leaning(P0, P1, 1), w0 = half(P0[1]) - 0.06, w1 = half(P1[1]) - 0.06;
   const screen: V2[] = [[-w0, 0], [w0, 0], [w1, ws.len], [-w1, ws.len]];
@@ -569,8 +569,8 @@ function warmUp(): void {
 /** Enough draws to meet nearly all the variants. */
 const WARM_ROUNDS = 4;
 
-/** Builds a vehicle: a body that pitches and rolls on its own, wheels on steering pivots, and its moving parts. `empty`: nobody inside (parked). */
-export function buildVehicle(kind: VehicleKind, empty = false): VehicleModel {
+/** Builds a vehicle: a body that pitches and rolls on its own, wheels on steering pivots, and its moving parts. `crew`: who is inside. */
+export function buildVehicle(kind: VehicleKind, crew: Crew = 'any'): VehicleModel {
   if (!warm) warmUp();
   const k = T().kinds[kind];
   const L = k.length, W = k.width;
@@ -591,7 +591,7 @@ export function buildVehicle(kind: VehicleKind, empty = false): VehicleModel {
 
   switch (kind) {
     case 'car': {
-      const c = car(s, g, 0, pick(T().bodyColors), pick(['hatch', 'wagon', 'mini'] as const), empty);
+      const c = car(s, g, 0, pick(T().bodyColors), pick(['hatch', 'wagon', 'mini'] as const), crew);
       model.hatch = hang(c.hatch);
       zs = c.wheelsZ;
       addWheels(root, { r: 0.33, width: 0.25 }, W / 2 - 0.15, zs, wheels);
@@ -600,7 +600,7 @@ export function buildVehicle(kind: VehicleKind, empty = false): VehicleModel {
     case 'carTrailer': {
       const tl = 2.6, tw = 1.6;
       const cz = L / 2 - 2.1, hitchZ = L / 2 - 4.25;
-      const c = car(s, g, cz, pick(T().bodyColors), pick(['hatch', 'wagon'] as const), empty);
+      const c = car(s, g, cz, pick(T().bodyColors), pick(['hatch', 'wagon'] as const), crew);
       hang(c.hatch);
       zs = c.wheelsZ;
       addWheels(root, { r: 0.33, width: 0.25 }, W / 2 - 0.15, zs, wheels);
@@ -627,7 +627,7 @@ export function buildVehicle(kind: VehicleKind, empty = false): VehicleModel {
       break;
     }
     case 'van': {
-      const v = van(s, g, L, W, pick(T().bodyColors), empty);
+      const v = van(s, g, L, W, pick(T().bodyColors), crew);
       model.hatch = hang(v.hatch);
       zs = v.wheelsZ;
       addWheels(root, { r: 0.38, width: 0.27 }, W / 2 - 0.16, zs, wheels);
@@ -638,13 +638,13 @@ export function buildVehicle(kind: VehicleKind, empty = false): VehicleModel {
       zs = [L / 2 - 1.1, -L / 2 + 2.4, -L / 2 + 1.3];
       if (kind === 'hookTruck') {
         const f = pick(VEHICLE_LOOK.hookFleets);
-        hookLift(s, L, truckFront(s, g, L, W, f.cab, f.stripe, zs, empty));
+        hookLift(s, L, truckFront(s, g, L, W, f.cab, f.stripe, zs, crew));
         const cargo = buildContainerMesh();
         cargo.position.set(0, 0.95, -L / 2 + WORLD.dropPads.container.length / 2 + 0.2);
         model.cargo = hang(cargo);
       } else {
         const f = pick(VEHICLE_LOOK.dumpFleets);
-        const zr = truckFront(s, g, L, W, f.cab, f.stripe, zs, empty);
+        const zr = truckFront(s, g, L, W, f.cab, f.stripe, zs, crew);
         const bed = tipperBed(W, L - 2.2, f.bed);
         bed.position.set(0, 0.95, -L / 2);
         model.bed = hang(bed);

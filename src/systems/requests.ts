@@ -10,7 +10,7 @@ import { zoneLimitKg } from './shop';
 import { dayEvent, entryFeeFactor } from './dayEvents';
 import { maybeHideFind } from './finds';
 import { dockCount } from './docks';
-import { drawWeighings, loadKg } from './weighing';
+import { drawWeighings, loadKg, mustStop } from './weighing';
 import { reputationClients } from './reputation';
 
 /**
@@ -183,7 +183,8 @@ export function nextToUnload(
       if (pad >= 0 && canGo(r, null, pad)) return { request: r, dock: null };
       continue;
     }
-    for (const d of docks) if (canGo(r, d.i, -1)) return { request: r, dock: d.i };
+    // Only the first dock is past the weighbridge: an odd weight must go over it (GDD § 4.6).
+    for (const d of docks) if ((d.i === 0 || !mustStop(r)) && canGo(r, d.i, -1)) return { request: r, dock: d.i };
   }
   return null;
 }

@@ -150,7 +150,7 @@ Chaque véhicule passe sur la balance, qui affiche son poids. À partir du jour 
 | Excuse | Tient debout si… |
 |---|---|
 | La bâche a pris l'eau | il pleut |
-| On est venus à plusieurs | l'écart ne dépasse pas 180 kg |
+| On est venus à plusieurs | on voit un passager dans la cabine, écart de 180 kg au plus |
 | C'est mon outillage | le véhicule est une camionnette ou un camion benne, écart de 150 kg au plus |
 | Votre balance est déréglée | jamais |
 

@@ -30,7 +30,7 @@ export const frHelp = {
       broom: 'Trop d\'objets au sol ? Touche R : sortez le balai, puis poussez les tas avec le clic gauche maintenu.',
       heavy: 'Une charge lourde vous ralentit. Rapprochez-vous un peu et lancez-la : même lourde, elle vole sur quelques mètres.',
       sellBin: 'Une benne pleine refuse les objets. Vendez-la au bureau. Vendre beaucoup d\'un coup fait baisser le cours : étalez vos ventes.',
-      weighing: 'La balance trouve plus que le poids déclaré. Allez près du pont et jugez l\'excuse : pleut-il vraiment ? Une voiture transporte-t-elle de l\'outillage ? 300 kg de passagers ? Facturez les menteurs, laissez passer les autres.',
+      weighing: 'La balance trouve plus que le poids déclaré. Allez près du pont et jugez l\'excuse : pleut-il vraiment ? Une voiture transporte-t-elle de l\'outillage ? Combien sont-ils à bord ? Facturez les menteurs, laissez passer les autres.',
       reputation: 'Un site vidé le soir et des clients bien traités font monter votre réputation. Les droits d\'entrée suivent, et à 4 étoiles un client de plus vient chaque jour.',
       find: 'Objet rare ! Ne le jetez pas : touche E pour le garder. Il ira dans la vitrine, près du bureau, et attirera des visiteurs.',
       dropoff: 'Videz la benne posée sur l\'emplacement vert avant l\'heure affichée. En retard, le client paie de moins en moins.',

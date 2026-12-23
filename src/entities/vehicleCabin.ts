@@ -362,8 +362,11 @@ export interface CabinPlan {
   size?: number;
 }
 
-/** Dashboard, steering wheel, seats, and (unless `empty`) a driver, sometimes with a passenger. */
-export function furnish(s: Sculpt, c: CabinPlan, empty: boolean): void {
+/** Who is inside: nobody (parked), the driver alone, with a passenger, or as it comes. */
+export type Crew = 'empty' | 'alone' | 'two' | 'any';
+
+/** Dashboard, steering wheel, seats, and (unless `crew` is 'empty') a driver, sometimes with a passenger. */
+export function furnish(s: Sculpt, c: CabinPlan, crew: Crew): void {
   const K = VEHICLE_LOOK.cabin, P = VEHICLE_LOOK.people, [x, y, z] = c.seat, w = c.wheel;
   const dash = tint('black', K.dash, { rough: 0.85, glow: K.glow }), fabric = tint('cream', pick(K.seats), { wear: -0.2, rough: 0.95, glow: K.glow });
   s.add(shape(`dash${JSON.stringify(c.dash)}`, () => panel(c.dash.profile, [], 0, c.dash.hw * 2, (u, v, d) => [c.dash.hw + d, v, u])), dash);
@@ -381,9 +384,9 @@ export function furnish(s: Sculpt, c: CabinPlan, empty: boolean): void {
   const k = c.size ?? 1;
   const sit = (px: number, hold: Hold | null) => s.group([px, y, z], [0, 0, 0], () => person(s, P.vestChance[c.crew], hold), [k, k, k]);
   s.sides((e) => seat(s, [e * x, y, z], fabric));
-  if (empty) return;
+  if (crew === 'empty') return;
   sit(x, { y: (w.y - y) / k, z: (w.z - z) / k, r: w.r / k, tiltDeg: w.tiltDeg });
-  if (Math.random() < P.passengerChance[c.crew]) sit(-x, null);
+  if (crew === 'two' || (crew === 'any' && Math.random() < P.passengerChance[c.crew])) sit(-x, null);
 }
 
 /** Rear bench with two headrests. */
