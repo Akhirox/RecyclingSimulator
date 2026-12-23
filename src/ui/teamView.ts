@@ -6,7 +6,7 @@ import type { GameState } from '../state/gameState';
 import {
   cleanName, freeSlots, levelOf, nextLevel, postsFor, profileOf, robotDocks, robotStats, robotUpkeep, tierOf, todayOf, upgradePrice,
 } from '../systems/team';
-import { ICONS, MACHINE_ICONS, esc, hex, meter } from './kit';
+import { ICONS, MACHINE_ICONS, esc, hex } from './kit';
 
 /** What the robot is doing right now, and why it does nothing. Null when the center is closed. */
 export interface RobotLive { status: string; limit: string | null; busy: number }
@@ -50,21 +50,21 @@ export function teamHtml(state: GameState, live: (id: string) => RobotLive | nul
       const dots = u.prices.map((_, i) => `<i class="${i < tier ? 'on' : ''}"></i>`).join('');
       const can = price !== null && slots > 0 && state.money >= price;
       const label = price === null ? t.maxed : fr.eur0(price);
-      return `<button class="up ${can ? 'can' : ''}" data-up="${u.id}" data-bot="${m.id}" ${can ? '' : 'disabled'} title="${t.upgradeText[u.id]}">
-        <span class="nm">${t.upgrades[u.id]}</span><span class="dots">${dots}</span><span class="pr">${label}</span></button>`;
+      return `<button class="up ${can ? 'can' : ''}" data-up="${u.id}" data-bot="${m.id}" ${can ? '' : 'disabled'}>
+        <span class="nm">${t.upgrades[u.id]}<span class="dots">${dots}</span></span><span class="pr">${label}</span><span class="tx">${t.upgradeText[u.id]}</span></button>`;
     }).join('');
     return `<div class="card robot-card ${slots > 0 ? 'owned' : ''}">
       <div class="card-top">${MACHINE_ICONS.robot}<div class="grow"><input class="bot-name" data-name="${m.id}" maxlength="${TEAM.nameMaxLength}" aria-label="${t.rename}">
-        <div class="card-lvl">${fr.robots.name(p.num)} · ${t.level(lv)}</div></div>${slots > 0 ? `<span class="badge-ok">${t.slots(slots)}</span>` : ''}</div>
-      <div class="xp">${meter(next ? next.ratio : 1, 'var(--good)')}<span class="detail">${next ? t.toNext(next.left) : t.top}</span></div>
+        <div class="card-lvl">${fr.robots.name(p.num)} · ${t.level(lv)}</div></div></div>
+      <div class="xp"><div class="mini"><span style="width:${Math.round((next ? next.ratio : 1) * 100)}%;background:var(--good)"></span></div><span class="detail">${next ? t.toNext(next.left) : t.top}</span></div>
       ${l ? `<div class="bot-status"><b class="${l.limit ? 'warn' : 'pos'}">${esc(l.status)}</b>${l.limit ? ` — ${esc(l.limit)}` : ''}<span class="detail">${t.busy(l.busy)}</span></div>` : ''}
       <div class="detail">${t.stats(d.items, fr.kg(d.kg), p.items, fr.kg(p.kg))}<br>
         ${t.abilities(st.speed.toLocaleString('fr-FR', { maximumFractionDigits: 1 }), st.maxMassKg, st.workRadius, fr.eur0(robotUpkeep(state, m)))}</div>
       <div class="opts"><span class="lbl">${t.takes}</span>${ROBOT_FILTERS.map((f) => pick('data-filter', f, fr.robots.filters[f], (m.filter ?? 'all') === f, `data-bot="${m.id}"`)).join('')}</div>
       <div class="opts"><span class="lbl">${t.post}</span>${postsFor(state, m).map((f) => pick('data-post', f, t.posts[f], p.post === f, `data-bot="${m.id}"`)).join('')}</div>
+      <div class="ups-head">${slots > 0 ? `<span class="badge-ok">${t.slots(slots)}</span>` : `<span class="detail">${next ? t.slotNext : ''}</span>`}</div>
       <div class="ups">${ups}</div>
-      <div class="detail">${slots > 0 ? t.pickUpgrade : next ? t.slotNext : ''}</div>
-    </div>`;
+      </div>`;
   }).join('');
   return `${head}<div class="section-title">${ICONS.robot}${t.title}</div><div class="cards">${cards}</div><p class="help">${t.help}</p>`;
 }

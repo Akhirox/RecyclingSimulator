@@ -105,7 +105,8 @@ export class Session {
       if (name) p.name = name;
       if (cmd.filter) m.filter = cmd.filter;
       if (cmd.post) p.post = cmd.post;
-      this.redraw();
+      // The name field already shows a new name (redrawing would swallow the click that left it).
+      if (cmd.filter || cmd.post) this.redraw();
     });
     d.commands.register('robotUpgrade', (cmd) => {
       if (!upgradeRobot(this.state, cmd.machineId, cmd.upgrade)) return;

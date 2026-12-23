@@ -13,7 +13,7 @@ import { UPGRADES, type UpgradeDef, type UpgradeId } from '../data/shop';
 import type { MaterialId } from '../data/materials';
 import { MACHINES, MACHINE_ORDER, LINE_ORDER, ROBOT_ORDER, type MachineKind } from '../data/machines';
 import { canBuyMachine, machineCount, stockOf, resaleValue } from '../systems/machines';
-import { ICONS, MACHINE_ICONS, hex, keycap } from './kit';
+import { ICONS, MACHINE_ICONS, esc, hex, keycap } from './kit';
 import { controlsCard } from './hud';
 import { teamHtml, bindTeam, type TeamHandlers } from './teamView';
 import { dockBlockers } from '../systems/docks';
@@ -391,7 +391,7 @@ export class Screens {
   /** What the player must move before the second dock can open, or an empty text. */
   private dockBlocked(state: GameState): string {
     const b = dockBlockers(state);
-    const names = b.machines.map((m) => m.kind === 'robot' ? profileOf(state, m).name : fr.machines.names[m.kind]);
+    const names = b.machines.map((m) => m.kind === 'robot' ? esc(profileOf(state, m).name) : fr.machines.names[m.kind]);
     if (b.shelter) names.push(fr.shop.names.shelter);
     return names.length > 0 ? fr.docks.blocked([...new Set(names)].join(', ')) : '';
   }
