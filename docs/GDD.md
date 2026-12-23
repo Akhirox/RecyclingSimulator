@@ -224,7 +224,7 @@ Des objets rares se cachent parfois dans le chargement d'un client : 16 pièces,
 - **E** garde la trouvaille. La première de chaque sorte va dans la **vitrine** à côté du bureau ; les doubles sont vendus (40 à 600 €).
 - Chaque pièce exposée attire des visiteurs : droits d'entrée +1 %.
 - La première arrive au 5e chargement. Ensuite, la chance est de 5 % par chargement et monte de 1,5 point à chaque chargement sans trouvaille. Une pièce manquante a deux fois plus de chances de sortir.
-- Une trouvaille qui finit dans une benne ou à la décharge (par la ligne, ou jetée par erreur) est abîmée : vendue 30 % de sa valeur, pas exposée. Les robots n'y touchent pas.
+- Une trouvaille oubliée au sol ne fait pas rater la journée ; oubliée dans une benne de client, elle est posée à côté. Une trouvaille qui finit dans une benne ou à la décharge (par la ligne, ou jetée par erreur) est abîmée : vendue 30 % de sa valeur, pas exposée. Les robots n'y touchent pas.
 
 ## 6. Élimination des déchets
 

@@ -43,6 +43,8 @@ export class ConveyorSystem {
   /** Long axis of each kind of item, in its own frame (null: no clear long side). */
   private readonly axes = new Map<string, THREE.Vector3 | null>();
   /** For the debug panel. */
+  /** An item rides a belt. */
+  onTaken: ((itemId: number) => void) | null = null;
   readonly stats = { carried: 0, ejected: 0, jams: 0, overflowed: 0 };
   /** Ejections since the sound last looked (where, and by which kind of separator). */
   readonly ejections: { x: number; y: number; z: number; magnet: boolean }[] = [];
@@ -117,6 +119,7 @@ export class ConveyorSystem {
         continue;
       }
       this.stats.carried++;
+      this.onTaken?.(it.id);
       const body = it.body;
       if (frame.m.kind === 'receiver') {
         if (s.guard) this.throat.set(frame.m.id, (this.throat.get(frame.m.id) ?? 0) + 1);

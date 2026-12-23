@@ -37,6 +37,11 @@ export class HandRun {
     this.letGo.set(item.id, { t: this.time, x: from.x, z: from.z, thrown });
   }
 
+  /** A machine or a robot took over: what happens to it next is not the player's doing. */
+  forget(id: number): void {
+    this.letGo.delete(id);
+  }
+
   deposit(e: { itemId: number; correct: boolean; position: { x: number; z: number } }): HandDeposit {
     const l = this.letGo.get(e.itemId);
     this.letGo.delete(e.itemId);

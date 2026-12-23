@@ -1,5 +1,5 @@
 import { START } from '../data/balance';
-import type { MaterialId } from '../data/materials';
+import { MATERIAL_IDS, type MaterialId } from '../data/materials';
 import { BIN_DEFS } from '../data/bins';
 import { WORLD } from '../data/world';
 import type { CategoryId, VehicleKind } from '../data/economy';
@@ -9,7 +9,7 @@ import type { RobotFilter } from '../data/robots';
 import type { WeatherId } from '../data/look';
 import type { DayEventId } from '../data/dayEvents';
 import type { FindId } from '../data/finds';
-import type { ContractKind } from '../data/contracts';
+import { CONTRACTS, type ContractKind } from '../data/contracts';
 import { TUTORIAL, type SkillId, type StatId } from '../data/progress';
 
 /**
@@ -353,5 +353,7 @@ export function deserializeState(json: string): GameState {
   const state = { ...createInitialState(), ...data } as GameState;
   // A save from before the guided first steps: that player already knows how to play.
   if (!data.player) state.player.tutorial = TUTORIAL.steps.length;
+  // No sales history in that save: a starter's figures, so that the first contracts are not trivial.
+  if (!data.soldKg) for (const m of MATERIAL_IDS) state.soldKg[m] = CONTRACTS.deliver.startKgPerDay[m] * Math.max(0, state.day - 1);
   return state;
 }

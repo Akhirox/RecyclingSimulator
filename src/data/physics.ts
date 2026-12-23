@@ -17,6 +17,6 @@ export const PHYSICS = {
    * Speed limits of loose items (m/s, rad/s), above the fastest throw: only an item squeezed out of a pile or a wall
    * reaches them, and it would fly off unrealistically.
    */
-  maxItemSpeed: 21,
+  maxItemSpeed: 29,
   maxItemSpin: 25,
 };

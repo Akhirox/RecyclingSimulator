@@ -4,7 +4,7 @@ import { beginDay, closeDay, startNextDay } from '../src/systems/day';
 import {
   addXp, canInstall, collectMilestones, completeTutorial, dayGrade, installSkill, levelInfo, rewardHandSort, skillPoints, tutorialStep, xpForLevel,
 } from '../src/systems/progress';
-import { acceptContract, closeContracts, countSale, payContracts } from '../src/systems/contracts';
+import { acceptContract, closeContracts, countSale, payContracts, usualKgPerDay } from '../src/systems/contracts';
 import { collectFind, findChance, maybeHideFind } from '../src/systems/finds';
 import { drawTomorrow, entryFeeFactor, refreshBoost } from '../src/systems/dayEvents';
 import { currentPrice, sellBin } from '../src/systems/market';
@@ -202,6 +202,14 @@ describe('rare finds', () => {
 });
 
 describe('save', () => {
+  it('gives an old center a sales history, so that its first contracts match its size', () => {
+    const old = JSON.parse(serializeState(game())) as Partial<GameState>;
+    delete old.soldKg;
+    old.day = 30;
+    const s = deserializeState(JSON.stringify(old));
+    expect(usualKgPerDay(s, 'steel')).toBeCloseTo(CONTRACTS.deliver.startKgPerDay.steel);
+  });
+
   it('loads a save from before the progression, without the first steps', () => {
     const old = JSON.parse(serializeState(game())) as Partial<GameState>;
     delete old.player; delete old.finds; delete old.contracts; delete old.today; delete old.tomorrow; delete old.soldKg;

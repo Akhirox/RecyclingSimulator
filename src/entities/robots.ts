@@ -131,6 +131,8 @@ export class RobotSystem {
   private readonly boxes = new Map<string, { halfH: number; center: THREE.Vector3; sx: number; sz: number }>();
   private time = 0;
   private day = -1;
+  /** A robot picked up an item. */
+  onTaken: ((itemId: number) => void) | null = null;
   /** Arm moves since the sound last looked (where, lifting or not). */
   readonly armMoves: { x: number; y: number; z: number; up: boolean }[] = [];
 
@@ -434,6 +436,7 @@ export class RobotSystem {
     // The item's long side goes across the robot (along a bin's wall when it drops it in).
     const align = new THREE.Quaternion();
     if (box.sx > box.sz) align.setFromAxisAngle(UP, Math.PI / 2);
+    this.onTaken?.(it.id);
     b.carried = { item: it, halfH: box.halfH, center: box.center.clone(), q0: new THREE.Quaternion(r.x, r.y, r.z, r.w), align };
     it.body.setBodyType(R.RigidBodyType.KinematicPositionBased, true);
     for (let i = 0; i < it.body.numColliders(); i++) it.body.collider(i).setCollisionGroups(CARRIED_GROUPS);

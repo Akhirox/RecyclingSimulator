@@ -13,6 +13,8 @@ import { canCarry, carrySpeedFactor, maxCarryAccel, maxCarryAngularAccel, throwS
 /** Another item of the same material, stuck to the first by the cluster grip (GDD § 9.1). */
 interface Extra {
   item: Item;
+  /** Index in CARRY.clusterSlots. */
+  slotId: number;
   /** Its place around the first one, in the player's frame: right, up, forward (m). */
   slot: THREE.Vector3;
   relRot: THREE.Quaternion;
@@ -249,13 +251,15 @@ export class CarrySystem {
   /** Cluster grip: one more item of the same material sticks around the first one. */
   private stick(h: Held, item: Item): void {
     if (h.extras.length >= this.cluster || item.def.material !== h.item.def.material || this.heldKg + item.def.massKg > this.clusterMaxKg) return;
-    const [x, y, z] = CARRY.clusterSlots[h.extras.length % CARRY.clusterSlots.length];
+    const slotId = CARRY.clusterSlots.findIndex((_, i) => !h.extras.some((e) => e.slotId === i));
+    if (slotId < 0) return;
+    const [x, y, z] = CARRY.clusterSlots[slotId];
     const r = item.body.rotation();
     _qYaw.setFromAxisAngle(UP, this.player.yaw);
     const relRot = _qYaw.clone().invert().multiply(new THREE.Quaternion(r.x, r.y, r.z, r.w));
     this.setGroups(item, HELD_GROUPS);
     item.body.wakeUp();
-    h.extras.push({ item, slot: new THREE.Vector3(x, y, -z), relRot, farTime: 0 });
+    h.extras.push({ item, slotId, slot: new THREE.Vector3(x, y, -z), relRot, farTime: 0 });
     this.updateSpeed();
   }
 
@@ -277,9 +281,13 @@ export class CarrySystem {
     _dir.y += CARRY.throwUpBias;
     _dir.normalize();
     // Thrown together, they fly together: the speed of the heaviest.
-    const speed = Math.min(CARRY.maxThrowSpeed, throwSpeed(Math.max(...all.map((i) => i.def.massKg)), charge) * this.force);
+    const speed = throwSpeed(Math.max(...all.map((i) => i.def.massKg)), charge) * this.force;
     const pv = this.player.currentVelocity;
-    for (const it of all) it.body.setLinvel({ x: _dir.x * speed + pv.x, y: _dir.y * speed + pv.y, z: _dir.z * speed + pv.z }, true);
+    for (const it of all) {
+      // Faster than a bare-arm throw: thin walls need continuous detection.
+      if (speed > CARRY.maxThrowSpeed) it.body.enableCcd(true);
+      it.body.setLinvel({ x: _dir.x * speed + pv.x, y: _dir.y * speed + pv.y, z: _dir.z * speed + pv.z }, true);
+    }
   }
 
   private drop(thrown: boolean): void {

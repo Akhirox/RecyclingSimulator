@@ -12,6 +12,7 @@ import { formatClock } from '../systems/day';
 import { dropoffFor, containerDropped, checkPickup, driverLeaves, completePickup, payoutFactor } from '../systems/dropoffs';
 import { dropPile } from '../entities/spawn';
 import { WORLD } from '../data/world';
+import { ITEMS, type ItemId } from '../data/items';
 import type { Screens } from '../ui/screens';
 import type { HudBar } from '../ui/hudBar';
 import type { CommandBus } from './commands';
@@ -43,6 +44,8 @@ export interface SessionDeps {
   commands: CommandBus;
   /** Player progression hooks (GDD § 9.1). */
   onSale(rec: SaleRecord): void;
+  /** A game starts: new, or loaded. */
+  onBegin(): void;
   onClientServed(): void;
   installSkill(id: SkillId): void;
   acceptContract(id: string): void;
@@ -81,24 +84,32 @@ export class Session {
       if (!buyUpgrade(this.state, cmd.upgrade, cmd.material)) return;
       this.d.syncWorld();
       this.d.containers.markDirty();
-      saveGame(this.state);
+      this.saveEvening();
       this.d.hudBar.toast(fr.shop.boughtToast(fr.shop.names[cmd.upgrade]));
       if (this.d.screens.isOpen) this.openShop();
     });
     d.commands.register('buyMachine', (cmd) => {
       if (!canBuyMachine(this.state, cmd.kind)) return;
       if (!buyMachine(this.state, cmd.kind)) return;
-      saveGame(this.state);
+      this.saveEvening();
       this.d.hudBar.toast(fr.machines.delivered(fr.machines.names[cmd.kind], MACHINE_ORDER.indexOf(cmd.kind) + 1));
       if (this.d.screens.isOpen) this.openShop();
     });
     d.commands.register('sellStock', (cmd) => {
       const refund = sellStock(this.state, cmd.kind);
       if (refund <= 0) return;
-      saveGame(this.state);
+      this.saveEvening();
       this.d.hudBar.toast(fr.machines.sold(fr.eur0(refund)));
       if (this.d.screens.isOpen) this.openShop();
     });
+  }
+
+  /**
+   * Purchases are saved in the evening only. The save holds the yard as it was at closing: written during the day, it
+   * would bring back that yard with the day's gains, to be earned again.
+   */
+  private saveEvening(): void {
+    if (this.state.phase === 'evening') saveGame(this.state);
   }
 
   /** Title screen. */
@@ -115,6 +126,7 @@ export class Session {
     clearSave();
     this.replaceState(createInitialState());
     beginDay(this.state);
+    this.d.onBegin();
     this.d.traffic.clear();
     this.d.drops.clear();
     this.d.items.clear();
@@ -127,6 +139,7 @@ export class Session {
     const save = loadGame();
     if (!save) return this.newGame();
     this.replaceState(save);
+    this.d.onBegin();
     this.d.traffic.clear();
     this.d.drops.clear();
     this.d.items.clear();
@@ -312,7 +325,7 @@ export class Session {
     this.d.containers.markDirty();
     if (report.gameOver) clearSave();
     else saveGame(s);
-    this.d.screens.showReport(s, report, s.looseItems.length, () => {
+    this.d.screens.showReport(s, report, s.looseItems.filter((l) => !ITEMS[l.def as ItemId]?.find).length, () => {
       if (report.gameOver) {
         this.d.screens.showGameOver(report.gameOver, report.day, () => this.newGame());
         return;

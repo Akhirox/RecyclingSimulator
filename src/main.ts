@@ -104,7 +104,8 @@ async function bootstrap(): Promise<void> {
   // All the waste still on the site (the day's goal): every item still in the world is unsorted.
   const wasteKg = () => {
     let kg = 0;
-    for (const it of items.all()) kg += it.def.massKg;
+    // A rare find left on the ground is not waste: it does not fail the day.
+    for (const it of items.all()) if (!it.def.find) kg += it.def.massKg;
     return kg;
   };
 
@@ -148,6 +149,7 @@ async function bootstrap(): Promise<void> {
       progress?.sync();
     },
     onSale: (rec) => progress?.onSale(rec),
+    onBegin: () => progress?.begin(),
     onClientServed: () => progress?.onClientServed(),
     installSkill: (skill) => commands.dispatch({ type: 'installSkill', playerId: LOCAL_PLAYER_ID, skill }),
     acceptContract: (contractId) => commands.dispatch({ type: 'acceptContract', playerId: LOCAL_PLAYER_ID, contractId }),
@@ -243,6 +245,8 @@ async function bootstrap(): Promise<void> {
     onHeavyImpact: (p, k) => dust.spawn(p, k),
   });
   const run = new HandRun();
+  conveyors.onTaken = (id) => run.forget(id);
+  robots.onTaken = (id) => run.forget(id);
   const marks = new Marks(renderer.scene, items);
   renderer.aoHidden.push(...marks.objects);
   const showcase = new Showcase(renderer.scene, physics, items);
@@ -287,6 +291,7 @@ async function bootstrap(): Promise<void> {
       if (isPlaying && !broom.active) layout.frameUpdate(state.phase === 'work' && !carry.heldItem);
       else layout.cancel();
       if (isPlaying && !layout.isActive && !broom.active) carry.frameUpdate(renderer.camera, frameDt);
+      else carry.aimed = null; // Nothing is aimed at with the broom out: no stale target.
       broom.frameUpdate(renderer.camera, frameDt);
       if (isPlaying) {
         const rec = state.machines.find((m) => m.kind === 'receiver');

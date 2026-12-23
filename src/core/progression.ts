@@ -50,6 +50,7 @@ export interface ProgressionDeps {
  */
 export class Progression {
   private level = 1;
+  private day = 0;
   private checkIn = 0;
 
   constructor(private readonly d: ProgressionDeps) {
@@ -88,13 +89,23 @@ export class Progression {
     player.perkSpeed = p.speed;
     run.windowS = comboWindowS(state);
     refreshBoost(state);
-    this.level = levelInfo(state.player.xp).level;
     this.d.onCollection();
+  }
+
+  /** A game starts (new or loaded): forget the previous one's combo and level. */
+  begin(): void {
+    this.level = levelInfo(this.d.state.player.xp).level;
+    this.d.run.reset();
   }
 
   /** Fixed rate, while playing. */
   fixedUpdate(dt: number): void {
     const { run, carry, state, hudBar } = this.d;
+    // The combo does not carry over to the next day.
+    if (state.day !== this.day) {
+      this.day = state.day;
+      run.reset();
+    }
     run.fixedUpdate(dt);
     if (carry.heldItem) this.tutorial('grab');
     if (state.ledger.clearedAtMin !== null) this.tutorial('clear');
@@ -183,7 +194,7 @@ export class Progression {
   private keepFind(): void {
     const { state, carry, items, hudBar, sound, commands } = this.d;
     const it = carry.heldItem ?? carry.aimed;
-    if (!it || !isFind(it.def.id)) return;
+    if (!it || !isFind(it.def.id) || items.get(it.id) !== it) return;
     if (carry.isHeld(it)) commands.dispatch({ type: 'release', playerId: LOCAL_PLAYER_ID });
     const r = collectFind(state, it.def.id);
     items.despawn(it);

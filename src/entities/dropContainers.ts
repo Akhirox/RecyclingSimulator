@@ -97,8 +97,12 @@ export class DropContainers {
     this.refresh = 0;
   }
 
-  /** Items still inside the container on `pad`, or falling into it (the held one excepted). */
+  /** Waste still inside the container on `pad`, or falling into it (the held one and rare finds excepted). */
   itemsInside(pad: number, held: (it: Item) => boolean): Item[] {
+    return this.allInside(pad, held).filter((it) => !it.def.find);
+  }
+
+  private allInside(pad: number, held: (it: Item) => boolean): Item[] {
     const pl = this.placed.get(pad);
     if (!pl) return [];
     const c = WORLD.dropPads.container;
@@ -112,11 +116,17 @@ export class DropContainers {
     return out;
   }
 
-  /** The driver takes the container: whatever is still inside goes with it. */
+  /** The driver takes the container: the waste still inside goes with it, a rare find is left beside the pad. */
   remove(pad: number, held: (it: Item) => boolean): void {
     const pl = this.placed.get(pad);
     if (!pl) return;
-    for (const it of this.itemsInside(pad, held)) this.items.despawn(it);
+    const side = pl.group.position.x + WORLD.dropPads.container.width / 2 + 0.8;
+    for (const it of this.allInside(pad, held)) {
+      if (it.def.find) {
+        it.body.setTranslation({ x: side, y: 0.8, z: it.body.translation().z }, true);
+        it.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      } else this.items.despawn(it);
+    }
     this.scene.remove(pl.group);
     this.physics.world.removeRigidBody(pl.body);
     this.placed.delete(pad);
