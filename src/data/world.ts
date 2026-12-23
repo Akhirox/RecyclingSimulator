@@ -68,7 +68,7 @@ export const WORLD = {
     bound: 29.5,
     /** Where nothing can be placed: vehicle paths, unloading zone, drop-off pads, landfill, office. */
     noBuild: [
-      // South of the site road: road, weighbridge, office, lawn, staff parking.
+      // South of the site road: road, entrance drive with the weighbridge, office, lawn, staff parking.
       { x0: -30, z0: 12.5, x1: 30, z1: 30 },
       // Unloading zone and its bay; drop-off pads and their bays.
       { x0: -5.5, z0: -7, x1: 5.5, z1: 12.5 },
@@ -123,12 +123,23 @@ export const WORLD = {
     outside: { z: 37, width: 8, length: 260 },
   },
 
-  /** Weighbridge on the site road, by the office (decor: vehicles drive over it). */
-  weighbridge: { x: 13, length: 9, width: 3.6 },
+  /**
+   * Weighbridge on the entrance drive, between the gate and the bend (length along Z): every vehicle stops on it
+   * (GDD § 4.6). It is long enough for the longest one, clear of the gate behind and of the barrier in front.
+   */
+  weighbridge: { x: 24, z: 25.7, length: 7.8, width: 3.6 },
+  /** Barrier at the end of the weighbridge: closed until the driver is let in. The arm is hinged on its east post. */
+  barrier: { z: 21.05, postX: 27.35, armLength: 5.4, armY: 1.02, openS: 0.9 },
+  /** Reception, on the drivers' side of the entrance drive: weight display, interphone, agent's booth (once bought). */
+  reception: {
+    display: { x: 20.9, z: 20.2 },
+    intercom: { x: 21.3, z: 24 },
+    booth: { x: 19.5, z: 22, w: 1.6, d: 1.6 },
+  },
 
   /**
    * Road traffic (GDD § 4.1). Vehicles are visual only (no collider). They queue on the public road, enter by the
-   * east gate, reverse onto the unloading zone's bay (or a pad's), drive on and leave by the west gate.
+   * east gate, stop on the weighbridge, reverse onto the unloading zone's bay (or a pad's), drive on and leave by the west gate.
    */
   traffic: {
     /** Public road lanes (z): westbound near lane where vehicles queue, far lane used to overtake the queue. */

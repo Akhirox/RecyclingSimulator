@@ -13,6 +13,7 @@ import { TUTORIAL, XP, type TutorialStep } from '../data/progress';
 import { CARRY } from '../data/carry';
 import { RARITIES } from '../data/finds';
 import { WORLD } from '../data/world';
+import { waitingClient } from '../systems/reception';
 import { LANDFILL_ID } from '../systems/containers';
 import { currentPrice } from '../systems/market';
 import {
@@ -222,7 +223,9 @@ export class Progression {
     switch (step) {
       case 'grab': {
         for (const it of items.all()) if (it.def.massKg <= CARRY.maxCarryMassKg) { const p = it.body.translation(); return { x: p.x, y: p.y + 0.6, z: p.z }; }
-        return null;
+        // Nothing to sort yet: the client at the barrier comes first (GDD § 4.6).
+        const D = WORLD.weighbridge;
+        return waitingClient(state) ? { x: D.x - 1.9, y: 1.9, z: D.z } : null;
       }
       case 'metal': {
         const m = carry.heldItem?.def.material;

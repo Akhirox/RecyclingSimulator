@@ -1,10 +1,12 @@
 import { frProgress } from './frProgress';
 import { frHelp } from './frHelp';
+import { frClients } from './frClients';
 
 /** All player-facing text (CLAUDE.md rule 7). */
 export const fr = {
   ...frProgress,
   ...frHelp,
+  ...frClients,
   gameTitle: 'Centre de recyclage',
   clickToPlay: 'Cliquer pour reprendre',
   paused: 'Pause',
@@ -23,7 +25,8 @@ export const fr = {
     ['Clic droit maintenu', 'Charger et lancer l\'objet porté'],
     ['Molette', 'Tourner l\'objet porté'],
     ['R', 'Sortir / ranger le grand balai (clic gauche maintenu : balai au sol, pour pousser)'],
-    ['E', 'Agir : ordinateur, machine, robot, pont-bascule'],
+    ['E', 'Agir : ordinateur, machine, robot, client à l\'entrée'],
+    ['T', 'Interphone : répondre au client de l\'entrée (une fois acheté)'],
     ['F', 'Déplacer une benne, le préau ou une machine (en la regardant)'],
     ['1 – 7', 'Sortir une machine ou un robot de l\'inventaire pour le poser'],
     ['G', 'En posant une machine : l\'inverser'],
@@ -322,7 +325,8 @@ export const fr = {
       demolition: 'Gravats de démolition',
       cables: 'Câbles et électrique',
       shelter: 'Préau',
-      gantry: 'Portique de contrôle',
+      intercom: 'Interphone',
+      agent: 'Robot d\'accueil',
       pad: 'Emplacement de dépose P3',
       dock2: 'Quai n° 2',
       collect: 'Contrat de collecte',
@@ -338,7 +342,8 @@ export const fr = {
       dropoffs: 'Des porte-bennes déposent une benne pleine à vider avant l\'heure. +1 client par jour.',
       demolition: 'Des camions-bennes de chantier (500 à 1 200 kg) : poutrelles, profilés, bois. +1 client par jour.',
       cables: 'Des lots de câbles et de tuyaux riches en cuivre, et des livraisons de câbles à commander. +1 client par jour.',
-      gantry: 'Au pont-bascule, il juge les pesées suspectes à votre place : les menteurs paient, les honnêtes passent.',
+      intercom: 'Répondre au client de l\'entrée de n\'importe où (touche T).',
+      agent: 'Un robot tient l\'accueil : il fait entrer les clients et facture les menteurs. Parlez au client avant lui pour garder la main, et les pourboires.',
       shelter: 'Un toit sur 4 poteaux au-dessus d\'une zone de tri (déplaçable avec F). Trier depuis son abri donne 25 % d\'expérience en plus.',
       pad: 'Un 3e porte-benne peut déposer sa benne en même temps.',
       dock2: 'Une deuxième zone de déchargement, à l\'est de la cour : deux véhicules déchargent en même temps. Livrée avec une benne tout-venant ; le plateau de réception s\'y pose aussi. Les bennes qui gênent sont déplacées. +3 clients par jour.',
@@ -356,7 +361,8 @@ export const fr = {
       demolition: '',
       cables: '',
       shelter: '',
-      gantry: 'les allers-retours au pont-bascule',
+      intercom: 'les allers-retours à la barrière',
+      agent: 'ouvrir la barrière à chaque client',
       pad: 'les porte-bennes qui attendent un emplacement',
       dock2: 'la file d\'attente au portail',
       collect: 'aller vendre chaque benne pleine',

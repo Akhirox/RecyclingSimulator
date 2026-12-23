@@ -41,4 +41,6 @@ export const VEHICLE_LOOK = {
     hairStyles: ['short', 'short', 'quiff', 'bun', 'long', 'bald', 'cap', 'cap', 'beanie'] as const,
     beardChance: 0.3, moustacheChance: 0.25, glassesChance: 0.25, sleevesChance: 0.55,
   },
+  /** A driver's head follows the player within `lookM` (m), unless they stand behind (`lookMaxFrom`, rad); waving arm. */
+  driver: { lookM: 11, lookMaxFrom: 2.4, maxYaw: 1.35, idleYaw: 0.16, turnRate: 6, waveRate: 11, waveSwing: 0.32 },
 };

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { WORLD } from '../data/world';
+import { Kit } from '../render/kit';
+import type { PhysicsWorld } from '../physics/physicsWorld';
 import { fr } from '../i18n/fr';
 import { ScaleDisplay } from './scaleDisplay';
 
@@ -10,23 +12,26 @@ export class WeighbridgeDisplay {
   /** Shown weight, rolling towards the real one like a scale settling. */
   private shown = 0;
 
-  constructor(scene: THREE.Scene) {
-    const wb = WORLD.weighbridge, z = WORLD.road.z + WORLD.road.width / 2 + 0.65, x = wb.x - wb.length / 2 + 0.2;
-    this.driver.mesh.position.set(x + 0.095, 2.3, z);
-    this.driver.mesh.rotation.y = Math.PI / 2;
-    const box = new THREE.Mesh(new THREE.BoxGeometry(2.04, 1.09, 0.12), new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.6 }));
-    box.position.set(x - 0.2, 3.1, z + 0.02);
-    box.castShadow = true;
-    this.yard.mesh.position.set(x - 0.2, 3.1, z - 0.045);
+  constructor(scene: THREE.Scene, physics: PhysicsWorld) {
+    // On a mast past the barrier: the drivers' screen faces them (+Z), the yard's faces the docks (−Z).
+    const { x, z } = WORLD.reception.display, kit = new Kit();
+    kit.box('paint', 0x5b6067, x, 1.8, z, 0.12, 3.6, 0.12);
+    kit.box('paint', 0x2a2c30, x, 1.95, z + 0.12, 1.27, 0.57, 0.14);
+    kit.box('paint', 0x2a2c30, x, 3.1, z - 0.12, 2.04, 1.09, 0.14);
+    kit.build(scene, true);
+    this.driver.mesh.position.set(x, 1.95, z + 0.195);
+    this.yard.mesh.position.set(x, 3.1, z - 0.195);
     this.yard.mesh.rotation.y = Math.PI;
-    scene.add(this.driver.mesh, box, this.yard.mesh);
+    scene.add(this.driver.mesh, this.yard.mesh);
+    const R = physics.rapier;
+    physics.world.createCollider(R.ColliderDesc.cuboid(0.1, 1.1, 0.1).setTranslation(x, 1.1, z));
   }
 
   /** `kg`: what stands on the bridge; `declaredKg`: shown too when the two do not match. */
   update(dt: number, kg: number, declaredKg: number | null): void {
     this.shown += (kg - this.shown) * Math.min(1, dt * 5);
     if (Math.abs(kg - this.shown) < 3) this.shown = kg;
-    const n = Math.round(this.shown / 5) * 5, t = fr.weighing.bridge;
+    const n = Math.round(this.shown / 5) * 5, t = fr.reception.bridge;
     if (declaredKg === null) {
       const text = `${n.toLocaleString('fr-FR')} kg`;
       this.driver.draw([{ text, size: 110, bold: true, color: '#ff9a5a' }]);

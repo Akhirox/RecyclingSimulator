@@ -154,18 +154,13 @@ function buildRoads(root: THREE.Object3D, physics: PhysicsWorld): void {
   for (const s of [-1, 1]) strip(root, line, -half, o.z + s * (o.width / 2 - 0.35), half, o.z + s * (o.width / 2 - 0.35), 0.14, 0.005);
   for (let x = -half; x < half; x += 6) strip(root, line, x, o.z, x + 3, o.z, 0.14, 0.005);
 
-  // Weighbridge: a steel deck flush with the road, concrete frame, ramps, and its display.
+  // Weighbridge on the entrance drive: a steel deck flush with the road, concrete frame, ramps (its screens and the
+  // barrier: entities/weighbridge.ts and entrance.ts).
   const wb = WORLD.weighbridge;
-  deco(root, wb.x, 0.012, r.z, wb.length + 0.4, 0.02, wb.width + 0.4, surface('concrete', { color: 0xc9c3b8 }), false);
-  deco(root, wb.x, 0.035, r.z, wb.length, 0.05, wb.width, surface('paint', { color: 0x6b7077, metalness: 0.6, roughness: 0.45 }), false);
-  for (let k = 1; k < 4; k++) deco(root, wb.x - wb.length / 2 + (k * wb.length) / 4, 0.062, r.z, 0.06, 0.01, wb.width, surface('paint', { color: 0x3d4147 }), false);
-  for (const s of [-1, 1]) deco(root, wb.x + s * (wb.length / 2 + 0.1), 0.03, r.z, 0.3, 0.04, wb.width, surface('hazard'), false);
-  // Display at the west end of the deck, facing the trucks (towards +X), clear of the footpath to the office.
-  const dispX = wb.x - wb.length / 2 + 0.2, dispZ = r.z + w / 2 + 0.65;
-  deco(root, dispX, 1.28, dispZ, 0.12, 2.56, 0.12, surface('paint', { color: 0x5b6067 }));
-  deco(root, dispX, 2.3, dispZ, 0.18, 0.55, 1.3, surface('paint', { color: 0x2a2c30 }));
-  // Its screens: entities/weighbridge.ts.
-  solid(physics, dispX, 1.1, dispZ, 0.2, 2.2, 0.2);
+  deco(root, wb.x, 0.012, wb.z, wb.width + 0.4, 0.02, wb.length + 0.4, surface('concrete', { color: 0xc9c3b8 }), false);
+  deco(root, wb.x, 0.035, wb.z, wb.width, 0.05, wb.length, surface('paint', { color: 0x6b7077, metalness: 0.6, roughness: 0.45 }), false);
+  for (let k = 1; k < 4; k++) deco(root, wb.x, 0.062, wb.z - wb.length / 2 + (k * wb.length) / 4, wb.width, 0.01, 0.06, surface('paint', { color: 0x3d4147 }), false);
+  for (const s of [-1, 1]) deco(root, wb.x, 0.03, wb.z + s * (wb.length / 2 + 0.1), wb.width, 0.04, 0.3, surface('hazard'), false);
 
   // Signs at the gates, facing the public road.
   signPost(root, physics, g.entryX + w / 2 + 2.6, H + 1.3, fr.site.entry, 0x1f7a4a, 2.4, 0.7, 1.8, 1);
@@ -438,8 +433,8 @@ function buildFence(root: THREE.Object3D, physics: PhysicsWorld): void {
   const post = surface('paint', { color: f.postColor, metalness: 0.35 });
   const cap = surface('boards', { color: 0xd8c8b4 });
   const g = WORLD.gates;
-  /** One straight run from a to b (along X if alongX), outward normal sign for posts. */
-  const run = (cx: number, cz: number, len: number, alongX: boolean) => {
+  /** One straight run, centered there. `open`: ends (−1, 1) that go into a gate pillar, without a post of their own. */
+  const run = (cx: number, cz: number, len: number, alongX: boolean, open: readonly number[] = []) => {
     const w = alongX ? len : f.thickness, d = alongX ? f.thickness : len;
     solid(physics, cx, f.height / 2, cz, w, f.height, d);
     deco(root, cx, f.base / 2, cz, alongX ? len : f.thickness + 0.08, f.base, alongX ? f.thickness + 0.08 : len, base);
@@ -447,6 +442,7 @@ function buildFence(root: THREE.Object3D, physics: PhysicsWorld): void {
     // Posts and top rail on both faces.
     const n = Math.max(1, Math.round(len / f.postStep));
     for (let i = 0; i <= n; i++) {
+      if ((i === 0 && open.includes(-1)) || (i === n && open.includes(1))) continue;
       const t = -len / 2 + (i * len) / n;
       for (const s of [-1, 1]) {
         const off = s * (f.thickness / 2 + 0.06);
@@ -463,17 +459,21 @@ function buildFence(root: THREE.Object3D, physics: PhysicsWorld): void {
   run(-H, 0, 2 * H, false);
   run(H, 0, 2 * H, false);
   // South fence: three runs around the entry (east) and exit (west) gates.
-  const gw = g.width / 2;
-  run((-H + g.exitX - gw) / 2, H, g.exitX - gw + H, true);
-  run((g.exitX + gw + g.entryX - gw) / 2, H, g.entryX - gw - (g.exitX + gw), true);
-  run((g.entryX + gw + H) / 2, H, H - g.entryX - gw, true);
+  const gw = g.width / 2, pw = gw + 0.25;
+  // Each run ends in the middle of the pillar: no face of the one lies in a face of the other.
+  run((-H + g.exitX - pw) / 2, H, g.exitX - pw + H, true, [1]);
+  run((g.exitX + pw + g.entryX - pw) / 2, H, g.entryX - pw - (g.exitX + pw), true, [-1, 1]);
+  run((g.entryX + pw + H) / 2, H, H - g.entryX - pw, true, [-1]);
   for (const gx of [g.entryX, g.exitX]) {
-    // Invisible barrier keeps the player in; vehicles (visual only) pass. Block pillars and a raised barrier arm.
+    // Invisible barrier keeps the player in; vehicles (visual only) pass. Block pillars; a raised barrier arm at the exit (the entrance's is
+    // at the weighbridge: entities/entrance.ts).
     solid(physics, gx, f.height / 2, H, g.width, f.height, f.thickness);
     for (const s of [-1, 1]) {
-      deco(root, gx + s * (gw + 0.25), 1.3, H, 0.5, 2.6, 0.5, base);
-      solid(physics, gx + s * (gw + 0.25), 1.3, H, 0.5, 2.6, 0.5);
+      deco(root, gx + s * pw, 1.36, H, 0.52, 2.72, 0.52, base);
+      deco(root, gx + s * pw, 2.76, H, 0.62, 0.08, 0.62, cap);
+      solid(physics, gx + s * pw, 1.3, H, 0.5, 2.6, 0.5);
     }
+    if (gx === g.entryX) continue;
     const px = gx + gw - 0.1;
     deco(root, px, 0.55, H + 0.5, 0.35, 1.1, 0.35, surface('paint', { color: g.barrierColor }));
     const arm = deco(root, 0, 0, 0, g.width - 0.4, 0.12, 0.12, surface('hazard', { color: 0xffd0c8 }));

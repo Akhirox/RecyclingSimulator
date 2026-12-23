@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import type { ItemManager } from './items';
 import type { ItemId } from '../data/items';
 import type { VehicleKind } from '../data/economy';
+import { VEHICLE_LOOK } from '../data/vehicles';
 import { WORLD } from '../data/world';
 import { buildVehicle, buildContainerMesh, type VehicleModel } from './vehicleModels';
 import { DOCKS, COLLECTION, ROADS } from '../data/docks';
 import { dropPile } from './spawn';
-import { zoneRoute, padRoute, bayExit, outOfSite, weighbridgeRoute, type Waypoint } from './routes';
+import { bridgeRoute, zoneRoute, padRoute, bayExit, throughSite, type Waypoint } from './routes';
 import { Path, wrapAngle } from './drivePath';
 import { SiteRoads, planRoute, sharesGround, vehicleBoxes, type Box, type RoutePlan } from './siteRoads';
 
@@ -27,8 +28,8 @@ interface Dyn {
   az: number;
 }
 
-/** 'waitingExit': done here, waiting for the road out to be clear. */
-type VState = 'queue' | 'entering' | 'opening' | 'dumping' | 'closing' | 'waitingExit' | 'leaving' | 'dropping' | 'waitingPad' | 'loading' | 'collecting';
+/** 'arriving': rolling onto the weighbridge; 'gate': stopped on it; 'waitingExit': done here, waiting for the road out to be clear. */
+type VState = 'queue' | 'arriving' | 'gate' | 'entering' | 'opening' | 'dumping' | 'closing' | 'waitingExit' | 'leaving' | 'dropping' | 'waitingPad' | 'loading' | 'collecting';
 
 interface Vehicle {
   id: string;
@@ -43,8 +44,10 @@ interface Vehicle {
   dumpTimer: number;
   /** Times in a row the next item found no free place. */
   dumpTries: number;
-  /** Share of its speed left: brought down to stop on the weighbridge, then back up. */
-  flow: number;
+  /** Stays put this long (s) before driving on: the barrier in front of it is opening. */
+  hold: number;
+  /** Turned away at the gate: it drives through the site and leaves. */
+  away?: boolean;
   /** Called once the load is fully dumped (the vehicle then leaves). */
   onDone: (() => void) | null;
   /** Unloading dock it dumps on. */
@@ -56,6 +59,8 @@ interface Vehicle {
   onCollect?: () => void;
   onDropped?: () => void;
   box?: THREE.Group;
+  /** Time left waving (s). */
+  waveS: number;
   /** Animation state, from the previous frame (null until the first frame). */
   dyn: Dyn | null;
 }
@@ -77,6 +82,8 @@ export class Traffic {
   private readonly exits: string[] = [];
   /** Routes held back for a vehicle that only waits for others to drive past: nobody else may cut in. */
   private wanted: RoutePlan[] = [];
+  /** A truck that was called only waits for the weighbridge: nobody else rolls onto it first. */
+  private bridgeKept = false;
   private readonly plans = new Map<string, RoutePlan>();
   private seq = 0;
   private checkT = 0;
@@ -96,63 +103,103 @@ export class Traffic {
     this.queue.push(id);
   }
 
-  /** Vehicles that must stop on the weighbridge for now (GDD § 4.6). */
-  mustStop: (id: string) => boolean = () => false;
-
-  /** How far (m) the vehicle still is from the middle of the bridge, or null when not on its way to it. */
-  private toBridge(v: Vehicle): number | null {
-    const p = v.model.root.position;
-    if (v.state !== 'entering' || Math.abs(p.z - WORLD.road.z) > 1.2) return null;
-    const d = p.x - WORLD.weighbridge.x;
-    return d > -0.3 ? d : null;
-  }
-
-  private bridgeFlow(v: Vehicle, dt: number): number {
-    const d = this.mustStop(v.id) ? this.toBridge(v) : null;
-    if (d === null) v.flow = Math.min(1, v.flow + dt * 1.2);
-    else if (d < 0.15) v.flow = 0;
-    else v.flow = Math.min(v.flow, Math.max(0.08, d / 8));
-    return v.flow;
-  }
-
-  /** The vehicle on the bridge's deck (`stopped`: held there), or null. */
+  /** The vehicle on the weighbridge's deck (`stopped`: standing on it), or null. */
   onBridge(): { id: string; stopped: boolean } | null {
+    const b = WORLD.weighbridge;
     for (const v of this.vehicles.values()) {
       const p = v.model.root.position;
-      if (Math.abs(p.z - WORLD.road.z) > 1.2 || Math.abs(p.x - WORLD.weighbridge.x) > WORLD.weighbridge.length / 2) continue;
-      return { id: v.id, stopped: v.state === 'entering' && v.flow === 0 };
+      if (Math.abs(p.x - b.x) > 1 || Math.abs(p.z - b.z) > b.length / 2) continue;
+      return { id: v.id, stopped: v.state === 'gate' || v.state === 'collecting' };
     }
     return null;
   }
 
-  private vehicle(id: string, kind: VehicleKind, model: VehicleModel, state: VState): Vehicle {
-    return { id, n: ++this.seq, kind, model, state, path: null, items: [], t: 0, dumpTimer: 0, dumpTries: 0, flow: 1, onDone: null, dock: 0, dyn: null };
+  /** Whether the barrier after the weighbridge must be up: a vehicle that was let in is on its way under it. */
+  barrierOpen(): boolean {
+    const B = WORLD.barrier;
+    for (const v of this.vehicles.values()) {
+      if (v.state !== 'entering' && v.state !== 'leaving') continue;
+      const p = v.model.root.position, half = WORLD.traffic.kinds[v.kind].length / 2;
+      if (p.x > WORLD.gates.entryX - 5.2 && p.x < WORLD.gates.entryX + 8 && p.z > Math.max(B.z - half - 0.4, WORLD.road.z + 0.5)) return true;
+    }
+    return false;
   }
 
-  /** Whether the road is clear from the queue to unloading dock `dock`, or to pad `pad` if `dock` is null. */
-  canEnter(id: string, dock: number | null, pad: number): boolean {
+  /** Where the driver's head is (world), or false when the vehicle is not there. */
+  headAt(id: string, out: THREE.Vector3): boolean {
+    const v = this.vehicles.get(id), d = v?.model.driver;
+    if (!v || !d) return false;
+    d.head.getWorldPosition(out);
+    return true;
+  }
+
+  /** The driver waves (s). */
+  wave(id: string, forS: number): void {
     const v = this.vehicles.get(id);
-    if (!v || v.state !== 'queue') return false;
+    if (v) v.waveS = forS;
+  }
+
+  /** Where the player's eyes are: the drivers nearby turn their head to them. */
+  readonly viewer = new THREE.Vector3(0, -99, 0);
+
+  private vehicle(id: string, kind: VehicleKind, model: VehicleModel, state: VState): Vehicle {
+    return { id, n: ++this.seq, kind, model, state, path: null, items: [], t: 0, dumpTimer: 0, dumpTries: 0, hold: 0, waveS: 0, onDone: null, dock: 0, dyn: null };
+  }
+
+  /** Whether this vehicle can roll from the queue onto the weighbridge now. */
+  canCome(id: string): boolean {
+    const v = this.vehicles.get(id);
+    if (!v || v.state !== 'queue' || this.bridgeKept) return false;
     // It must have rolled up to its place in the queue.
     const slot = this.queue.indexOf(id), x = v.model.root.position.x;
     if (Math.abs(x - this.slotX(slot)) > 0.01) return false;
-    return this.isClear(this.entryPlan(v, slot, dock, pad), v.n);
+    return this.isClear(this.arrivalPlan(v, slot), v.n);
+  }
+
+  /** Onto the weighbridge (the road is clear), where it stops. */
+  come(id: string): void {
+    const v = this.vehicles.get(id);
+    if (!v || v.state !== 'queue') return;
+    const slot = this.queue.indexOf(id), p = v.model.root.position;
+    this.roads.reserve(this.arrivalPlan(v, slot), v.n);
+    this.removeFromQueue(id);
+    this.setState(v, 'arriving');
+    v.path = new Path(p.x, p.z, v.model.root.rotation.y, bridgeRoute(this.slotX(slot), slot > 0));
+  }
+
+  /** The vehicle stands on the weighbridge, waiting to be let in. */
+  isAtGate(id: string): boolean {
+    return this.vehicles.get(id)?.state === 'gate';
+  }
+
+  /** Whether the road is clear from the weighbridge to unloading dock `dock`, or to pad `pad` if `dock` is null. */
+  canEnter(id: string, dock: number | null, pad: number): boolean {
+    const v = this.vehicles.get(id);
+    return !!v && v.state === 'gate' && this.isClear(this.entryPlan(v, dock, pad), v.n);
   }
 
   /** In (the road is clear): reverse onto the dock's bay, dump `items`, leave. */
   enter(id: string, dock: number, items: ItemId[], onDone: () => void): void {
     const v = this.vehicles.get(id);
-    if (!v || v.state !== 'queue') return;
+    if (!v || v.state !== 'gate') return;
     v.items = [...items];
     v.onDone = onDone;
     v.dock = dock;
     this.driveIn(v, dock, -1);
   }
 
-  /** Hook-lift truck from the queue: drives to its pad, drops the container (then `onDropped`), leaves (then `onDone`). */
+  /** Turned away: it drives through the site and leaves, as soon as the way is clear. */
+  turnAway(id: string): void {
+    const v = this.vehicles.get(id);
+    if (!v || v.state !== 'gate') return;
+    v.away = true;
+    this.leave(v);
+  }
+
+  /** Hook-lift truck, from the weighbridge: drives to its pad, drops the container (then `onDropped`), leaves (then `onDone`). */
   enterDropoff(id: string, pad: number, onDropped: () => void, onDone: () => void): void {
     const v = this.vehicles.get(id);
-    if (!v || v.state !== 'queue') return;
+    if (!v || v.state !== 'gate') return;
     v.pad = pad;
     v.onDropped = onDropped;
     v.onDone = onDone;
@@ -163,16 +210,20 @@ export class Traffic {
     return WORLD.traffic.queueFrontX + slot * WORLD.traffic.queueSpacing;
   }
 
-  private entryRoute(kind: VehicleKind, slot: number, dock: number | null, pad: number): Waypoint[] {
-    const t = WORLD.traffic, x = this.slotX(slot);
-    if (dock === null) return this.padApproach(x, slot > 0, pad, kind);
+  private entryRoute(kind: VehicleKind, dock: number | null, pad: number): Waypoint[] {
+    const t = WORLD.traffic;
+    if (dock === null) return this.padApproach(pad, kind);
     const u = DOCKS[dock].zone;
-    return zoneRoute(x, slot > 0, dock, u.z + u.d / 2 + t.stopGap + t.kinds[kind].length / 2);
+    return zoneRoute(dock, u.z + u.d / 2 + t.stopGap + t.kinds[kind].length / 2);
   }
 
-  private entryPlan(v: Vehicle, slot: number, dock: number | null, pad: number): RoutePlan {
-    return this.plan(`in|${v.kind}|${slot}|${dock ?? `p${pad}`}`, v.kind, this.slotX(slot), WORLD.traffic.inLaneZ, -Math.PI / 2,
-      () => this.entryRoute(v.kind, slot, dock, pad));
+  private arrivalPlan(v: Vehicle, slot: number): RoutePlan {
+    return this.plan(`come|${v.kind}|${slot}`, v.kind, this.slotX(slot), WORLD.traffic.inLaneZ, -Math.PI / 2, () => bridgeRoute(this.slotX(slot), slot > 0));
+  }
+
+  private entryPlan(v: Vehicle, dock: number | null, pad: number): RoutePlan {
+    const b = WORLD.weighbridge;
+    return this.plan(`in|${v.kind}|${dock ?? `p${pad}`}`, v.kind, b.x, b.z, Math.PI, () => this.entryRoute(v.kind, dock, pad));
   }
 
   /** A route foreseen once per kind of vehicle and places. */
@@ -187,12 +238,11 @@ export class Traffic {
   }
 
   private driveIn(v: Vehicle, dock: number | null, pad: number): void {
-    const slot = this.queue.indexOf(v.id);
     const p = v.model.root.position;
-    this.roads.reserve(this.entryPlan(v, slot, dock, pad), v.n);
-    this.removeFromQueue(v.id);
-    v.state = 'entering';
-    v.path = new Path(p.x, p.z, v.model.root.rotation.y, this.entryRoute(v.kind, slot, dock, pad));
+    this.roads.reserve(this.entryPlan(v, dock, pad), v.n);
+    this.setState(v, 'entering');
+    v.hold = WORLD.barrier.openS;
+    v.path = new Path(p.x, p.z, v.model.root.rotation.y, this.entryRoute(v.kind, dock, pad));
   }
 
   /** The driver comes back for a container: an empty hook-lift truck drives to the pad and waits there. */
@@ -218,7 +268,9 @@ export class Traffic {
   }
 
   private callerRoute(c: Caller): Waypoint[] {
-    return c.pad === null ? weighbridgeRoute(this.callerX + 6) : this.padApproach(this.callerX + 6, true, c.pad, 'hookTruck');
+    // No stop on the weighbridge for a container pickup: the barrier opens in front of it.
+    const onto = bridgeRoute(this.callerX + 6, true);
+    return c.pad === null ? onto : [...onto, ...this.padApproach(c.pad, 'hookTruck')];
   }
 
   private callerPlan(c: Caller): RoutePlan {
@@ -247,13 +299,13 @@ export class Traffic {
   /** Way out from where the vehicle is parked. */
   private exitRoute(v: Vehicle): Waypoint[] {
     const x = v.model.root.position.x;
-    if (v.onCollect) return outOfSite();
+    if (v.onCollect || v.away) return throughSite();
     return bayExit(x, v.pad !== undefined ? WORLD.dropPads.reverseR : WORLD.traffic.zoneTurnR);
   }
 
   private exitPlan(v: Vehicle): RoutePlan {
     const o = v.model.root, p = o.position;
-    return this.plan(`out|${v.kind}|${v.onCollect ? 'w' : v.pad !== undefined ? `p${v.pad}` : v.dock}`, v.kind, p.x, p.z, o.rotation.y, () => this.exitRoute(v));
+    return this.plan(`out|${v.kind}|${v.onCollect || v.away ? 'w' : v.pad !== undefined ? `p${v.pad}` : v.dock}`, v.kind, p.x, p.z, o.rotation.y, () => this.exitRoute(v));
   }
 
   /** Done here: leaves as soon as the way out is clear. */
@@ -272,8 +324,11 @@ export class Traffic {
    */
   private control(): void {
     this.wanted = [];
+    this.bridgeKept = false;
     const moving = new Set<number>();
     for (const v of this.vehicles.values()) if (v.path && !v.path.done) moving.add(v.n);
+    let atGate = -1;
+    for (const v of this.vehicles.values()) if (v.state === 'gate') atGate = v.n;
     const tryGo = (plan: RoutePlan, n: number): boolean => {
       if (this.isClear(plan, n)) return true;
       if ([...this.roads.blockers(plan, n)].every((b) => moving.has(b))) this.wanted.push(plan);
@@ -288,10 +343,16 @@ export class Traffic {
       this.roads.reserve(plan, v.n);
       moving.add(v.n);
       this.setState(v, 'leaving');
+      if (v.onCollect || v.away) v.hold = WORLD.barrier.openS;
       v.path = new Path(o.position.x, o.position.z, o.rotation.y, this.exitRoute(v));
     }
     for (const c of [...this.callers]) {
-      if (!tryGo(this.callerPlan(c), 0)) continue;
+      const plan = this.callerPlan(c);
+      if (!tryGo(plan, 0)) {
+        // Only the client on the weighbridge is in the way (or vehicles driving past): this truck is next.
+        this.bridgeKept ||= [...this.roads.blockers(plan, 0)].every((b) => moving.has(b) || b === atGate);
+        continue;
+      }
       this.callers.splice(this.callers.indexOf(c), 1);
       this.callIn(c);
       moving.add(this.seq);
@@ -331,7 +392,7 @@ export class Traffic {
       const p = v.model.root.position;
       yield {
         id: v.id, kind: v.kind, x: p.x, z: p.z, v: v.dyn?.v ?? 0,
-        idle: v.state === 'queue' || v.state === 'dumping' || v.state === 'waitingPad' || v.state === 'waitingExit' || v.state === 'collecting',
+        idle: v.state === 'queue' || v.state === 'gate' || v.state === 'dumping' || v.state === 'waitingPad' || v.state === 'waitingExit' || v.state === 'collecting',
         hydraulics: v.state === 'opening' || v.state === 'closing' || v.state === 'dropping' || v.state === 'loading',
       };
     }
@@ -360,8 +421,13 @@ export class Traffic {
     for (const v of this.vehicles.values()) {
       v.t += dt;
       switch (v.state) {
+        case 'arriving':
+          v.path!.update(dt, v.model.root);
+          if (v.path!.done) this.setState(v, 'gate');
+          break;
         case 'entering':
-          v.path!.update(dt * this.bridgeFlow(v, dt), v.model.root);
+          if (v.hold > 0) { v.hold -= dt; break; }
+          v.path!.update(dt, v.model.root);
           if (v.path!.done) {
             if (v.onCollect) this.setState(v, 'collecting');
             else if (v.pickup) this.setState(v, 'waitingPad');
@@ -390,6 +456,7 @@ export class Traffic {
           if (v.t >= t.openS) this.leave(v);
           break;
         case 'leaving':
+          if (v.hold > 0) { v.hold -= dt; break; }
           v.path!.update(dt, v.model.root);
           if (v.path!.done) this.remove(v.id);
           break;
@@ -440,6 +507,8 @@ export class Traffic {
     }
     for (const w of m.wheels) if (w.front) w.pivot.rotation.y = d.steer;
 
+    this.animateDriver(v, dt);
+
     // Suspension: nose down when braking, lean out of the turn.
     const tilt = t.maxTilt;
     const pitchTo = THREE.MathUtils.clamp(-accel * t.pitchPerAccel, -tilt, tilt);
@@ -463,6 +532,31 @@ export class Traffic {
     d.ax = hx - Math.sin(yaw + d.trailer) * tr.axleDist;
     d.az = hz - Math.cos(yaw + d.trailer) * tr.axleDist;
     tr.group.rotation.y = d.trailer;
+  }
+
+  /** The driver looks at the player when they are close, else at the road, and waves when told to. */
+  private animateDriver(v: Vehicle, dt: number): void {
+    const d = v.model.driver;
+    if (!d) return;
+    const T = VEHICLE_LOOK.driver, o = v.model.root, p = o.position, s = Math.sin(o.rotation.y), c = Math.cos(o.rotation.y);
+    const hx = p.x + d.at.x * c + d.at.z * s, hz = p.z - d.at.x * s + d.at.z * c;
+    const dx = this.viewer.x - hx, dz = this.viewer.z - hz, dist = Math.hypot(dx, dz);
+    let yaw = Math.sin(v.t * 0.7 + v.n) * T.idleYaw, pitch = 0;
+    if (dist < T.lookM && dist > 0.3) {
+      const to = wrapAngle(Math.atan2(dx, dz) - o.rotation.y);
+      if (Math.abs(to) < T.lookMaxFrom) {
+        yaw = THREE.MathUtils.clamp(to, -T.maxYaw, T.maxYaw);
+        pitch = THREE.MathUtils.clamp(-Math.atan2(this.viewer.y - d.at.y, dist), -0.35, 0.35);
+      }
+    }
+    const k = Math.min(1, dt * T.turnRate);
+    d.head.rotation.y += (yaw - d.head.rotation.y) * k;
+    d.head.rotation.x += (pitch - d.head.rotation.x) * k;
+    if (v.waveS > 0) v.waveS -= dt;
+    const waving = v.waveS > 0;
+    d.rest.visible = !waving;
+    d.wave.visible = waving;
+    if (waving) d.wave.rotation.z = Math.sin(v.waveS * T.waveRate) * T.waveSwing;
   }
 
   /** End of day: whatever is still in a vehicle in the yard is dropped at once, every vehicle disappears. */
@@ -495,11 +589,10 @@ export class Traffic {
     this.roads.clear();
   }
 
-  /** From the road at x into the site and onto pad `pad`, reversing. */
-  private padApproach(x: number, overtake: boolean, pad: number, kind: VehicleKind) {
+  /** From the weighbridge onto pad `pad`, reversing. */
+  private padApproach(pad: number, kind: VehicleKind): Waypoint[] {
     const dp = WORLD.dropPads;
-    const L = WORLD.traffic.kinds[kind].length;
-    return padRoute(x, overtake, pad, dp.pads[pad].z + dp.container.length / 2 + dp.gap + L / 2);
+    return padRoute(pad, dp.pads[pad].z + dp.container.length / 2 + dp.gap + WORLD.traffic.kinds[kind].length / 2);
   }
 
   private startDrop(v: Vehicle): void {
