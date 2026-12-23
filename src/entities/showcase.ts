@@ -7,6 +7,7 @@ import { FINDS, RARITIES } from '../data/finds';
 import { SHOWCASE } from '../data/showcase';
 import { ScaleDisplay } from './scaleDisplay';
 import { surface } from '../render/textures';
+import { renderPicture } from '../render/pictures';
 import { fr } from '../i18n/fr';
 
 const _box = new THREE.Box3(), _size = new THREE.Vector3(), _center = new THREE.Vector3();
@@ -111,32 +112,4 @@ export class Showcase {
     this.pictures.set(id, url);
     return url;
   }
-}
-
-let studio: { r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera } | null = null;
-
-function renderPicture(o: THREE.Object3D): string {
-  if (!studio) {
-    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-    r.setSize(160, 160);
-    const scene = new THREE.Scene();
-    const key = new THREE.DirectionalLight(0xfff1d8, 3.2);
-    key.position.set(2, 3, 3);
-    const rim = new THREE.DirectionalLight(0x9fc6ff, 2);
-    rim.position.set(-3, 2, -2);
-    scene.add(key, rim, new THREE.HemisphereLight(0xdfe9f5, 0x6a5a48, 1.8));
-    studio = { r, scene, cam: new THREE.PerspectiveCamera(30, 1, 0.05, 20) };
-  }
-  const { r, scene, cam } = studio;
-  o.updateMatrixWorld(true);
-  _box.setFromObject(o);
-  _box.getSize(_size);
-  _box.getCenter(_center);
-  const d = Math.max(_size.x, _size.y, _size.z) * 2.6;
-  cam.position.set(_center.x + d * 0.45, _center.y + d * 0.3, _center.z + d * 0.85);
-  cam.lookAt(_center);
-  scene.add(o);
-  r.render(scene, cam);
-  scene.remove(o);
-  return r.domElement.toDataURL();
 }

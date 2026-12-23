@@ -4,7 +4,9 @@ import type { MaterialId } from '../data/materials';
 import { addWasteSkip, dockCount } from './docks';
 import { emptyMass } from '../state/gameState';
 import { binCapacityKg } from './shop';
-import { machineFrame, machinePorts, receiverPose, toWorld } from './machines';
+import { machineFootprints, machineFrame, machinePorts, receiverPose, toWorld } from './machines';
+import { binFootprint } from './layout';
+import { clearDecor } from './decor';
 
 /**
  * Debug (F3): a complete sorting line, free, replacing the machines in place. The receiving floor covers the
@@ -74,6 +76,7 @@ export function buildDemoLine(state: GameState): void {
   }
   state.machines = [...line1, ...line2];
   state.machineSeq = Math.max(state.machineSeq, state.machines.length);
+  clearDecor(state, [...machineFootprints(state, undefined, true), ...state.bins.map((b) => binFootprint(b.x, b.z, b.rot))]);
 }
 
 /** Pieces end to end from dock `dock`'s receiving floor, each separator with its bin. */

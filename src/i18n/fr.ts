@@ -1,10 +1,12 @@
 import { frProgress } from './frProgress';
 import { frHelp } from './frHelp';
+import { frDecor } from './frDecor';
 
 /** All player-facing text (CLAUDE.md rule 7). */
 export const fr = {
   ...frProgress,
   ...frHelp,
+  ...frDecor,
   gameTitle: 'Centre de recyclage',
   clickToPlay: 'Cliquer pour reprendre',
   freePointer: 'Cliquez pour reprendre les commandes',
