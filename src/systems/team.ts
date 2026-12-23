@@ -121,6 +121,8 @@ export interface RobotStats {
   dropS: number;
   maxMassKg: number;
   workRadius: number;
+  /** Items its basket holds, on top of the one in its gripper. */
+  basket: number;
   /** Takes items out of the clients' containers. */
   crane: boolean;
 }
@@ -128,11 +130,11 @@ export interface RobotStats {
 export function robotStats(state: GameState, m: MachineState): RobotStats {
   const p = m.bot, mode = TEAM.modes[state.team.mode].speed;
   const drive = (1 + TEAM.motorStep * tierOf(p, 'motor')) * mode;
-  const arm = (1 - TEAM.armStep * tierOf(p, 'arm')) / mode;
   return {
     speed: ROBOT.speed * drive, accel: ROBOT.accel * drive, turnRate: ROBOT.turnRate * drive,
-    pickS: ROBOT.pickS * arm, dropS: ROBOT.dropS * arm,
+    pickS: ROBOT.pickS / mode, dropS: ROBOT.dropS / mode,
     maxMassKg: TEAM.liftKg[tierOf(p, 'lift')], workRadius: TEAM.antennaM[tierOf(p, 'antenna')],
+    basket: tierOf(p, 'basket'),
     crane: tierOf(p, 'crane') > 0,
   };
 }

@@ -5,7 +5,7 @@ import type { MaterialId } from './materials';
  * upgrade, bought by the player. The whole crew works in one mode.
  */
 
-export type RobotUpgradeId = 'motor' | 'arm' | 'lift' | 'antenna' | 'crane';
+export type RobotUpgradeId = 'motor' | 'basket' | 'lift' | 'antenna' | 'crane';
 
 export interface RobotUpgradeDef {
   id: RobotUpgradeId;
@@ -15,7 +15,7 @@ export interface RobotUpgradeDef {
 
 export const ROBOT_UPGRADES: RobotUpgradeDef[] = [
   { id: 'motor', prices: [250, 400, 600] },
-  { id: 'arm', prices: [250, 400, 600] },
+  { id: 'basket', prices: [700, 1200] },
   { id: 'lift', prices: [300, 500] },
   { id: 'antenna', prices: [200, 350] },
   { id: 'crane', prices: [700] },
@@ -37,8 +37,11 @@ export const TEAM = {
   levels: [0, 40, 110, 210, 340, 500, 700, 950],
   /** Driving speed, acceleration and turning: × (1 + this × tier). */
   motorStep: 0.25,
-  /** Arm moves' duration: × (1 − this × tier). */
-  armStep: 0.2,
+  /**
+   * Basket on its back: one more item per trip and per tier. Only items of the same material, within `rangeM` (m) of
+   * the one it just picked up, up to `maxKg` in all.
+   */
+  basket: { rangeM: 5, maxKg: 45, x: -0.3, y: 0.62, stackY: 0.26, moveS: 0.3 },
   /** Heaviest item (kg) and work radius (m) per tier (tier 0: ROBOT.maxMassKg, ROBOT.workRadius). */
   liftKg: [30, 40, 60],
   antennaM: [12, 17, 24],
@@ -63,6 +66,7 @@ export const TEAM = {
   /** Pennant on a mast at the robot's back (robot frame, m); its color changes every two levels. */
   badge: {
     x: -0.42, y: 0.55, z: -0.28, mast: 1.0, mastPerAntenna: 0.35, width: 0.5, height: 0.22,
+    basket: { w: 0.36, d: 0.6, h: 0.24 },
     colors: [
       { back: '#e9ecef', ink: '#1c1d20' }, { back: '#3f8fd6', ink: '#ffffff' },
       { back: '#8a4fd0', ink: '#ffffff' }, { back: '#e0a21b', ink: '#1c1d20' },
