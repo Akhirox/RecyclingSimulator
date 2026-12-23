@@ -1,12 +1,14 @@
 import { frProgress } from './frProgress';
 import { frHelp } from './frHelp';
 import { frContent } from './frContent';
+import { frHammer } from './frHammer';
 import { frClients } from './frClients';
 
 /** All player-facing text (CLAUDE.md rule 7). */
 export const fr = {
   ...frProgress,
   ...frHelp,
+  ...frHammer,
   ...frClients,
   gameTitle: 'Centre de recyclage',
   clickToPlay: 'Cliquer pour reprendre',
@@ -27,6 +29,7 @@ export const fr = {
     ['Clic droit maintenu', 'Charger et lancer l\'objet porté'],
     ['Molette', 'Tourner l\'objet porté'],
     ['R', 'Sortir / ranger le grand balai (clic gauche maintenu : balai au sol, pour pousser)'],
+    ['T', 'Sortir / ranger la masse (clic gauche : frapper, clic droit maintenu : grand coup)'],
     ['E', 'Agir : ordinateur, machine, robot, client à l\'entrée'],
     ['I', 'Interphone : répondre au client de l\'entrée (une fois acheté)'],
     ['F', 'Déplacer une benne ou une machine (en la regardant)'],
@@ -122,18 +125,6 @@ export const fr = {
     tooHeavy: 'Trop lourd',
     grabHint: 'Clic gauche : attraper',
     heldHint: 'Clic droit maintenu : charger le lancer · Molette : tourner',
-  },
-  /** Composite items (GDD § 5.6). */
-  composite: {
-    kind: 'Objet mixte',
-    hint: 'Objet mixte — lancez-le fort sur le bloc de casse',
-    binned: (kg: string) => `${kg} — objet mixte : à casser d'abord`,
-    soft: 'Pas assez fort',
-    cracked: 'Fissuré',
-    nearly: 'Presque cassé',
-    broken: (xp: string) => `Cassé ! +${xp} XP`,
-    clean: (xp: string) => `Casse nette ! +${xp} XP`,
-    blockSign: 'BLOC DE CASSE',
   },
   scale: {
     purity: (p: number) => `Pureté ${Math.round(p * 100)} %`,
@@ -335,6 +326,8 @@ export const fr = {
       pad: 'Emplacement de dépose P3',
       dock2: 'Quai n° 2',
       collect: 'Contrat de collecte',
+      heavySledge: 'Masse lourde',
+      hydroSledge: 'Masse hydraulique',
     } as Record<string, string>,
     effects: {
       tablet: 'Gérer les clients et les ventes de n\'importe où (touche Tab).',
@@ -352,6 +345,8 @@ export const fr = {
       pad: 'Un 3e porte-benne peut déposer sa benne en même temps.',
       dock2: 'Une deuxième zone de déchargement, à l\'est de la cour : deux véhicules déchargent en même temps. Livrée avec une benne tout-venant ; le plateau de réception s\'y pose aussi. Les bennes qui gênent sont déplacées. +3 clients par jour.',
       collect: 'Un camion passe dès qu\'une benne est presque pleine et vend les bennes à moitié pleines ou plus, contre 10 % du prix. À suspendre quand vous voulez dans l\'onglet Ventes.',
+      heavySledge: 'Une tête plus grosse : la moitié de dégâts en plus à chaque coup, pour casser les objets mixtes plus vite.',
+      hydroSledge: 'Un piston dans la tête : un coup suffit presque toujours, et l\'onde de choc fissure les objets mixtes voisins.',
     } as Record<string, string>,
     chores: {
       tablet: 'les allers-retours au bureau',
@@ -368,6 +363,8 @@ export const fr = {
       agent: 'ouvrir la barrière à chaque client',
       pad: 'les porte-bennes qui attendent un emplacement',
       dock2: 'la file d\'attente au portail',
+      heavySledge: 'taper trois fois sur la même machine à laver',
+      hydroSledge: 'casser les objets un par un',
       collect: 'aller vendre chaque benne pleine',
     } as Record<string, string>,
     boughtToast: (name: string) => `Acheté : ${name}`,

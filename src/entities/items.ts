@@ -117,6 +117,12 @@ export class ItemManager {
     return this.overlaps(defId, pos, rot);
   }
 
+  /** Whether something fixed (ground, wall, bin, machine) stands between two points. */
+  wallBetween(a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }): boolean {
+    const R = this.physics.rapier, d = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z };
+    return !!this.physics.world.castRay(new R.Ray(a, d), 1, false, R.QueryFilterFlags.EXCLUDE_DYNAMIC | R.QueryFilterFlags.EXCLUDE_KINEMATIC, ITEM_GROUPS);
+  }
+
   /** Shows a composite item cracked (1) or nearly broken (2). */
   setDamage(item: Item, damage: number): void {
     (item.object.children[0] as THREE.Mesh).geometry = itemGeometry(item.def.id, item.id % itemVariants(item.def.id), damage);

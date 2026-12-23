@@ -19,7 +19,6 @@ import { ContainerSystem } from './entities/containers';
 import { Traffic } from './entities/traffic';
 import { Untangler } from './entities/untangle';
 import { Breakage } from './entities/breakage';
-import { BreakBlock } from './entities/breakBlock';
 import { rewardBreak } from './systems/composites';
 import { OfficePc } from './entities/officePc';
 import { BinField } from './entities/bins';
@@ -27,6 +26,7 @@ import { LayoutTool } from './player/layoutTool';
 import { DropContainers } from './entities/dropContainers';
 import { Billboard } from './entities/billboard';
 import { Broom } from './player/broom';
+import { Sledgehammer } from './player/sledgehammer';
 import { Hands } from './player/hands';
 import { MachineField } from './entities/machines';
 import { DockMarkings } from './entities/dock2';
@@ -45,6 +45,7 @@ import { DebugPanel } from './ui/debugPanel';
 import { Soundscape } from './audio/soundscape';
 import { RobotSystem } from './entities/robots';
 import { Dust } from './render/dust';
+import { Debris } from './render/debris';
 import { Progression } from './core/progression';
 import { HandRun } from './player/handRun';
 import { Marks } from './entities/marks';
@@ -276,7 +277,7 @@ async function bootstrap(): Promise<void> {
   let fps = 60;
   const broom = new Broom(physics, renderer.scene, player, input);
   const hands = new Hands(renderer.scene, renderer.camera, player);
-  const gripTop = new THREE.Vector3(), gripLow = new THREE.Vector3();
+  const gripTop = new THREE.Vector3(), gripLow = new THREE.Vector3(), gripRight = new THREE.Vector3(), gripLeft = new THREE.Vector3();
   /** The player drives the robot. */
   const playing = () => input.isLocked && !paused && !screens.isOpen;
   /** The day goes on (also behind a window, or while the pointer comes back). */
@@ -286,21 +287,42 @@ async function bootstrap(): Promise<void> {
     onHeavyImpact: (p, k) => dust.spawn(p, k),
   });
   const run = new HandRun();
-  // Composite items: they burst when thrown hard enough (GDD § 5.6).
+  // Composite items: the sledgehammer (T) breaks them, a hard throw only cracks them (GDD § 5.6).
   const breakage = new Breakage({
-    items, block: new BreakBlock(renderer.scene, physics), isHeld: carry.isHeld,
+    items, isHeld: carry.isHeld,
     inContainer: (p) => containers.isInside(p),
     onHit: (e) => {
-      if (e.effect === 'none') return popups.spawn(e.position, fr.composite.soft, 'neutral');
       sound?.crash(e.crash, e.effect === 'broken', e.position);
       dust.spawn(e.position, e.effect === 'broken' ? 1 : 0.4);
       run.refresh();
       if (e.effect !== 'broken') return popups.spawn(e.position, fr.composite[e.effect], 'neutral', true);
-      const xp = rewardBreak(state, e.clean);
+      const { xp, eur } = rewardBreak(state, e.def, e.clean);
       hudBar.xpGain(xp);
-      popups.spawn(e.position, (e.clean ? fr.composite.clean : fr.composite.broken)(String(Math.round(xp))), 'good', true);
+      popups.spawn(e.position, (e.clean ? fr.composite.clean : fr.composite.broken)(String(Math.round(xp)), fr.eur0(eur)), 'good', true);
     },
   });
+  const debris = new Debris(renderer.scene);
+  renderer.aoHidden.push(...debris.objects);
+  const hammer = new Sledgehammer({
+    physics, player, input, items, breakage, debris, state,
+    onSwing: (k) => sound?.hammerSwing(k),
+    onStruck: (s) => {
+      if (s.kind === 'air') return;
+      sound?.hammerHit(s.kind === 'item' ? (s.item?.def.composite ? 'composite' : 'item') : s.kind, s.blow.charge, hammer.tier === 'hydraulic', s.point);
+      if (s.blow.perfect && s.item && s.breaks[0] && s.breaks[0].effect !== 'broken') popups.spawn(s.point, fr.hammer.perfect, 'good');
+      if (s.kind === 'ground' || hammer.tier === 'hydraulic') dust.spawn(s.point, 0.3 + 0.6 * s.blow.charge);
+    },
+    // Knocked into the right bin, it counts like a throw.
+    onKnock: (it) => run.onLetGo(it, true, player.position),
+  }, renderer.camera);
+  /** Hammer (T) and broom (R): one tool at a time, and nothing in hand. */
+  const useTool = (tool: 'broom' | 'hammer' | null) => {
+    if (tool && carry.heldItem) commands.dispatch({ type: 'release', playerId: LOCAL_PLAYER_ID });
+    if (broom.active !== (tool === 'broom') && broom.active) broom.toggle();
+    if (hammer.active !== (tool === 'hammer') && hammer.active) { hammer.toggle(); sound?.tool(); }
+    if (tool === 'broom' && !broom.active) broom.toggle();
+    if (tool === 'hammer' && !hammer.active) { hammer.toggle(); sound?.tool(); }
+  };
   conveyors.onTaken = (id) => { run.forget(id); breakage.forget(id); };
   robots.onTaken = (id) => run.forget(id);
   const marks = new Marks(renderer.scene, items);
@@ -332,7 +354,7 @@ async function bootstrap(): Promise<void> {
       breakage.beforeStep();
       physics.step();
       breakage.afterStep(dt);
-      if (breakage.busy || carry.heldItem?.def.composite) run.hold(dt);
+      if (breakage.busy || hammer.swing.busy || carry.heldItem?.def.composite) run.hold(dt);
       rescueFallen();
       sound?.fixedUpdate(dt);
       containers.fixedUpdate(dt);
@@ -352,19 +374,21 @@ async function bootstrap(): Promise<void> {
       else player.frameUpdate(0);
       physics.syncMeshes();
       player.applyToCamera(renderer.camera, alpha);
-      // Broom (R): put away whatever is held; no grabbing or moving bins while sweeping.
-      if (isPlaying && !layout.isActive && input.wasPressed('KeyR')) {
-        if (!broom.active) commands.dispatch({ type: 'release', playerId: LOCAL_PLAYER_ID });
-        broom.toggle();
+      // Broom (R), sledgehammer (T): no grabbing or moving bins with a tool out.
+      if (isPlaying && !layout.isActive) {
+        if (input.wasPressed('KeyR')) useTool(broom.active ? null : 'broom');
+        else if (input.wasPressed('KeyT')) useTool(hammer.active ? null : 'hammer');
       }
+      const tool = broom.active || hammer.active;
       // Reception first: while its card is open, the digits are its own.
       traffic.viewer.copy(renderer.camera.position);
       const deskPrompt = desk?.frameUpdate(isRunning ? frameDt : 0, isPlaying && state.phase === 'work' && !layout.isActive, renderer.camera) ?? null;
-      if (isPlaying && !broom.active) layout.frameUpdate(state.phase === 'work' && !carry.heldItem);
+      if (isPlaying && !tool) layout.frameUpdate(state.phase === 'work' && !carry.heldItem);
       else layout.cancel();
-      if (isPlaying && !layout.isActive && !broom.active) carry.frameUpdate(renderer.camera, frameDt);
-      else carry.aimed = null; // Nothing is aimed at with the broom out: no stale target.
+      if (isPlaying && !layout.isActive && !tool) carry.frameUpdate(renderer.camera, frameDt);
+      else carry.aimed = null; // Nothing is aimed at with a tool out: no stale target.
       broom.frameUpdate(renderer.camera, frameDt);
+      hammer.frameUpdate(renderer.camera, isRunning ? frameDt : 0, isPlaying);
       if (isRunning) {
         const recs = state.machines.filter((m) => m.kind === 'receiver');
         machineField.frameUpdate(frameDt, recs.length === 0 || recs.some((r) => conveyors.floorRunning(r.id)), recs.some((r) => r.overflow));
@@ -373,15 +397,16 @@ async function bootstrap(): Promise<void> {
       hands.update({
         held: carry.heldItem,
         broom: broom.grips(gripTop, gripLow) ? { top: gripTop, low: gripLow } : null,
+        hammer: hammer.grips(gripRight, gripLeft) ? { right: gripRight, left: gripLeft } : null,
       }, frameDt);
 
       const canUseOffice = isPlaying && state.phase === 'work' && !layout.isActive && nearOffice();
       hudBar.setPrompt(
         layout.isActive ? layoutPrompt()
           : canUseOffice ? fr.office.prompt : deskPrompt ? deskPrompt
-            : layout.aimed && !carry.aimed ? aimedPrompt() : null,
+            : layout.aimed && !carry.aimed ? aimedPrompt() : hammer.active && !hammer.target && hammer.learning ? fr.hammer.prompt : null,
       );
-      if (canUseOffice && (input.wasPressed('KeyE') || (input.wasButtonPressed(0) && !carry.heldItem))) session.openOffice();
+      if (canUseOffice && (input.wasPressed('KeyE') || (input.wasButtonPressed(0) && !carry.heldItem && !tool))) session.openOffice();
       // Tablet (bought): the office screen from anywhere.
       else if (isPlaying && state.phase === 'work' && !layout.isActive && state.upgrades.tablet > 0 && input.wasPressed('Tab')) session.openOffice();
       if (isPlaying && state.phase === 'work' && !layout.isActive) {
@@ -403,6 +428,7 @@ async function bootstrap(): Promise<void> {
       containers.frameUpdate();
       popups.update(renderer.camera, frameDt);
       dust.update(isRunning ? frameDt : 0);
+      debris.update(isRunning ? frameDt : 0);
       binField.frameUpdate(frameDt);
       // Sound: M mutes; windows open and close; the day's goal gets its stamp.
       if (input.wasPressed('KeyM') && sound) {
@@ -423,12 +449,14 @@ async function bootstrap(): Promise<void> {
       hudBar.updateProgress(state, run.current, run.comboLeft);
       hudBar.updateHelp(state, isPlaying ? frameDt : 0, () => (isPlaying ? takeTip(state, {
         heldKg: carry.heldItem?.def.massKg ?? 0, findNear: !!progress?.findInHand,
-        compositeNear: !!(carry.heldItem ?? carry.aimed)?.def.composite, items: items.count, wasteKg: wasteKg(), zoneKg: zoneKg(),
+        compositeNear: !!(carry.heldItem ?? carry.aimed ?? hammer.target)?.def.composite, items: items.count, wasteKg: wasteKg(), zoneKg: zoneKg(),
       }) : null));
       const mm = layout.movingMachine;
       hudBar.updateHotbar(state, mm?.isNew ? mm.kind : null);
-      reticle.updateGauge(isPlaying ? carry.throwChargeLevel : null);
-      reticle.update(carry.aimed?.def ?? null, carry.heldItem?.def ?? null, isPlaying);
+      const struck = hammer.target;
+      reticle.updateGauge(isPlaying ? carry.throwChargeLevel ?? hammer.swing.charge : null, hammer.swing.perfect);
+      reticle.update((carry.aimed ?? struck)?.def ?? null, carry.heldItem?.def ?? null, isPlaying,
+        hammer.active ? { tier: hammer.tier, damage: struck ? breakage.damageOf(struck.id) : 0, hint: hammer.learning } : null);
       renderer.setAtmosphere(state.clockMin, state.today.weather, frameDt);
       yard.update(frameDt, renderer.atmosphere);
       renderer.render();
@@ -458,7 +486,7 @@ async function bootstrap(): Promise<void> {
 
   if (import.meta.env.DEV) {
     (window as unknown as { __game: unknown }).__game = {
-      state, physics, player, input, renderer, items, carry, broom, hands, machineField, conveyors, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, billboard, sound, dust, hudBar, robots, progress, run, marks, showcase, untangler, breakage, dev, desk, loop,
+      state, physics, player, input, renderer, items, carry, broom, hammer, debris, hands, machineField, conveyors, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, billboard, sound, dust, hudBar, robots, progress, run, marks, showcase, untangler, breakage, dev, desk, loop,
     };
   }
 }

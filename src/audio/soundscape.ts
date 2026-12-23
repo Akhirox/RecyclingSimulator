@@ -124,6 +124,21 @@ export class Soundscape {
     this.v.crash(kind, burst, pos);
   }
 
+  /** The sledgehammer: down through the air, then on something. `k`: 0..1 how hard. */
+  hammerSwing(k: number): void {
+    this.v.swing(k);
+  }
+
+  hammerHit(on: 'item' | 'composite' | 'ground' | 'solid', k: number, piston: boolean, pos: Vec3): void {
+    this.v.hammer(on, k, pos);
+    if (piston) this.v.piston(pos);
+  }
+
+  /** Tool taken out or put away. */
+  tool(): void {
+    this.v.throw(0.15);
+  }
+
   scan(): void {
     this.v.scan();
   }

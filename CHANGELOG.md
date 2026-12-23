@@ -2,6 +2,25 @@
 
 ## [Non publié] — v0.1 en cours
 
+### La masse remplace le bloc de casse
+- **Bloc de casse supprimé**, avec sa zone interdite.
+- **Masse (touche T)**, possédée dès le début, tenue par les deux bras du robot. Clic gauche : frapper, maintenu pour enchaîner. Clic droit maintenu : grand coup chargé. Relâché au bon moment, c'est un coup parfait.
+- **Impact** : arrêt net, secousse de caméra, éclats aux couleurs de l'objet, étincelles sur le dur, sons en couches (sifflement, coup sourd, matière).
+- **Viseur** : losange violet quand un objet mixte est à portée, coups restants, barre de résistance. Les touches s'affichent pour les premiers coups.
+- **Boutique** : masse lourde (280 €) et masse hydraulique (1 100 €, onde de choc), chacune avec son modèle.
+- **Prime de démontage** : 0,40 € par kg pour chaque objet mixte cassé par le joueur.
+- **Mesuré** (4 essais par objet, première masse) : un coup pour le ventilateur, 2 pour la télé, la chaise et la fenêtre (1 s), 4 pour la machine à laver (2,2 s).
+- **Mesuré** (modèle, joueur moyen, 20 parties, jours 41 à 60) : 1 985 €/jour avec la ligne et 2 057 € avec les robots, contre 1 987 et 2 074 € avant les objets mixtes, et 1 644 et 1 628 € avec le bloc.
+
+### Décisions (masse)
+- Un lancer fort fissure encore, sans jamais casser : la masse reste l'outil.
+- Le grand coup est sur le clic droit, comme la charge du lancer ; le gauche maintenu enchaîne les coups simples.
+- La résistance se compte en coups de la première masse, plus en énergie par kilo.
+- Un objet ordinaire envoyé dans la bonne benne à la masse compte comme un lancer.
+- L'interphone passe sur la touche I : T sort la masse.
+- La prime n'est versée qu'au joueur, pas à une machine.
+- Dans le modèle, le joueur achète la masse lourde après la tablette, et casse d'abord ce que la ligne pourra finir de trier. Le premier robot arrive encore un peu plus tôt qu'avant les objets mixtes (jour 4,9 en moyenne contre 5,3) : la borne du test reste à 4.
+
 ### Accueil des clients à l'entrée
 - **Tout le monde s'arrête** : le pont-bascule est maintenant dans l'allée d'entrée, devant une barrière fermée. On parle au conducteur (E), puis on le laisse décharger (1), on le refuse (2), ou on facture l'écart (3) si le poids est suspect.
 - **Mini dialogue sans pause** : nom, chargement, poids, prix, état des quais. Six caractères de clients, avec leurs phrases, leur voix et leur patience.
@@ -35,7 +54,7 @@
 ### Objets mixtes et bloc de casse
 - **5 nouveaux objets** faits de plusieurs matières : machine à laver, vieux téléviseur, chaise de bureau, fenêtre vitrée, ventilateur. Trois variantes chacun, et trois états : entier, fissuré, presque cassé.
 - **À casser avant de trier** : lancés assez fort, ils éclatent en 2 ou 3 objets connus. Jetés entiers, c'est une erreur.
-- **Bloc de casse** près du quai 1 : les chocs y comptent triple.
+- **Bloc de casse** près du quai 1 : les chocs y comptent triple. *(Remplacé depuis par la masse.)*
 - **Retours** : bruits de verre, de tôle et de plastique, poussière, message, XP, bonus de « casse nette », défi « objets cassés », astuce.
 - **Mode dev (F2)** : bouton « Objets à casser ».
 - **Mesuré** (10 essais par cas, orientations au hasard) : à pleine charge sur le bloc, un seul lancer suffit pour quatre objets sur cinq ; la machine à laver en demande 1 à 4 à 3 m, 1 ou 2 à 5 m. À pleine charge au sol : 1 à 7 lancers, et la machine à laver n'y casse pas. Sans charge : presque jamais, et seulement après plusieurs lancers.

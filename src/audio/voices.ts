@@ -158,6 +158,38 @@ export class Voices {
     }
   }
 
+  /** The sledgehammer cuts the air. */
+  swing(k: number): void {
+    const s = this.start('sfx', 0.4);
+    if (!s) return;
+    this.burst(s.o, s.t, 0.16 + 0.05 * k, 0.16 + 0.22 * k, { type: 'bandpass', freq: 260, q: 1.4, freqEnd: 900 + 500 * k }, false, 0.07);
+  }
+
+  /** The sledgehammer lands: the weight behind the blow, then what it met. The item's own cracking is `crash`. */
+  hammer(on: 'item' | 'composite' | 'ground' | 'solid', k: number, pos: Vec3): void {
+    const s = this.start('sfx', 1.2, pos);
+    if (!s) return;
+    const { o, t } = s, a = 0.45 + 0.55 * k;
+    // The weight: a low thump, felt more than heard.
+    this.tone(o, t, 88, 0.16 + 0.08 * k, 0.6 * a, 'sine', 40);
+    this.burst(o, t, 0.05, 0.35 * a, { type: 'lowpass', freq: 900 });
+    if (on === 'ground') {
+      this.burst(o, t, 0.14, 0.35 * a, { type: 'bandpass', freq: 520, q: 0.8, freqEnd: 240 }, true);
+      this.ring(o, t, rnd(560, 620), [1, 2.41, 4.1], 0.22, 0.1 * a);
+    } else if (on === 'solid') {
+      this.ring(o, t, rnd(300, 340), [1, 2.32, 3.86, 5.9], 0.6, 0.17 * a);
+      this.burst(o, t, 0.03, 0.25 * a, { type: 'bandpass', freq: 2600, q: 1 });
+    } else if (on === 'item') this.ring(o, t, rnd(420, 480), [1, 2.4], 0.14, 0.08 * a);
+  }
+
+  /** The piston of the hydraulic hammer fires. */
+  piston(pos: Vec3): void {
+    const s = this.start('sfx', 0.6, pos);
+    if (!s) return;
+    this.tone(s.o, s.t, 130, 0.12, 0.3, 'triangle', 46);
+    this.burst(s.o, s.t + 0.05, 0.3, 0.12, { type: 'highpass', freq: 2600 }, false, 0.02);
+  }
+
   /** Something landing in a bin: the bin body booms a little. */
   binThud(pos: Vec3, massKg: number): void {
     const s = this.start('sfx', 1, pos);
