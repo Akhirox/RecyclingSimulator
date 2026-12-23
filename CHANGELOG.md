@@ -2,6 +2,25 @@
 
 ## [Non publié] — v0.1 en cours
 
+### Progression du robot, trouvailles, nouveau décor et nouveaux modèles
+- **Mon robot (touche C)** : chaque bon tri à la main donne de l'expérience, plus en série et de loin. Un niveau = un module à installer, parmi 9 : bras, jambes, pince grappe (plusieurs objets à la fois), paume magnétique, scanner (V)…
+- **Défis** sur toute la partie, **note du jour** (S à D) au bilan du soir, et **premiers pas** guidés en 8 étapes pour une nouvelle partie.
+- **Trouvailles** : 16 pièces rares cachées dans les chargements. E pour garder ; elles s'exposent dans une vitrine à côté du bureau et attirent des visiteurs.
+- **Contrats** sur plusieurs jours, dans l'ordinateur : livraison d'un métal, site propre, tri à la main.
+- **Événements du jour**, annoncés la veille (cours qui flambe, brocante, inspection…), et **météo**.
+- **Décor** : le soleil se déplace dans la journée, les lampadaires s'allument le soir, pluie, brume et nuages. Nouveau sol peint, hall de tri, silos, château d'eau, portique, végétation qui bouge au vent. L'écran titre montre la cour à l'heure dorée.
+- **Modèles** : les 34 objets, les véhicules (carrosseries et livrées variées, conducteurs), les bennes (le tas monte avec le remplissage), les machines, le robot trieur et les bras du joueur sont remodelés. L'acier est bleuté, l'aluminium clair, le cuivre orange.
+- **Debug (F3)** : niveau et série, +500 XP, faire apparaître une trouvaille, changer la météo.
+- **Mesuré** : tas de 150 objets, 780 appels de rendu contre 2 778 avant (1,38 million de triangles contre 1,05).
+- **Vérifié dans le navigateur** : trois journées complètes jouées en accéléré (18 clients, 401 objets triés) sans erreur ; 357 objets lancés par grappes de 4 ; sauvegarde rechargée à l'identique.
+
+### Décisions (progression et décor)
+- Les primes restent un complément : une série rapporte 2 à 10 € tous les 10 tris. Des valeurs plus hautes faisaient arriver la première ligne de tri au jour 5 au lieu de 7 à 10 dans le modèle économique.
+- Un contrat manqué ne coûte rien : il ajoute un objectif, pas une punition.
+- Les robots ne touchent pas aux trouvailles : c'est au joueur de les repérer.
+- La météo ne change que l'ambiance.
+- Les ventes, les clients servis et les journées réussies donnent aussi de l'expérience, pour qu'un centre automatisé fasse encore progresser le joueur.
+
 ### Trappes de débord : les robots après la ligne
 - **Nouveau : les trappes de débord du plateau de réception** (E sur le plateau). Quand la ligne est pleine, le plateau ne s'arrête plus : un détecteur fait sortir les **métaux** en trop par une trappe sur le côté, au sol, où les robots les prennent et les portent aux bennes. Le tout-venant continue vers la ligne. Les trappes s'ouvrent du côté où une borne de robot est posée.
 - **Mesuré dans le navigateur** (mesure refaite à lots identiques, la première comparait des lots de tailles différentes) : ligne complète et deux robots, plateau toujours chargé, 4 minutes, 3 tirages. Trappes fermées : 97, 107 et 95 objets traités. Trappes ouvertes : 180, 231 et 203. Le gain vient surtout du plateau qui ne s'arrête plus : les robots eux-mêmes portent 31 à 34 objets.
