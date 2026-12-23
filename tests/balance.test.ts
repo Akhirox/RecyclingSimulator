@@ -41,7 +41,7 @@ describe('balance model', () => {
   it('robots are another way to automate: the first comes about when the first line would, and nobody goes under', () => {
     const rs = [1, 2, 3, 4, 5].map((seed) => simulate({ profile: PROFILES.average, days: 30, seed, automation: 'robots' }));
     const first = median(rs.map((r) => r.firstBuy.robot1 ?? 99));
-    // Day 4 or 5: over 40 seeds the average is 4.7 without composite items, 4.5 with them (they are slower to sort).
+    // Day 4 or 5: over 20 seeds the average is 5.3 without composite items, 4.9 with them and the sledgehammer.
     expect(first).toBeGreaterThanOrEqual(4);
     expect(first).toBeLessThanOrEqual(15);
     for (const r of rs) {

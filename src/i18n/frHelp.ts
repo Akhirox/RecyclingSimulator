@@ -1,9 +1,6 @@
 import type { TipId } from '../data/tips';
-import type { ExcuseId } from '../data/weighing';
 
-const n = (v: number) => v.toLocaleString('fr-FR');
-
-/** Player-facing text of the tips, the logbook, the weighbridge checks, the reputation and the dev mode. Part of `fr`. */
+/** Player-facing text of the tips, the logbook, the reputation and the dev mode. Part of `fr`. */
 export const frHelp = {
   tips: {
     title: 'Astuce',
@@ -17,56 +14,34 @@ export const frHelp = {
       ['Le but de la journée', 'Des clients déposent leurs déchets. Tout doit être trié avant 19 h : les métaux dans la benne de leur couleur, le reste dans la fosse de la décharge.'],
       ['L\'argent', 'Les clients paient à l\'entrée. Les métaux triés se vendent au bureau, au cours du jour. La décharge, elle, coûte de l\'argent et pollue.'],
       ['Aller plus vite', 'Clic droit maintenu puis relâché : l\'objet est lancé. Les bons tris enchaînés font monter la série, donc l\'expérience.'],
-      ['Grandir', 'Le soir, la boutique propose des améliorations, des machines, puis des robots. La publicité amène plus de clients.'],
+      ['Grandir', 'Le soir, la boutique propose des améliorations, des machines, puis des robots trieurs. La publicité amène plus de clients.'],
     ] as [string, string][],
     names: {
       wrongBin: 'Une erreur de tri', composite: 'Un objet mixte', zoneFull: 'Quai saturé', broom: 'Le grand balai', heavy: 'Charge lourde', sellBin: 'Benne bien remplie',
       weighing: 'Pesée suspecte', reputation: 'Votre réputation', find: 'Un objet rare', dropoff: 'Benne déposée', machine: 'Poser une machine',
-      robot: 'Votre robot', impact: 'Pollution', closing: 'Bientôt 19 h', contracts: 'Les contrats', orders: 'Encore du temps ?', untidy: 'Des restes d\'hier',
+      robot: 'Votre robot trieur', gate: 'L\'accueil', intercom: 'L\'interphone', impact: 'Pollution', closing: 'Bientôt 19 h', contracts: 'Les contrats', orders: 'Encore du temps ?', untidy: 'Des restes d\'hier',
     } as Record<TipId, string>,
     text: {
       wrongBin: 'Un mauvais objet dans une benne fait baisser sa pureté, donc son prix de vente : 10 % d\'intrus, c\'est 20 % de moins. Le panneau de la benne affiche la pureté.',
-      composite: 'Machine à laver, télé, fenêtre… Ces objets mélangent plusieurs matières : jetés entiers, c\'est une erreur. Lancez-les fort sur le bloc de casse, près du quai, puis triez les morceaux.',
+      composite: 'Machine à laver, télé, fenêtre… Ces objets mélangent plusieurs matières : jetés entiers, c\'est une erreur. Touche T : sortez la masse et cassez-les, puis triez les morceaux. Clic droit maintenu puis relâché dès que la jauge est pleine : un coup parfait.',
       zoneFull: 'Tant que le quai est encombré, les clients attendent sur la route. Dégagez d\'abord le quai, vous finirez de trier ensuite.',
       broom: 'Trop d\'objets au sol ? Touche R : sortez le balai, puis poussez les tas avec le clic gauche maintenu.',
       heavy: 'Une charge lourde vous ralentit. Rapprochez-vous un peu et lancez-la : même lourde, elle vole sur quelques mètres.',
       sellBin: 'Une benne pleine refuse les objets. Vendez-la au bureau. Vendre beaucoup d\'un coup fait baisser le cours : étalez vos ventes.',
-      weighing: 'La balance trouve plus que le poids déclaré. Allez près du pont et jugez l\'excuse : pleut-il vraiment ? Une voiture transporte-t-elle de l\'outillage ? Combien sont-ils à bord ? Facturez les menteurs, laissez passer les autres.',
+      weighing: 'La balance trouve plus que le poids déclaré. Jugez l\'excuse : pleut-il vraiment ? Une voiture transporte-t-elle de l\'outillage ? Combien sont-ils à bord ? En cas de doute, posez une question. Facturez les menteurs, laissez passer les autres.',
+      gate: 'Chaque client s\'arrête sur la balance, à l\'entrée. Allez à sa portière : E pour lui parler, puis 1 pour le laisser décharger. Accueilli vite, il laisse parfois un pourboire. Sans réponse, il finit par entrer seul, et votre réputation baisse un peu.',
+      intercom: 'Touche I, de n\'importe où : vous répondez au client de l\'entrée sans vous déplacer. Puis 1, 2 ou 3, comme à la barrière.',
       reputation: 'Un site vidé le soir et des clients bien traités font monter votre réputation. Les droits d\'entrée suivent, et à 4 étoiles un client de plus vient chaque jour.',
       find: 'Objet rare ! Ne le jetez pas : touche E pour le garder. Il ira dans la vitrine, près du bureau, et attirera des visiteurs.',
       dropoff: 'Videz la benne posée sur l\'emplacement vert avant l\'heure affichée. En retard, le client paie de moins en moins.',
       machine: 'Une machine vous attend dans l\'inventaire. Touches 1 à 6 pour la sortir, molette pour la tourner, clic pour la poser. Commencez par le plateau de réception, sur le quai.',
-      robot: 'Votre robot travaille tout seul, sur tout le site. Touche E devant lui pour changer sa mission, G pour qu\'il vous suive ; ses préférences et ses améliorations sont au bureau, onglet Équipe.',
+      robot: 'Votre robot trieur travaille tout seul, sur tout le site. Touche E devant lui pour changer sa mission, G pour qu\'il vous suive ; ses préférences et ses améliorations sont au bureau, onglet Équipe.',
       impact: 'L\'impact monte à chaque kilo enfoui, et bien plus vite avec du métal. Au-delà du trait blanc, vous payez une amende chaque soir.',
       closing: 'Tout ce qui reste au sol à 19 h coûte des frais de stockage, et la journée est ratée. Le balai aide à finir vite.',
       contracts: 'Des clients proposent des contrats sur plusieurs jours : au bureau, onglet Contrats. Un contrat manqué ne coûte rien.',
       orders: 'Le site est vide ! Commandez un lot de ferraille au bureau pour gagner plus, ou fermez pour garder votre avance.',
       untidy: 'Les restes d\'hier occupent encore le quai. Débarrassez-les avant l\'arrivée des premiers clients.',
     } as Record<TipId, string>,
-  },
-  weighing: {
-    title: 'Pesée suspecte',
-    declared: 'Déclaré',
-    weighed: 'Pesé',
-    gap: 'Écart',
-    excuses: {
-      rain: '« La bâche a pris l\'eau, avec cette pluie… »',
-      people: '« C\'est qu\'on est venus à plusieurs ! »',
-      tools: '« C\'est mon outillage de chantier, je repars avec. »',
-      scale: '« Elle est déréglée, votre balance. »',
-    } as Record<ExcuseId, string>,
-    go: 'Allez au pont-bascule pour répondre',
-    keys: (eur: string) => `E : facturer ${eur} · G : laisser passer`,
-    toast: 'Pont-bascule : un poids ne colle pas',
-    bridge: { empty: '0 kg', declared: (kg: number) => `DÉCLARÉ ${n(kg)} kg`, weighed: (kg: number) => `PESÉ ${n(kg)} kg` },
-    results: {
-      billedCheat: (eur: string) => `Bien vu : il cachait des déchets. +${eur}`,
-      billedHonest: (eur: string) => `Il disait vrai… +${eur}, mais le client est furieux`,
-      trustedHonest: (eur: string) => `Client honnête, il laisse un pourboire. +${eur}`,
-      fooled: () => 'Il vous a eu : le chargement est plus gros qu\'annoncé',
-      left: () => 'Sans réponse, le client est passé',
-    } as Record<string, (eur: string) => string>,
-    auto: (t: string) => `Portique : ${t}`,
   },
   reputation: {
     name: 'Réputation',
@@ -87,7 +62,7 @@ export const frHelp = {
     weather: (w: string) => `Météo : ${w}`,
     event: (e: string) => `Événement : ${e}`,
     actions: {
-      endDay: 'Finir la journée', client: 'Faire venir un client', suspect: 'Client au poids suspect', lot: 'Tas à trier', find: 'Trouvaille', composites: 'Objets à casser',
+      endDay: 'Finir la journée', client: 'Faire venir un client', suspect: 'Client au poids suspect', queue: 'File de 4 clients', lot: 'Tas à trier', find: 'Trouvaille', composites: 'Objets à casser',
       clean: 'Vider le site', fillBins: 'Remplir les bennes', unlock: 'Tout débloquer', machines: 'Une machine de chaque', demo: 'Ligne de tri montée',
       robots: '3 robots au travail', level: '+1 niveau', modules: 'Tous les modules', tutorial: 'Refaire les premiers pas', tips: 'Revoir les astuces', restart: 'Nouvelle partie de test',
     },

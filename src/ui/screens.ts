@@ -259,10 +259,10 @@ export class Screens {
       const money = r.kind === 'order' ? `<span class="neg">${fr.planning.ordered(eur(r.price))}</span>`
         : r.kind === 'dropoff' ? `<span class="pos">${fr.planning.dropoffPays(eur(r.price))}</span>`
           : `<span class="pos">${fr.planning.clientPays(eur(r.price))}</span>`;
-      const live = r.status === 'queued' || r.status === 'unloading';
+      const live = r.status === 'queued' || r.status === 'gate' || r.status === 'unloading';
       const st = r.status === 'scheduled' ? fr.planning.scheduledShort
         : r.status === 'queued' ? (r.kind === 'dropoff' ? (noPad ? fr.planning.noPad : fr.planning.queued) : zoneFull ? fr.planning.zoneFull : fr.planning.queued)
-          : r.status === 'unloading' ? fr.planning.unloading : `✓ ${fr.planning.done}`;
+          : r.status === 'gate' ? fr.reception.atGate : r.status === 'unloading' ? fr.planning.unloading : `✓ ${fr.planning.done}`;
       const who = r.kind === 'order' ? fr.planning.order : fr.vehicles[r.vehicle];
       const edge = live ? 'var(--accent)' : r.status === 'done' ? 'var(--good)' : 'var(--line-2)';
       return `<div class="row-card plan ${r.status === 'done' ? 'done' : ''}" style="border-left-color:${edge}">

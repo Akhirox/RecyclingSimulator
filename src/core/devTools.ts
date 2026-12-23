@@ -78,6 +78,7 @@ export class DevTools {
       }
       case 'endDay': session.endDay(true); break;
       case 'client': session.debugClient(); break;
+      case 'queue': session.debugQueue(4); break;
       case 'suspect': session.debugSuspect(); break;
       case 'lot': dropPile(items, drawLot('encombrants', 250, state), WORLD.unloadingZone); break;
       case 'find': {

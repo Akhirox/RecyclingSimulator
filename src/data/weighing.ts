@@ -25,12 +25,6 @@ export const WEIGHING = {
   /** Supplement: hidden kg × the entry fee per kg × this, at least `minEur`. */
   billFactor: 1.3,
   minEur: 10,
-  /** The driver waits this long for an answer (s, real), then drives on. */
-  waitS: 35,
-  /** The player answers from this close to the bridge (m). */
-  reachM: 9,
-  /** Checking gantry (bought): it answers by itself after this long (s). */
-  gantryS: 2.5,
   /** Reputation: billed rightly, let an honest client pass, billed an honest client. */
   rep: { billCheat: 1, trustHonest: 3, billHonest: -6 },
   /** Tip of an honest client you believed (€), and XP for a right answer. */

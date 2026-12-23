@@ -1,38 +1,41 @@
-import { BREAKING, BREAK_BLOCK, type CompositeDef } from '../data/composites';
+import { BREAKING, type CompositeDef } from '../data/composites';
 import { ITEMS, type ItemDef } from '../data/items';
 import { XP } from '../data/progress';
 import type { GameState, MaterialMass } from '../state/gameState';
 import { emptyMass } from '../state/gameState';
-import type { Rect } from './layout';
 import { addXp, bumpStat } from './progress';
 
 /** Composite items (GDD § 5.6): what a hit does to them, what they are made of. Pure. */
 
-/**
- * Damage of a hit that changed the item's speed by `dv` (m/s): its energy per kg (J/kg) above that
- * of its softest harmful hit. Per kg, so that light and heavy items follow the same rule.
- */
-export function hitDamage(def: CompositeDef, dv: number, onBlock: boolean): number {
-  const over = Math.max(0, dv * dv - def.minDv ** 2) / 2;
-  return over * (onBlock ? BREAKING.blockFactor : 1);
-}
-
 export interface HitResult {
-  /** Total damage (J/kg) after the hit. */
+  /** Total damage (in blows) after the hit. */
   damage: number;
   /** none: too soft. cracked / nearly: still in one piece. broken: it bursts. */
   effect: 'none' | 'cracked' | 'nearly' | 'broken';
-  /** Broken by its very first hit. */
+  /** Broken neatly: by its very first hit, or by a perfect one. */
   clean: boolean;
 }
 
-/** A composite that has already taken `damage` is hit. */
-export function hitComposite(def: ItemDef, damage: number, dv: number, onBlock: boolean): HitResult {
-  const c = def.composite, d = c ? hitDamage(c, dv, onBlock) : 0;
-  if (!c || d <= 0) return { damage, effect: 'none', clean: false };
-  const total = damage + d, tough = c.toughness;
-  if (total >= tough) return { damage: tough, effect: 'broken', clean: damage === 0 };
-  return { damage: total, effect: 1 - total / tough < BREAKING.nearlyShare ? 'nearly' : 'cracked', clean: false };
+/** A composite that has already taken `damage` gets a blow of the sledgehammer of this power (in blows). */
+export function hammerComposite(def: ItemDef, damage: number, power: number, perfect = false): HitResult {
+  const c = def.composite;
+  if (!c || power <= 0) return { damage, effect: 'none', clean: false };
+  const total = damage + power;
+  // (Half a percent of tolerance: three thirds make a whole.)
+  if (total >= c.toughness * 0.995) return { damage: c.toughness, effect: 'broken', clean: damage === 0 || perfect };
+  return { damage: total, effect: crackOf(c, total), clean: false };
+}
+
+function crackOf(c: CompositeDef, damage: number): 'cracked' | 'nearly' {
+  return 1 - damage / c.toughness < BREAKING.nearlyShare ? 'nearly' : 'cracked';
+}
+
+/** Thrown by the player, its speed changed by `dv` (m/s) as it hit something: it may crack, it never bursts. */
+export function throwComposite(def: ItemDef, damage: number, dv: number): HitResult {
+  const c = def.composite, none: HitResult = { damage, effect: 'none', clean: false };
+  if (!c || dv <= c.minDv) return none;
+  const total = Math.min(c.toughness * BREAKING.throwMaxShare, damage + BREAKING.throwDamage * ((dv / c.minDv) ** 2 - 1));
+  return total > damage ? { damage: total, effect: crackOf(c, total), clean: false } : none;
 }
 
 /** Mass (kg) of each material in a composite: that of its pieces, brought to its own mass. */
@@ -48,14 +51,11 @@ export function compositesAllowed(state: GameState): boolean {
   return state.day > 1 || state.finds.loads >= BREAKING.firstLoadsWithout;
 }
 
-/** The player broke one: experience and counter. Returns the XP given. */
-export function rewardBreak(state: GameState, clean: boolean): number {
+/** The player broke one with the hammer: experience, counter and dismantling premium. Returns what was given. */
+export function rewardBreak(state: GameState, def: ItemDef, clean: boolean): { xp: number; eur: number } {
   bumpStat(state, 'broken', 1);
-  return addXp(state, XP.breakItem + (clean ? XP.cleanBreak : 0));
-}
-
-/** Ground kept clear around the breaking block: nothing is built there, no robot drives there. */
-export function breakBlockRect(margin = BREAK_BLOCK.margin): Rect {
-  const b = BREAK_BLOCK;
-  return { x0: b.x - b.w / 2 - margin, z0: b.z - b.d / 2 - margin, x1: b.x + b.w / 2 + margin, z1: b.z + b.d / 2 + margin };
+  const eur = Math.round(def.massKg * BREAKING.premiumPerKg);
+  state.money += eur;
+  state.ledger.bonuses += eur;
+  return { xp: addXp(state, XP.breakItem + (clean ? XP.cleanBreak : 0)), eur };
 }
