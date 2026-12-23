@@ -170,29 +170,27 @@ export class Voices {
 
   // --- Player ------------------------------------------------------------------------------------------------
 
-  /** Robot step: a padded metal foot and a short servo. */
+  /** Robot step: a rubber pad on concrete, barely there (it plays all day long); a heavy load makes it duller. */
   footstep(heavy: number): void {
     const s = this.start('sfx', 0.3);
     if (!s) return;
-    const a = 0.1 + 0.15 * heavy;
-    this.tone(s.o, s.t, rnd(62, 72), 0.09, 0.5 * a);
-    this.burst(s.o, s.t, 0.03, 0.18 * a, { type: 'bandpass', freq: rnd(2600, 3400), q: 2 });
-    this.tone(s.o, s.t + 0.02, rnd(380, 440), 0.07, 0.025, 'sawtooth', 560);
+    const a = rnd(0.028, 0.04) + 0.09 * heavy;
+    this.burst(s.o, s.t, rnd(0.05, 0.07), a, { type: 'lowpass', freq: rnd(260, 420), q: 0.5 });
+    if (heavy > 0.3) this.tone(s.o, s.t, rnd(58, 68), 0.09, 0.3 * a);
   }
 
   grab(): void {
     const s = this.start('sfx', 0.3);
     if (!s) return;
-    this.tone(s.o, s.t, 420, 0.12, 0.05, 'sawtooth', 900);
-    this.burst(s.o, s.t + 0.1, 0.025, 0.25, { type: 'bandpass', freq: 4200, q: 2 });
-    this.tone(s.o, s.t + 0.1, 1900, 0.05, 0.06, 'square');
+    const k = rnd(0.9, 1.1);
+    this.burst(s.o, s.t, 0.03, 0.14, { type: 'bandpass', freq: 1500 * k, q: 1.2 });
+    this.tone(s.o, s.t, 210 * k, 0.07, 0.07, 'triangle', 300 * k);
   }
 
   release(): void {
     const s = this.start('sfx', 0.2);
     if (!s) return;
-    this.burst(s.o, s.t, 0.02, 0.18, { type: 'bandpass', freq: 3600, q: 2 });
-    this.tone(s.o, s.t, 700, 0.08, 0.03, 'sawtooth', 380);
+    this.burst(s.o, s.t, 0.03, 0.08, { type: 'bandpass', freq: rnd(1100, 1500), q: 1.2 });
   }
 
   throw(charge: number): void {
@@ -227,16 +225,16 @@ export class Voices {
     if (!s) return;
     const lp = this.e.ctx!.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.value = 2500;
+    lp.frequency.value = 1500;
     lp.connect(s.o);
     const g = this.e.ctx!.createGain();
     g.gain.setValueAtTime(0.0001, s.t);
-    g.gain.linearRampToValueAtTime(0.16, s.t + 0.01);
-    g.gain.setValueAtTime(0.16, s.t + 0.2);
+    g.gain.linearRampToValueAtTime(0.07, s.t + 0.02);
+    g.gain.setValueAtTime(0.07, s.t + 0.18);
     g.gain.linearRampToValueAtTime(0.0001, s.t + 0.22);
     const o = this.e.ctx!.createOscillator();
     o.type = 'square';
-    o.frequency.value = 1150;
+    o.frequency.value = 880;
     o.connect(g).connect(lp);
     o.start(s.t);
     o.stop(s.t + 0.25);
@@ -406,7 +404,7 @@ export class Voices {
       lp.type = 'lowpass';
       lp.frequency.value = 160;
       const og = ctx.createGain();
-      og.gain.value = 0.18;
+      og.gain.value = 0.1;
       o.connect(lp).connect(og).connect(out);
       const n = this.e.noise(false, true);
       const bp = ctx.createBiquadFilter();
@@ -439,7 +437,7 @@ export class Voices {
       lfo.type = 'square';
       lfo.frequency.value = 2.9;
       const lg = ctx.createGain();
-      lg.gain.value = 0.09;
+      lg.gain.value = 0.045;
       lfo.connect(lg).connect(g.gain);
       n.connect(bp).connect(g).connect(out);
       return [n, lfo];
@@ -536,9 +534,9 @@ export class Voices {
       ng.gain.value = 0.04;
       n.connect(bp).connect(ng).connect(out);
       params.speed = (v, t) => {
-        o.frequency.setTargetAtTime(220 + 380 * v, t, 0.08);
-        g.gain.setTargetAtTime(0.015 + 0.05 * v, t, 0.08);
-        ng.gain.setTargetAtTime(0.01 + 0.05 * v, t, 0.08);
+        o.frequency.setTargetAtTime(150 + 130 * v, t, 0.08);
+        g.gain.setTargetAtTime(0.004 + 0.02 * v, t, 0.08);
+        ng.gain.setTargetAtTime(0.006 + 0.035 * v, t, 0.08);
       };
       return [o, n];
     });
@@ -548,8 +546,8 @@ export class Voices {
   servo(pos: Vec3, up: boolean): void {
     const s = this.start('sfx', 0.7, pos);
     if (!s) return;
-    this.tone(s.o, s.t, up ? 300 : 520, 0.45, 0.05, 'sawtooth', up ? 520 : 300, 0.05);
-    this.burst(s.o, s.t + 0.42, 0.03, 0.18, { type: 'bandpass', freq: 2600, q: 2 });
+    this.tone(s.o, s.t, up ? 220 : 320, 0.4, 0.03, 'triangle', up ? 320 : 220, 0.05);
+    this.burst(s.o, s.t + 0.38, 0.03, 0.08, { type: 'bandpass', freq: 2600, q: 2 });
   }
 
   /** Throw charge: a servo winding up. */
@@ -562,9 +560,9 @@ export class Voices {
       lp.type = 'lowpass';
       lp.frequency.value = 900;
       const g = ctx.createGain();
-      g.gain.value = 0.06;
+      g.gain.value = 0.035;
       o.connect(lp).connect(g).connect(out);
-      params.pitch = (v, t) => o.frequency.setTargetAtTime(180 + 420 * v, t, 0.03);
+      params.pitch = (v, t) => o.frequency.setTargetAtTime(110 + 210 * v, t, 0.03);
       return [o];
     });
   }

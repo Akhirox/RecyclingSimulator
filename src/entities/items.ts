@@ -21,9 +21,13 @@ export interface Item {
 interface Template {
   colliders: { shape: PartShape; pos: THREE.Vector3; rot: THREE.Quaternion; volume: number }[];
   totalVolume: number;
+  /** Radius of a sphere around the whole item. */
+  radius: number;
 }
 
 const DEG = Math.PI / 180;
+const _at = new THREE.Vector3(), _t = new THREE.Vector3();
+const _rot = new THREE.Quaternion(), _q = new THREE.Quaternion();
 
 /** Spawns and tracks items. Colliders come from the parts in `data/items.ts`, meshes from `itemModels.ts`. */
 export class ItemManager {
@@ -76,6 +80,29 @@ export class ItemManager {
     }
     this.items.set(item.id, item);
     return item;
+  }
+
+  /** Whether an item put there would be inside another one. */
+  overlaps(defId: ItemId, pos: { x: number; y: number; z: number }, rot: THREE.Quaternion): boolean {
+    const R = this.physics.rapier, tpl = this.template(ITEMS[defId]);
+    const mine = tpl.colliders.map((c) => ({
+      shape: colliderDesc(R, c.shape).shape,
+      p: c.pos.clone().applyQuaternion(rot).add(_at.set(pos.x, pos.y, pos.z)),
+      q: rot.clone().multiply(c.rot),
+    }));
+    for (const it of this.items.values()) {
+      const t = it.body.translation(), reach = tpl.radius + this.template(it.def).radius;
+      if ((t.x - pos.x) ** 2 + (t.y - pos.y) ** 2 + (t.z - pos.z) ** 2 > reach * reach) continue;
+      const o = it.body.rotation();
+      _rot.set(o.x, o.y, o.z, o.w);
+      for (const c of this.template(it.def).colliders) {
+        const p = _at.copy(c.pos).applyQuaternion(_rot).add(_t.set(t.x, t.y, t.z));
+        const q = _q.copy(_rot).multiply(c.rot);
+        const shape = colliderDesc(R, c.shape).shape;
+        if (mine.some((m) => m.shape.intersectsShape(m.p, m.q, shape, p, q))) return true;
+      }
+    }
+    return false;
   }
 
   /** A copy of an item's model alone, not in the world (display case, pictures). */
@@ -140,7 +167,7 @@ export class ItemManager {
         rot: new THREE.Quaternion().setFromEuler(eulerDeg(part.rotDeg)),
       });
     }
-    tpl = { colliders, totalVolume };
+    tpl = { colliders, totalVolume, radius: Math.max(...colliders.map((c) => c.pos.length() + shapeRadius(c.shape))) };
     this.templates.set(def.id, tpl);
     return tpl;
   }
@@ -159,6 +186,15 @@ function colliderDesc(R: typeof RAPIER, s: PartShape): RAPIER.ColliderDesc {
     case 'cylinder': return R.ColliderDesc.cylinder(s.h / 2, s.r);
     case 'torus': return R.ColliderDesc.cylinder(s.tube, s.r + s.tube);
     case 'blob': return R.ColliderDesc.cuboid(s.rx * 0.85, s.ry * 0.85, s.rz * 0.85);
+  }
+}
+
+function shapeRadius(s: PartShape): number {
+  switch (s.kind) {
+    case 'box': return Math.hypot(s.w, s.h, s.d) / 2;
+    case 'cylinder': return Math.hypot(s.r, s.h / 2);
+    case 'torus': return Math.hypot(s.r + s.tube, s.tube);
+    case 'blob': return Math.hypot(s.rx, s.ry, s.rz);
   }
 }
 

@@ -108,7 +108,7 @@ kbd.mouse { background: linear-gradient(#ffe08a, var(--accent)); box-shadow: 0 3
   75% { opacity: 1; } 100% { opacity: 0; transform: translateY(26px); } }
 
 /* Big centered stamp (day's goal) */
-.banner { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%) rotate(-3deg); padding: 14px 40px 18px; text-align: center;
+.banner { position: absolute; left: 50%; top: 30%; width: max-content; max-width: 86vw; transform: translate(-50%, -50%) rotate(-3deg); padding: 14px 40px 18px; text-align: center;
   background: var(--panel); border: 3px solid var(--good); clip-path: var(--chamfer); animation: banner-in 0.45s cubic-bezier(.2,1.6,.4,1);
   transition: opacity 0.5s, transform 0.5s; pointer-events: none; }
 .banner .stripe { height: 8px; margin: -14px -40px 12px; background: repeating-linear-gradient(-45deg, var(--good) 0 14px, #0d1a0c 14px 28px); }
@@ -399,13 +399,13 @@ kbd.mouse { background: linear-gradient(#ffe08a, var(--accent)); box-shadow: 0 3
 .hud-guide .body { padding: 9px 12px 0; font-size: 15px; line-height: 1.35; font-weight: 600; }
 .hud-guide .keys { margin-top: 8px; font-size: 13.5px; }
 
-.banner.level { border-color: var(--accent); }
-.banner.level .stripe { background: var(--hazard); }
-.banner.level .t { color: #ffd257; }
-.banner.find { border-color: var(--c); }
-.banner.find .stripe { background: var(--c); }
-.banner.find .t { color: var(--c); }
-.banner.find .s, .banner.level .s { color: var(--text); }
+.banner.k-level { border-color: var(--accent); }
+.banner.k-level .stripe { background: var(--hazard); }
+.banner.k-level .t { color: #ffd257; }
+.banner.k-find { border-color: var(--c); }
+.banner.k-find .stripe { background: var(--c); }
+.banner.k-find .t { color: var(--c); }
+.banner.k-find .s, .banner.k-level .s { color: var(--text); }
 
 .pips { display: flex; gap: 4px; margin-top: 5px; }
 .pips i { width: 18px; height: 6px; background: rgba(255,255,255,0.14); transform: skewX(-20deg); }

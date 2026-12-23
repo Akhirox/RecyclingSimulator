@@ -212,7 +212,7 @@ export class HudBar {
   banner(title: string, sub: string, kind: 'goal' | 'level' | 'find' = 'goal', color?: string): void {
     this.root.querySelectorAll('.banner').forEach((x) => x.remove());
     const b = document.createElement('div');
-    b.className = `banner ${kind}`;
+    b.className = `banner k-${kind}`;
     if (color) b.style.setProperty('--c', color);
     b.innerHTML = `<div class="stripe"></div><div class="t">${esc(title)}</div><div class="s">${esc(sub)}</div>`;
     this.root.appendChild(b);

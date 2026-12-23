@@ -11,6 +11,7 @@ import type { DayEventId } from '../data/dayEvents';
 import type { FindId } from '../data/finds';
 import { CONTRACTS, type ContractKind } from '../data/contracts';
 import { TUTORIAL, type SkillId, type StatId } from '../data/progress';
+import { convertOldXp } from '../systems/progress';
 import type { RobotPost, RobotUpgradeId, TeamMode, TeamPriority } from '../data/team';
 
 /**
@@ -167,13 +168,15 @@ export interface PlayerProgress {
   skills: Partial<Record<SkillId, number>>;
   stats: Record<StatId, number>;
   milestones: string[];
+  /** Version of the level curve `xp` counts on. */
+  curve: number;
   /** Guided first steps: index of the current one (the number of steps once done). */
   tutorial: number;
 }
 
 export function newProgress(): PlayerProgress {
   return {
-    xp: 0, skills: {}, milestones: [], tutorial: 0,
+    xp: 0, skills: {}, milestones: [], curve: 2, tutorial: 0,
     stats: {
       sorted: 0, sortedKg: 0, wasteSorted: 0, bestCombo: 0, bestThrow: 0, soldEur: 0, cleanDays: 0, bestStreak: 0,
       clients: 0, finds: 0, contracts: 0, perfectDays: 0,
@@ -399,6 +402,11 @@ export function deserializeState(json: string): GameState {
   } as GameState;
   // A save from before the guided first steps: that player already knows how to play.
   if (!data.player) state.player.tutorial = TUTORIAL.steps.length;
+  // The level curve got steeper: the player keeps the level they reached.
+  if (data.player && data.player.curve !== 2) {
+    state.player.xp = convertOldXp(data.player.xp);
+    state.player.curve = 2;
+  }
   // No sales history in that save: a starter's figures, so that the first contracts are not trivial.
   if (!data.soldKg) for (const m of MATERIAL_IDS) state.soldKg[m] = CONTRACTS.deliver.startKgPerDay[m] * Math.max(0, state.day - 1);
   return state;

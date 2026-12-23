@@ -41,6 +41,8 @@ interface Vehicle {
   items: ItemId[];
   t: number;
   dumpTimer: number;
+  /** Times in a row the next item found no free place. */
+  dumpTries: number;
   /** Called once the load is fully dumped (the vehicle then leaves). */
   onDone: (() => void) | null;
   /** Unloading dock it dumps on. */
@@ -93,7 +95,7 @@ export class Traffic {
   }
 
   private vehicle(id: string, kind: VehicleKind, model: VehicleModel, state: VState): Vehicle {
-    return { id, n: ++this.seq, kind, model, state, path: null, items: [], t: 0, dumpTimer: 0, onDone: null, dock: 0, dyn: null };
+    return { id, n: ++this.seq, kind, model, state, path: null, items: [], t: 0, dumpTimer: 0, dumpTries: 0, onDone: null, dock: 0, dyn: null };
   }
 
   /** Whether the road is clear from the queue to unloading dock `dock`, or to pad `pad` if `dock` is null. */
@@ -343,8 +345,11 @@ export class Traffic {
         case 'dumping': {
           v.dumpTimer -= dt;
           while (v.dumpTimer <= 0 && v.items.length > 0) {
+            // The way out is taken: the load waits a little.
+            if (!this.spawnOne(v, v.items[v.items.length - 1])) { v.dumpTimer += t.dumpRetryS; break; }
+            v.items.pop();
+            v.dumpTries = 0;
             v.dumpTimer += t.kinds[v.kind].dumpIntervalS;
-            this.spawnOne(v, v.items.pop()!);
           }
           if (v.items.length === 0) this.setState(v, 'closing');
           break;
@@ -515,17 +520,27 @@ export class Traffic {
     if (v.model.hatch) v.model.hatch.rotation.x = THREE.MathUtils.degToRad(t.hatchAngleDeg) * e;
   }
 
-  private spawnOne(v: Vehicle, id: ItemId): void {
+  /** Pushes one item out, unless it would appear inside another one. */
+  private spawnOne(v: Vehicle, id: ItemId): boolean {
     const T = WORLD.traffic, k = T.kinds[v.kind];
     const o = v.model.root.position;
     const rear = o.z - k.length / 2;
-    const x = o.x + (Math.random() - 0.5) * (k.width - 0.6);
-    const y = k.dumpY + Math.random() * 0.6;
-    const z = rear - T.dumpBack[0] - Math.random() * T.dumpBack[1];
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 6.3, Math.random() * 6.3, Math.random() * 6.3));
-    const item = this.items.spawn(id, { x, y, z }, q);
+    const p = { x: 0, y: 0, z: 0 }, q = new THREE.Quaternion(), e = new THREE.Euler();
+    let free = false;
+    for (let i = 0; i < T.dumpPlaces && !free; i++) {
+      p.x = o.x + (Math.random() - 0.5) * (k.width - 0.6);
+      p.y = k.dumpY + Math.random() * 0.6;
+      p.z = rear - T.dumpBack[0] - Math.random() * T.dumpBack[1];
+      q.setFromEuler(e.set(Math.random() * 6.3, Math.random() * 6.3, Math.random() * 6.3));
+      free = !this.items.overlaps(id, p, q);
+    }
+    // After a while it goes out anyway, a bit higher: a full floor must not hold the vehicle.
+    if (!free && ++v.dumpTries < T.dumpMaxTries) return false;
+    if (!free) p.y += 0.8;
+    const item = this.items.spawn(id, p, q);
     item.body.setLinvel({ x: (Math.random() - 0.5) * 2.5, y: 0.5 + Math.random(), z: -T.dumpPush[0] - Math.random() * T.dumpPush[1] }, true);
     item.body.setAngvel({ x: (Math.random() - 0.5) * 4, y: (Math.random() - 0.5) * 4, z: (Math.random() - 0.5) * 4 }, true);
+    return true;
   }
 
   private removeFromQueue(id: string): void {

@@ -141,6 +141,8 @@ export const WORLD = {
     /** Radius of the reversing quarter turn onto the unloading zone's bay. */
     zoneTurnR: 5,
     /** Where the load leaves the vehicle, behind its rear (m, min and spread), and how fast it is pushed out (m/s): far enough that it lands on the zone, not on its edge. */
+    /** Places tried for each item, wait before trying again (s), and tries before it goes out anyway. */
+    dumpPlaces: 6, dumpRetryS: 0.06, dumpMaxTries: 12,
     dumpBack: [1, 0.5], dumpPush: [2.5, 2.5],
     /** Gap between the vehicle's rear and the back edge (+Z) of the unloading zone. */
     stopGap: 0.6,

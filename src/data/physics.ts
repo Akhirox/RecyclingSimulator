@@ -20,3 +20,22 @@ export const PHYSICS = {
   maxItemSpeed: 29,
   maxItemSpin: 25,
 };
+
+/** Items stuck into each other are taken apart (entities/untangle.ts). */
+export const UNTANGLE = {
+  /** Deeper than this (m) for this long (s): stuck. */
+  minDepthM: 0.025,
+  confirmS: 0.2,
+  /** Apart once this far from each other (m). */
+  clearM: 0.004,
+  /** Items looked at per physics step, and pairs taken apart at once. */
+  perStep: 12,
+  maxPairs: 6,
+  /** The lighter one eases up and sideways (m/s), reaching that speed at this rate (1/s). */
+  upSpeed: 0.9,
+  sideSpeed: 0.7,
+  easeRate: 12,
+  /** Collides again anyway after this (s), and is left alone for this long (s). */
+  giveUpS: 1.5,
+  restS: 1,
+};

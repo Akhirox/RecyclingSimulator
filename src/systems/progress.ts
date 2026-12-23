@@ -7,7 +7,21 @@ import type { MaterialId } from '../data/materials';
 
 /** XP to go from `level` to the next. */
 export function xpForLevel(level: number): number {
-  return Math.round(XP.first * Math.pow(XP.growth, level - 1));
+  return Math.round((XP.first * Math.pow(level, XP.power)) / 10) * 10;
+}
+
+/** XP that gives, on today's curve, the level (and the way to the next) that `xp` gave on the first one. */
+export function convertOldXp(xp: number): number {
+  const C = XP.oldCurve;
+  let level = 1, left = xp, need = C.first;
+  while (left >= need) {
+    left -= need;
+    level++;
+    need = Math.round(C.first * Math.pow(C.growth, level - 1));
+  }
+  let out = (left / need) * xpForLevel(level);
+  for (let l = 1; l < level; l++) out += xpForLevel(l);
+  return Math.floor(out);
 }
 
 export interface LevelInfo {

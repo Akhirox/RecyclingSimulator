@@ -12,6 +12,7 @@ import { buildYard } from './entities/yard';
 import { ItemManager } from './entities/items';
 import { ContainerSystem } from './entities/containers';
 import { Traffic } from './entities/traffic';
+import { Untangler } from './entities/untangle';
 import { OfficePc } from './entities/officePc';
 import { BinField } from './entities/bins';
 import { LayoutTool } from './player/layoutTool';
@@ -71,6 +72,7 @@ async function bootstrap(): Promise<void> {
   const items = new ItemManager(renderer.scene, physics);
   const player = new FpsController(physics, input);
   const carry = new CarrySystem(physics, items, player, input, commands);
+  const untangler = new Untangler(physics, items, carry.isHeld);
   const binField = new BinField(renderer.scene, physics, state);
   const containers = new ContainerSystem(renderer.scene, items, carry, state, events, binField);
   const shelter = new Shelter(renderer.scene, physics);
@@ -284,6 +286,7 @@ async function bootstrap(): Promise<void> {
       broom.fixedUpdate(dt);
       conveyors.fixedUpdate(dt);
       robots.fixedUpdate(dt);
+      untangler.fixedUpdate(dt);
       physics.step();
       rescueFallen();
       sound?.fixedUpdate(dt);
@@ -394,7 +397,7 @@ async function bootstrap(): Promise<void> {
 
   if (import.meta.env.DEV) {
     (window as unknown as { __game: unknown }).__game = {
-      state, physics, player, input, renderer, items, carry, broom, hands, machineField, conveyors, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, shelter, billboard, sound, dust, hudBar, robots, progress, run, marks, showcase,
+      state, physics, player, input, renderer, items, carry, broom, hands, machineField, conveyors, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, shelter, billboard, sound, dust, hudBar, robots, progress, run, marks, showcase, untangler,
     };
   }
 }

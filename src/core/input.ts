@@ -1,3 +1,5 @@
+import { MouseFilter } from './mouseFilter';
+
 /**
  * Keyboard + mouse input. Keys are tracked by `KeyboardEvent.code` (physical position),
  * so ZQSD on AZERTY and WASD on QWERTY both map to KeyW/KeyA/KeyS/KeyD.
@@ -11,6 +13,7 @@ export class Input {
   private wheel = 0;
   private mouseDx = 0;
   private mouseDy = 0;
+  readonly mouse = new MouseFilter();
   private locked = false;
   private lockListeners: ((locked: boolean) => void)[] = [];
   /** When the pointer was last freed (ms): the Échap that frees it must not also resume. */
@@ -28,8 +31,9 @@ export class Input {
 
     document.addEventListener('mousemove', (e) => {
       if (!this.locked) return;
-      this.mouseDx += e.movementX;
-      this.mouseDy += e.movementY;
+      const m = this.mouse.push(e.movementX, e.movementY, e.timeStamp);
+      this.mouseDx += m.dx;
+      this.mouseDy += m.dy;
     });
 
     document.addEventListener('mousedown', (e) => {
@@ -47,6 +51,8 @@ export class Input {
 
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === this.element;
+      this.mouse.reset();
+      this.mouseDx = this.mouseDy = 0;
       if (!this.locked) {
         this.unlockedAt = performance.now();
         this.down.clear();

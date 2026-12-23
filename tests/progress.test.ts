@@ -24,6 +24,17 @@ describe('levels and modules', () => {
     expect(levelInfo(xpForLevel(1) + xpForLevel(2) - 1).level).toBe(2);
   });
 
+  it('keeps the level of a save made on the first, faster curve', () => {
+    const s = game();
+    // Level 8 took 1291 XP then.
+    s.player.xp = 1292;
+    const raw = JSON.parse(serializeState(s));
+    delete raw.player.curve;
+    const back = deserializeState(JSON.stringify(raw));
+    expect(levelInfo(back.player.xp).level).toBe(8);
+    expect(deserializeState(serializeState(back)).player.xp).toBe(back.player.xp);
+  });
+
   it('gives one module per level, within the limits of each module', () => {
     const s = game();
     expect(installSkill(s, 'arms')).toBe(false);

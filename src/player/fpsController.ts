@@ -32,6 +32,8 @@ export class FpsController {
   private readonly currPos = new THREE.Vector3();
   private jumpBuffer = 0;
   private coyote = 0;
+  /** Sudden height changes (a step, an item walked on) reach the eyes smoothly: what is left to catch up (m). */
+  private stepLag = 0;
   /** Offset from capsule center to the eyes. */
   private readonly eyeOffset = PLAYER.eyeHeight - (PLAYER.capsuleHalfHeight + PLAYER.capsuleRadius);
 
@@ -139,6 +141,11 @@ export class FpsController {
     if (this.grounded && this.velocity.y < 0) this.velocity.y = 0;
     if (this.velocity.y > 0 && m.y < desired.y * 0.5) this.velocity.y = 0;
 
+    // Climbing a step moves the body at once; the eyes follow.
+    const climb = m.y - Math.max(0, desired.y);
+    if (this.grounded && Math.abs(climb) > PLAYER.stepSmoothFrom) this.stepLag = THREE.MathUtils.clamp(this.stepLag - climb, -PLAYER.autostepHeight, PLAYER.autostepHeight);
+    this.stepLag *= Math.exp(-PLAYER.stepSmoothRate * dt);
+
     this.prevPos.copy(this.currPos);
     this.currPos.set(this.currPos.x + m.x, this.currPos.y + m.y, this.currPos.z + m.z);
     this.body.setNextKinematicTranslation(this.currPos);
@@ -147,7 +154,7 @@ export class FpsController {
   /** Places the camera, interpolated between the last two fixed steps. */
   applyToCamera(camera: THREE.Camera, alpha: number): void {
     camera.position.lerpVectors(this.prevPos, this.currPos, alpha);
-    camera.position.y += this.eyeOffset;
+    camera.position.y += this.eyeOffset + this.stepLag;
     camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
   }
 
@@ -160,6 +167,7 @@ export class FpsController {
     this.currPos.set(x, y + PLAYER.capsuleHalfHeight + PLAYER.capsuleRadius, z);
     this.prevPos.copy(this.currPos);
     this.velocity.set(0, 0, 0);
+    this.stepLag = 0;
     this.body.setTranslation(this.currPos, true);
   }
 }

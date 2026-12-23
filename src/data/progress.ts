@@ -48,24 +48,29 @@ export const SKILL_EFFECT = {
 export const SCANNER = { showS: 6, cooldownS: 9, finds: 0xffd447 };
 
 export const XP = {
-  /** XP to go from level 1 to 2, growing by this factor each level. */
-  first: 100,
-  growth: 1.2,
+  /**
+   * XP to go from level `n` to the next: first × n^power. A module must feel earned: about one every day or two
+   * at first, then one every four or five days (an average player: level 5 after a week, 10 after a month).
+   */
+  first: 200,
+  power: 1.3,
+  /** Curve of the saves from before (first level, growth per level): they keep their level. */
+  oldCurve: { first: 100, growth: 1.2 },
   /** Item sorted by hand into the right container: base + per kg. */
-  itemBase: 2,
-  itemPerKg: 0.12,
+  itemBase: 1.5,
+  itemPerKg: 0.08,
   /** Multiplier per step of combo, capped. */
-  comboStep: 0.1,
-  comboMax: 3,
+  comboStep: 0.05,
+  comboMax: 2,
   /** Throws landing right from at least this far (m): this much XP per meter. */
   longThrowM: 5,
-  longThrowPerM: 0.6,
+  longThrowPerM: 0.4,
   /** Sorting from under the shelter. */
   shelterFactor: 1.25,
   /** The rest of the job counts too, so that a big automated center keeps the player growing. */
-  clientServed: 4,
-  perEuroSold: 0.05,
-  dayCleared: 60,
+  clientServed: 3,
+  perEuroSold: 0.03,
+  dayCleared: 40,
 };
 
 /** Combo: right deposits by hand chain up when they follow each other within this time (s). */
@@ -96,17 +101,17 @@ const tiers = (stat: StatId, rows: [number, number, number][]): MilestoneDef[] =
 
 /** Challenges (GDD § 9.1): a target on a lifetime counter, paid once. */
 export const MILESTONES: MilestoneDef[] = [
-  ...tiers('sorted', [[50, 40, 30], [250, 120, 80], [1000, 300, 200], [4000, 800, 500]]),
-  ...tiers('sortedKg', [[500, 50, 30], [3000, 150, 100], [15000, 500, 300]]),
-  ...tiers('bestCombo', [[5, 30, 0], [15, 90, 40], [30, 200, 100], [60, 500, 250]]),
-  ...tiers('bestThrow', [[8, 40, 0], [12, 120, 50], [18, 350, 150]]),
-  ...tiers('cleanDays', [[1, 50, 0], [7, 200, 100], [25, 600, 400]]),
-  ...tiers('bestStreak', [[3, 80, 50], [10, 400, 250]]),
-  ...tiers('perfectDays', [[1, 80, 50], [10, 500, 300]]),
-  ...tiers('soldEur', [[1000, 60, 0], [10000, 300, 200], [50000, 1000, 1000]]),
-  ...tiers('clients', [[20, 50, 0], [150, 250, 150]]),
-  ...tiers('finds', [[1, 40, 0], [6, 200, 150], [16, 1500, 2000]]),
-  ...tiers('contracts', [[1, 60, 0], [10, 400, 300]]),
+  ...tiers('sorted', [[50, 20, 30], [250, 60, 80], [1000, 150, 200], [4000, 400, 500]]),
+  ...tiers('sortedKg', [[500, 20, 30], [3000, 80, 100], [15000, 250, 300]]),
+  ...tiers('bestCombo', [[5, 20, 0], [15, 40, 40], [30, 100, 100], [60, 250, 250]]),
+  ...tiers('bestThrow', [[8, 20, 0], [12, 60, 50], [18, 180, 150]]),
+  ...tiers('cleanDays', [[1, 20, 0], [7, 100, 100], [25, 300, 400]]),
+  ...tiers('bestStreak', [[3, 40, 50], [10, 200, 250]]),
+  ...tiers('perfectDays', [[1, 40, 50], [10, 250, 300]]),
+  ...tiers('soldEur', [[1000, 30, 0], [10000, 150, 200], [50000, 500, 1000]]),
+  ...tiers('clients', [[20, 20, 0], [150, 120, 150]]),
+  ...tiers('finds', [[1, 20, 0], [6, 100, 150], [16, 750, 2000]]),
+  ...tiers('contracts', [[1, 30, 0], [10, 200, 300]]),
 ];
 
 /** Grade of a day, from a score out of 100 (GDD § 3.2). */
@@ -120,10 +125,10 @@ export const GRADE = {
   earlyFullMin: 90,
   /** Minimum score per grade, best first, and its XP. */
   steps: [
-    { grade: 'S', min: 92, xp: 120 },
-    { grade: 'A', min: 80, xp: 70 },
-    { grade: 'B', min: 60, xp: 40 },
-    { grade: 'C', min: 25, xp: 15 },
+    { grade: 'S', min: 92, xp: 80 },
+    { grade: 'A', min: 80, xp: 45 },
+    { grade: 'B', min: 60, xp: 25 },
+    { grade: 'C', min: 25, xp: 10 },
     { grade: 'D', min: 0, xp: 0 },
   ] as const,
 };

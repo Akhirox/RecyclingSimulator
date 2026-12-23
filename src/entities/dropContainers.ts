@@ -88,11 +88,15 @@ export class DropContainers {
 
     // The load, stacked loosely inside.
     load.forEach((id, i) => {
-      const x = p.x + (Math.random() - 0.5) * (W - 0.8);
-      const z = p.z + (Math.random() - 0.5) * (L - 0.9);
-      const y = 0.45 + i * 0.12;
-      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 6.3, Math.random() * 6.3, Math.random() * 6.3));
-      this.items.spawn(id, { x, y, z }, q);
+      const at = { x: 0, y: 0, z: 0 }, q = new THREE.Quaternion();
+      for (let k = 0; k < 10; k++) {
+        at.x = p.x + (Math.random() - 0.5) * (W - 0.8);
+        at.z = p.z + (Math.random() - 0.5) * (L - 0.9);
+        at.y = 0.45 + i * 0.12 + k * 0.05;
+        q.setFromEuler(new THREE.Euler(Math.random() * 6.3, Math.random() * 6.3, Math.random() * 6.3));
+        if (!this.items.overlaps(id, at, q)) break;
+      }
+      this.items.spawn(id, at, q);
     });
     this.refresh = 0;
   }

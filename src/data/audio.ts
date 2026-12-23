@@ -36,7 +36,7 @@ export const IMPACT = {
 /** Player sounds. */
 export const PLAYER_SOUND = {
   /** Distance between two robot steps (m). */
-  stepM: 1.15,
+  stepM: 1.9,
   /** Falling faster than this when touching the ground: a landing clunk (m/s). */
   landSpeed: 3.5,
   /** An item released faster than this was thrown (m/s). */
@@ -56,7 +56,7 @@ export const DAY_SOUND = {
 export const VEHICLE_SOUND = {
   idleHz: 32,
   hzPerMps: 9,
-  beepEveryS: 0.55,
+  beepEveryS: 0.9,
   /** Vehicles with a reverse beeper (pros' vehicles). */
   beeper: ['van', 'dumpTruck', 'hookTruck'] as string[],
 };
