@@ -1,6 +1,8 @@
 import type { UpgradeId } from '../data/shop';
 import type { MaterialId } from '../data/materials';
 import type { MachineKind } from '../data/machines';
+import type { RobotFilter } from '../data/robots';
+import type { RobotPost, RobotUpgradeId, TeamMode, TeamPriority } from '../data/team';
 
 /**
  * Single entry point for player actions (GDD § 11). In solo, commands are executed locally;
@@ -23,6 +25,10 @@ export type Command =
   | { type: 'setSorter'; playerId: number; machineId: string }
   | { type: 'setRobot'; playerId: number; machineId: string }
   | { type: 'setOverflow'; playerId: number; machineId: string }
+  | { type: 'robotOrder'; playerId: number; machineId: string; name?: string; filter?: RobotFilter; post?: RobotPost }
+  | { type: 'robotUpgrade'; playerId: number; machineId: string; upgrade: RobotUpgradeId }
+  | { type: 'teamOrder'; playerId: number; mode?: TeamMode; priority?: TeamPriority }
+  | { type: 'pauseCollection'; playerId: number; paused: boolean }
   | { type: 'placeOrder'; playerId: number; offerId: string }
   | { type: 'endDay'; playerId: number };
 

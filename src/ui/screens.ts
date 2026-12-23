@@ -15,6 +15,10 @@ import { MACHINES, MACHINE_ORDER, LINE_ORDER, ROBOT_ORDER, type MachineKind } fr
 import { canBuyMachine, machineCount, stockOf, resaleValue } from '../systems/machines';
 import { ICONS, MACHINE_ICONS, hex, keycap } from './kit';
 import { controlsCard } from './hud';
+import { teamHtml, bindTeam, type TeamHandlers } from './teamView';
+import { dockBlockers } from '../systems/docks';
+import { upgradeRefund, robotDocks, profileOf, freeSlots } from '../systems/team';
+import { COLLECTION } from '../data/docks';
 
 const eur = fr.eur;
 const fmt1 = (v: number) => v.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -26,6 +30,8 @@ export interface OfficeHandlers {
   endDay(): void;
   resume(): void;
   shop(): void;
+  pauseCollection(paused: boolean): void;
+  team: TeamHandlers;
 }
 
 export interface ShopHandlers {
@@ -33,9 +39,10 @@ export interface ShopHandlers {
   buyMachine(kind: MachineKind): void;
   sellStock(kind: MachineKind): void;
   next(): void;
+  team: TeamHandlers;
 }
 
-type OfficeTab = 'site' | 'sell' | 'orders';
+type OfficeTab = 'site' | 'sell' | 'orders' | 'team';
 type ShopTab = 'line' | 'robots' | 'gear' | 'growth';
 
 interface WindowOpts {
@@ -140,7 +147,7 @@ export class Screens {
   }
 
   /** `wasteKg`: waste still on the site (the day's goal). */
-  showOffice(state: GameState, zoneKg: number, wasteKg: number, h: OfficeHandlers): void {
+  showOffice(state: GameState, zoneKg: number[], wasteKg: number, h: OfficeHandlers): void {
     const tab = this.officeTab;
     const waste = Math.round(wasteKg);
     const can = canEndDay(state);
@@ -148,7 +155,8 @@ export class Screens {
     const sellable = state.bins.filter((b) => previewSale(state.market, b).totalKg > 0).length;
     const orderable = state.orders.filter((o) => canOrder(state, o)).length;
     const body = tab === 'site' ? this.officeSite(state, zoneKg, waste, soldToday)
-      : tab === 'sell' ? this.officeSell(state) : this.officeOrders(state);
+      : tab === 'sell' ? this.officeSell(state) : tab === 'team' ? teamHtml(state, h.team.live) : this.officeOrders(state);
+    const slots = robotDocks(state).filter((m) => freeSlots(profileOf(state, m)) > 0).length;
     const closeNote = !can ? `<p class="err">${fr.goal.notYet}</p>`
       : waste > 0 ? `<p class="err">${fr.goal.closeWarning(fr.kg(waste), fr.eur0(leftoverPenalty(waste)))}</p>` : '';
     this.window('office', {
@@ -157,6 +165,7 @@ export class Screens {
         { id: 'site', label: fr.office.tabSite, icon: ICONS.calendar },
         { id: 'sell', label: fr.office.tabSell, icon: ICONS.chart, badge: sellable },
         { id: 'orders', label: fr.office.tabOrders, icon: ICONS.phone, badge: orderable },
+        { id: 'team', label: fr.team.tab, icon: ICONS.robot, badge: slots },
       ],
       tab, body,
       foot: `<button data-act="resume">${fr.office.resume}</button>
@@ -169,13 +178,15 @@ export class Screens {
     });
     this.on('[data-sell]', (b) => h.sell(b.dataset.sell!));
     this.on('[data-order]', (b) => h.order(b.dataset.order!));
+    this.on('[data-collect]', (b) => h.pauseCollection(b.dataset.collect === 'pause'));
+    if (tab === 'team') bindTeam(this.el, state, h.team);
     this.on('[data-act=resume]', h.resume);
     this.on('[data-act=shop]', h.shop);
     this.on('[data-act=end]', h.endDay);
   }
 
-  private officeSite(state: GameState, zoneKg: number, waste: number, soldToday: number): string {
-    const zoneFull = zoneKg > zoneLimitKg(state);
+  private officeSite(state: GameState, zoneKg: number[], waste: number, soldToday: number): string {
+    const zoneFull = zoneKg.every((kg) => kg > zoneLimitKg(state));
     const noPad = freePad(state) < 0;
     const planRows = [...state.requests].sort((a, b) => a.arrivalMin - b.arrivalMin).map((r) => {
       const money = r.kind === 'order' ? `<span class="neg">${fr.planning.ordered(eur(r.price))}</span>`
@@ -231,20 +242,30 @@ export class Screens {
       const purityCls = p.purity >= 0.95 ? 'pos' : p.purity >= 0.8 ? 'warn' : 'neg';
       const color = hex(MATERIALS[mat].color);
       return `<div class="row-card sell" style="border-left-color:${color}">
-        <div class="mat-name"><span class="swatch" style="background:${color}"></span>${fr.binSigns[mat]}</div>
+        <div class="mat-name"><span class="swatch" style="background:${color}"></span>${fr.binNames[mat]}</div>
         <div class="price">${arrow} ${p.pricePerKg.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €/kg</div>
         <div><div class="mini"><span style="width:${Math.round(sat * 100)}%;background:linear-gradient(90deg,var(--accent),var(--bad))"></span></div></div>
         <div class="stock"><b>${fr.kg(p.totalKg)}</b> <span class="detail">/ ${fr.kg(b.capacityKg)}</span> ${full ? `<b class="neg">${fr.office.full}</b>` : ''}
           <div class="mini"><span style="width:${Math.round(Math.min(1, ratio) * 100)}%;background:${color}"></span></div>
           ${p.totalKg > 0 ? `<div class="detail ${purityCls}">${fr.office.purity(p.purity)}</div>` : ''}</div>
-        <div class="get">${p.totalKg > 0 ? fr.office.youGet(eur(p.revenue)) : `<span class="detail">${fr.office.empty}</span>`}</div>
-        <div class="end"><button class="primary" data-sell="${b.id}" ${p.totalKg > 0 ? '' : 'disabled'}>${fr.office.sell}</button></div>
+        <div class="get">${p.totalKg > 0 ? (mat === 'waste' ? `<span class="neg">${fr.collection.haulCost(eur(-p.revenue))}</span>` : fr.office.youGet(eur(p.revenue))) : `<span class="detail">${fr.office.empty}</span>`}</div>
+        <div class="end"><button class="primary" data-sell="${b.id}" ${p.totalKg > 0 ? '' : 'disabled'}>${mat === 'waste' ? fr.collection.haul : fr.office.sell}</button></div>
       </div>`;
     }).join('');
     return `
       <div class="col-head sell"><span>${fr.office.material}</span><span>${fr.office.price}</span><span>${fr.office.saturation}</span><span>${fr.office.stock}</span><span></span><span></span></div>
       <div class="rows">${rows}</div>
+      ${this.collectionRow(state)}
       <p class="help">${fr.office.sellHelp}</p>`;
+  }
+
+  /** Collection contract (GDD § 8.8), once bought: running, or suspended to sell by hand. */
+  private collectionRow(state: GameState): string {
+    if (upgradeLevel(state, 'collect') === 0) return '';
+    const off = state.collectionPaused, c = fr.collection;
+    return `<div class="row-card order" style="margin-top:10px"><div><b>${c.title}</b><div class="detail">${c.text(COLLECTION.callAt, COLLECTION.takeAt, COLLECTION.discount)}</div></div>
+      <div class="${off ? 'warn' : 'pos'}">${off ? c.paused : c.running}</div>
+      <div class="end"><button data-collect="${off ? 'run' : 'pause'}">${off ? c.resume : c.pause}</button></div></div>`;
   }
 
   private officeOrders(state: GameState): string {
@@ -265,7 +286,7 @@ export class Screens {
       `<tr><td>${label}${detail ? `<div class="detail">${detail}</div>` : ''}</td><td class="${value < 0 ? 'neg' : value > 0 ? 'pos' : ''}">${signed(value)}</td></tr>`;
     const sales = r.sales.length === 0
       ? `<tr><td colspan="2" class="detail">${fr.report.noSales}</td></tr>`
-      : r.sales.map((s) => line(fr.binSigns[s.material], s.revenue, fr.report.saleLine(fr.kg(s.totalKg), s.purity, formatClock(s.atMin)))).join('');
+      : r.sales.map((s) => line(fr.binNames[s.material], s.revenue, fr.report.saleLine(fr.kg(s.totalKg), s.purity, formatClock(s.atMin)))).join('');
     const result = r.endMoney - r.startMoney;
     const body = `<div class="report-grid">
       <table class="report">
@@ -316,9 +337,10 @@ export class Screens {
       let action: string;
       if (price === null) action = `<span class="badge-ok">${t.bought}</span>`;
       else if (!isAvailable(state, u.id)) action = `<span class="detail">${t.requires(t.names[u.requires!])}</span>`;
+      else if (u.id === 'dock2' && this.dockBlocked(state)) action = `<span class="detail neg">${this.dockBlocked(state)}</span>`;
       else if (u.id === 'extraBin') {
         action = `<div class="acts">${EXTRA_BIN_MATERIALS.map((m) =>
-          `<button class="primary" data-buy="${u.id}" data-mat="${m}" ${ok ? '' : 'disabled'}>${fr.binSigns[m]}</button>`).join('')}</div>`;
+          `<button class="primary" data-buy="${u.id}" data-mat="${m}" ${ok ? '' : 'disabled'}>${fr.binNames[m]}</button>`).join('')}</div>`;
       } else action = `<button class="primary" data-buy="${u.id}" ${ok ? '' : 'disabled'}>${ok ? t.buyShort : t.noCash}</button>`;
       const chore = t.chores[u.id] ? `<div class="chore">${t.chore(t.chores[u.id])}</div>` : '';
       return `<div class="card ${lv > 0 ? 'owned' : ''}">
@@ -337,12 +359,12 @@ export class Screens {
         <div class="stamp">${placed > 0 ? `<span class="badge-n">${mt.owned(placed)}</span>` : ''}${stock > 0 ? `<span class="badge-ok">${mt.inStock(stock)}</span>` : ''}</div>
         <div class="card-text">${mt.effects[k]}</div>${chore}
         <div class="card-foot"><div class="cost">${fr.eur0(d.price)}<small>${mt.perDay(fr.eur0(d.dailyCost))}</small></div>
-          <div class="acts">${stock > 0 ? `<button data-sellstock="${k}">${mt.sellOne(fr.eur0(resaleValue(k)))}</button>` : ''}
+          <div class="acts">${stock > 0 ? `<button data-sellstock="${k}">${mt.sellOne(fr.eur0(resaleValue(k) + (k === 'robot' ? upgradeRefund(state) : 0)))}</button>` : ''}
           <button class="primary" data-machine="${k}" ${ok ? '' : 'disabled'}>${ok ? t.buyShort : t.noCash}</button></div></div></div>`;
     }).join('');
     let body: string;
     if (tab === 'line') body = `<p class="help">${mt.intro}<br><b>${mt.howTo}</b></p><div class="cards">${machineCards(LINE_ORDER)}</div>`;
-    else if (tab === 'robots') body = `<p class="help">${fr.robots.intro}<br><b>${fr.robots.howTo}</b></p><div class="cards">${machineCards(ROBOT_ORDER)}</div>`;
+    else if (tab === 'robots') body = `<p class="help">${fr.robots.intro}<br><b>${fr.robots.howTo}</b></p><div class="cards">${machineCards(ROBOT_ORDER)}</div>${robotDocks(state).length > 0 ? `<div class="section-title">${ICONS.robot}${fr.team.tab}</div>${teamHtml(state, h.team.live)}` : ''}`;
     else if (tab === 'gear') body = `<p class="help">${t.gearIntro} ${t.intro}</p><div class="cards">${UPGRADES.filter((u) => u.group === 'gear').map(card).join('')}</div>`;
     else body = `<p class="help">${t.growthIntro}<br><b>${t.tomorrow(dailyClientCount(state))}</b></p><div class="cards">${UPGRADES.filter((u) => u.group === 'growth').map(card).join('')}</div>`;
     this.window('shop', {
@@ -359,10 +381,19 @@ export class Screens {
       this.shopTab = id as ShopTab;
       this.showShop(state, h);
     });
+    if (tab === 'robots') bindTeam(this.el, state, h.team);
     this.on('[data-buy]', (b) => h.buy(b.dataset.buy as UpgradeId, b.dataset.mat as MaterialId | undefined));
     this.on('[data-machine]', (b) => h.buyMachine(b.dataset.machine as MachineKind));
     this.on('[data-sellstock]', (b) => h.sellStock(b.dataset.sellstock as MachineKind));
     this.on('[data-act=next]', h.next);
+  }
+
+  /** What the player must move before the second dock can open, or an empty text. */
+  private dockBlocked(state: GameState): string {
+    const b = dockBlockers(state);
+    const names = b.machines.map((m) => m.kind === 'robot' ? profileOf(state, m).name : fr.machines.names[m.kind]);
+    if (b.shelter) names.push(fr.shop.names.shelter);
+    return names.length > 0 ? fr.docks.blocked([...new Set(names)].join(', ')) : '';
   }
 
   showGameOver(reason: 'bankrupt' | 'closed', days: number, onRestart: () => void): void {

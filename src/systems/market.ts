@@ -3,6 +3,7 @@ import { MARKET } from '../data/economy';
 import type { GameState, MarketState, MaterialMass, BinState, SaleRecord } from '../state/gameState';
 import { emptyMass } from '../state/gameState';
 import { binSale } from './containers';
+import { WASTE_SKIP } from '../data/docks';
 import { nextRandom, type RngState } from './rng';
 
 /**
@@ -50,6 +51,8 @@ export interface SalePreview {
 /** What selling this bin now would pay. */
 export function previewSale(market: MarketState, bin: BinState): SalePreview {
   const { totalKg, correctKg, purity, multiplier } = binSale(bin, currentPrices(market));
+  // A waste skip is hauled away, for a price.
+  if (bin.accepts === 'waste') return { totalKg, correctKg, purity, multiplier, revenue: totalKg > 0 ? -totalKg * WASTE_SKIP.haulPerKg : 0, pricePerKg: -WASTE_SKIP.haulPerKg };
   return {
     totalKg,
     correctKg,
@@ -60,18 +63,22 @@ export function previewSale(market: MarketState, bin: BinState): SalePreview {
   };
 }
 
-/** Sells a bin: pays the player, empties the bin, raises the sales pressure. Returns null if empty. */
-export function sellBin(state: GameState, binId: string): SaleRecord | null {
+/**
+ * Sells a bin: pays the player, empties the bin, raises the sales pressure. Returns null if empty. `share`: what the
+ * player gets of the price (a collection truck keeps a part).
+ */
+export function sellBin(state: GameState, binId: string, share = 1): SaleRecord | null {
   const bin = state.bins.find((b) => b.id === binId);
   if (!bin || state.phase !== 'work') return null;
   const p = previewSale(state.market, bin);
   if (p.totalKg <= 0) return null;
   state.market.pressure[bin.accepts] += p.correctKg;
-  state.money += p.revenue;
+  const revenue = p.revenue > 0 ? p.revenue * share : p.revenue;
+  state.money += revenue;
   bin.contents = emptyMass();
   const rec: SaleRecord = {
     binId, material: bin.accepts, totalKg: p.totalKg, correctKg: p.correctKg,
-    purity: p.purity, revenue: p.revenue, atMin: state.clockMin,
+    purity: p.purity, revenue, atMin: state.clockMin,
   };
   state.ledger.sales.push(rec);
   return rec;

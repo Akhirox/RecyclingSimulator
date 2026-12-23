@@ -6,12 +6,16 @@ import type { GameState, MachineState } from '../state/gameState';
 import { ROBOT } from '../data/robots';
 import { groups, GROUP_HELD, GROUP_BARRIER, GROUP_TOOL, GROUP_ITEM, ITEM_GROUPS } from '../physics/groups';
 import {
-  buildNavGrid, findPath, chooseItem, chooseDrop, dropSpotsFor, dockPark, pathLength, robotObstacles,
+  buildNavGrid, findPath, chooseItem, overStructure, chooseDrop, dropSpotsFor, dockPark, pathLength, robotObstacles,
   type NavGrid, type P2, type DropSpot, type ItemView,
 } from '../systems/robots';
 import { ScaleDisplay } from './scaleDisplay';
 import { fr } from '../i18n/fr';
 import { robotTakes } from '../data/robots';
+import { TEAM } from '../data/team';
+import { dockCount } from '../systems/docks';
+import { ensureTeam, profileOf, recordSorted, robotStats, todayOf, workCenter, type RobotStats } from '../systems/team';
+import { RobotBadge } from './robotBadge';
 
 /**
  * Sorting robots in the world (GDD § 8.7): one robot per placed dock. Each one picks up loose items around its dock
@@ -21,6 +25,9 @@ import { robotTakes } from '../data/robots';
 
 /** What a robot is doing (for its screen, its eyes and the prompt). */
 export type RobotStatus = 'idle' | 'toItem' | 'pick' | 'toDrop' | 'drop' | 'home' | 'blocked' | 'full' | 'closed';
+
+/** Why a robot has nothing to do although items lie around. */
+export type RobotLimit = 'full' | 'heavy' | 'far' | 'unreachable';
 
 const ALL = 0xffff;
 const GROUP_ROBOT = 0x0020;
@@ -83,9 +90,13 @@ interface Bot {
   /** Already took a detour around the robot in its way (once per wait). */
   detoured: boolean;
   blocked: boolean;
-  full: boolean;
-  sortedToday: number;
-  kgToday: number;
+  limit: RobotLimit | null;
+  /** Time spent working and in all since the day began (s). */
+  busyS: number;
+  dayS: number;
+  /** What it can do right now (its upgrades, the crew's mode). */
+  stats: RobotStats;
+  badge: RobotBadge;
 }
 
 interface BotView {
@@ -130,10 +141,13 @@ export class RobotSystem {
     private readonly playerPos: () => { x: number; z: number },
     /** Aiming at a robot is aiming at its dock (its status, E to set it, F to move it, X to store it). */
     private readonly linkCollider: (handle: number, dockId: string | null) => void = () => {},
+    /** A robot just reached a new level. */
+    private readonly onLevelUp: (dock: MachineState) => void = () => {},
   ) {}
 
   /** After the machines changed: one robot per dock. */
   sync(): void {
+    ensureTeam(this.state);
     const docks = this.state.machines.filter((m) => m.kind === 'robot');
     const keep = new Set(docks.map((d) => d.id));
     for (const [id, b] of this.bots) if (!keep.has(id)) this.remove(b);
@@ -142,13 +156,13 @@ export class RobotSystem {
       this.scene.remove(d.mesh);
       this.displays.delete(id);
     }
-    docks.forEach((d, i) => {
+    docks.forEach((d) => {
       let b = this.bots.get(d.id);
       if (!b) {
         b = this.spawn(d);
         this.bots.set(d.id, b);
       }
-      b.num = i + 1;
+      b.num = profileOf(this.state, d).num;
       this.placeDisplay(d);
     });
     this.gridKey = '';
@@ -165,9 +179,9 @@ export class RobotSystem {
   }
 
   /** For the dock's prompt and screen. */
-  info(dockId: string): { num: number; status: RobotStatus; sorted: number; kg: number } | null {
+  info(dockId: string): { num: number; status: RobotStatus; limit: RobotLimit | null; busy: number } | null {
     const b = this.bots.get(dockId);
-    return b ? { num: b.num, status: this.status(b), sorted: b.sortedToday, kg: b.kgToday } : null;
+    return b ? { num: b.num, status: this.status(b), limit: b.task === 'idle' || b.task === 'home' ? b.limit : null, busy: b.dayS > 0 ? b.busyS / b.dayS : 0 } : null;
   }
 
   /** Engine sounds: one per robot. */
@@ -182,13 +196,18 @@ export class RobotSystem {
     this.time += dt;
     if (this.state.day !== this.day) {
       this.day = this.state.day;
-      for (const b of this.bots.values()) { b.sortedToday = 0; b.kgToday = 0; }
+      for (const b of this.bots.values()) { b.busyS = 0; b.dayS = 0; }
     }
     const g = this.navGrid();
     const working = this.state.phase === 'work';
     let views: ItemView[] | null = null;
     for (const b of this.bots.values()) {
       const dock = this.state.machines.find((m) => m.id === b.dockId)!;
+      b.stats = robotStats(this.state, dock);
+      if (working) {
+        b.dayS += dt;
+        if (b.task !== 'idle' && b.task !== 'home') b.busyS += dt;
+      }
       if (!working) this.stopWork(b, dock, g);
       else this.think(b, dock, g, dt, () => (views ??= this.itemViews()));
       this.act(b, dt);
@@ -210,12 +229,14 @@ export class RobotSystem {
       }
       const disp = this.displays.get(b.dockId);
       const dock = this.state.machines.find((m) => m.id === b.dockId);
+      if (dock) b.badge.update(profileOf(this.state, dock), Math.abs(b.speed), this.time);
       if (disp && dock) {
+        const p = profileOf(this.state, dock), today = todayOf(this.state, p);
         disp.draw([
-          { text: fr.robots.name(b.num), size: 56, bold: true },
+          { text: p.name, size: 56, bold: true },
           { text: fr.robots.status[st], size: 40, color: st === 'blocked' || st === 'full' ? '#ffb15c' : '#9ff0ff' },
           { text: fr.robots.filters[dock.filter ?? 'all'], size: 34, color: '#c9d2da' },
-          { text: fr.robots.today(b.sortedToday, fr.kg(b.kgToday)), size: 34, color: '#8ef08a' },
+          { text: fr.robots.today(today.items, fr.kg(today.kg)), size: 34, color: '#8ef08a' },
         ]);
       }
     }
@@ -224,13 +245,13 @@ export class RobotSystem {
   private status(b: Bot): RobotStatus {
     if (this.state.phase !== 'work') return b.task === 'home' ? 'home' : 'closed';
     if (b.blocked) return 'blocked';
-    if (b.task === 'idle') return b.full ? 'full' : 'idle';
+    if (b.task === 'idle') return b.limit === 'full' ? 'full' : 'idle';
     return b.task;
   }
 
   private navGrid(): NavGrid {
     const s = this.state;
-    const key = JSON.stringify([s.bins.map((b) => [b.x, b.z, b.rot]), s.machines.map((m) => [m.kind, m.x, m.z, m.rot, m.mirror]), s.shelter]);
+    const key = JSON.stringify([s.bins.map((b) => [b.x, b.z, b.rot]), s.machines.map((m) => [m.kind, m.x, m.z, m.rot, m.mirror]), s.shelter, dockCount(s)]);
     if (!this.grid || key !== this.gridKey) {
       this.grid = buildNavGrid(s);
       this.gridKey = key;
@@ -274,11 +295,13 @@ export class RobotSystem {
       else if (o.task === 'toItem' && o.path.length > 0) busy.push(o.path[o.path.length - 1]);
     }
     const list = views();
-    const pick = chooseItem(this.state, g, list, b, park, dock.filter ?? 'all', (id) => taken.has(id) || this.ignored.has(id), busy);
+    const st = b.stats, center = workCenter(this.state, dock, park);
+    const can = { maxMassKg: st.maxMassKg, workRadius: st.workRadius, center, priority: this.state.team.priority, crane: st.crane };
+    const pick = chooseItem(this.state, g, list, b, park, dock.filter ?? 'all', (id) => taken.has(id) || this.ignored.has(id), busy, can);
     if (pick) {
       const path = findPath(g, b, pick.stand);
       if (path) {
-        b.full = false;
+        b.limit = null;
         b.itemId = pick.item.id;
         b.target = { x: pick.item.x, z: pick.item.z };
         this.go(b, 'toItem', path);
@@ -287,11 +310,22 @@ export class RobotSystem {
       this.ignored.set(pick.item.id, this.time + ROBOT.ignoreS);
       return;
     }
-    // Nothing to do: is it because the containers are full?
-    const R2 = ROBOT.workRadius ** 2;
-    b.full = list.some((it) => (it.x - park.x) ** 2 + (it.z - park.z) ** 2 <= R2 && it.y <= ROBOT.maxItemY &&
-      it.massKg <= ROBOT.maxMassKg && robotTakes(dock.filter ?? 'all', it.material) && dropSpotsFor(this.state, it.material, it.massKg).length === 0);
+    b.limit = this.whyIdle(list, dock, center, st, taken);
     this.goHome(b, dock, g);
+  }
+
+  /** Nothing to pick up: what holds it back, among the loose items it is asked to take. */
+  private whyIdle(list: ItemView[], dock: MachineState, center: P2, st: RobotStats, taken: Set<number>): RobotLimit | null {
+    let far = false, heavy = false, full = false, stuck = false;
+    for (const it of list) {
+      if (taken.has(it.id) || it.speed > ROBOT.stillSpeed || it.y > ROBOT.maxItemY || !robotTakes(dock.filter ?? 'all', it.material)) continue;
+      if (overStructure(this.state, it)) continue;
+      if (dropSpotsFor(this.state, it.material, it.massKg).length === 0) full = true;
+      else if ((it.x - center.x) ** 2 + (it.z - center.z) ** 2 > st.workRadius ** 2) far = true;
+      else if (it.massKg > st.maxMassKg) heavy = true;
+      else stuck = true;
+    }
+    return full ? 'full' : heavy ? 'heavy' : stuck ? 'unreachable' : far ? 'far' : null;
   }
 
   private goHome(b: Bot, dock: MachineState, g: NavGrid): void {
@@ -349,7 +383,7 @@ export class RobotSystem {
       }
       // Turn to face it first.
       if (!b.carried && it && !this.face(b, it.body.translation(), dt)) return;
-      b.t += dt / ROBOT.pickS;
+      b.t += dt / b.stats.pickS;
       const half = 0.5;
       if (!b.carried && it) {
         const p = it.body.translation();
@@ -363,15 +397,15 @@ export class RobotSystem {
       }
     } else if (b.task === 'drop' && b.drop) {
       if (b.t === 0 && !this.face(b, b.drop.drop, dt)) return;
-      b.t += dt / ROBOT.dropS;
+      b.t += dt / b.stats.dropS;
       const half = 0.5;
       if (b.carried) {
         b.arm = lerpPose(b.armFrom, this.poseToward(b, b.drop.drop, ROBOT.dropHeight), ease(b.t / half));
         if (b.t >= half) {
           const kg = b.carried.item.def.massKg;
           this.release(b);
-          b.sortedToday++;
-          b.kgToday += kg;
+          const dock = this.state.machines.find((m) => m.id === b.dockId);
+          if (dock && recordSorted(this.state, dock, kg)) this.onLevelUp(dock);
           b.armFrom = { ...b.arm };
         }
       } else {
@@ -397,7 +431,7 @@ export class RobotSystem {
   private face(b: Bot, p: P2, dt: number): boolean {
     const want = Math.atan2(-(p.z - b.z), p.x - b.x);
     const e = wrapAngle(want - b.heading);
-    const step = ROBOT.turnRate * dt;
+    const step = b.stats.turnRate * dt;
     if (Math.abs(e) <= step) {
       b.heading = want;
       return true;
@@ -489,11 +523,11 @@ export class RobotSystem {
     }
     const want = Math.atan2(-dz, dx);
     const e = wrapAngle(want - b.heading);
-    const turn = Math.min(Math.abs(e), ROBOT.turnRate * dt) * Math.sign(e);
+    const turn = Math.min(Math.abs(e), b.stats.turnRate * dt) * Math.sign(e);
     b.heading += turn;
     let remaining = d;
     for (let i = b.wp + 1; i < b.path.length; i++) remaining += Math.hypot(b.path[i].x - b.path[i - 1].x, b.path[i].z - b.path[i - 1].z);
-    let target = Math.abs(e) > ROBOT.turnInPlaceRad ? 0 : ROBOT.speed * Math.cos(e) * Math.min(1, 0.25 + remaining / 1.2);
+    let target = Math.abs(e) > ROBOT.turnInPlaceRad ? 0 : b.stats.speed * Math.cos(e) * Math.min(1, 0.25 + remaining / 1.2);
     // Make way: the player, or a robot with a smaller number, standing ahead.
     const fx = Math.cos(b.heading), fz = -Math.sin(b.heading);
     const ahead = (px: number, pz: number) => {
@@ -530,7 +564,7 @@ export class RobotSystem {
       b.yieldT = Math.max(0, b.yieldT - dt);
       if (b.yieldT === 0) b.detoured = false;
     }
-    const a = ROBOT.accel * dt;
+    const a = b.stats.accel * dt;
     b.speed += Math.max(-a * 2, Math.min(a, target - b.speed));
     const stepLen = Math.min(b.speed * dt, d);
     b.x += Math.cos(b.heading) * stepLen;
@@ -599,15 +633,15 @@ export class RobotSystem {
 
   /** The gripping point in the world, from the arm's pose (clamped to what the arm can reach). */
   private gripPoint(b: Bot): { x: number; y: number; z: number } {
-    const { r, y } = this.reachable(b.arm);
+    const { r, y } = this.reachable(b.arm, b.stats.crane);
     const yaw = b.heading + b.arm.yaw;
     return { x: b.x + Math.cos(yaw) * (SHOULDER_FWD + r), y, z: b.z - Math.sin(yaw) * (SHOULDER_FWD + r) };
   }
 
   /** The arm's pose brought within its reach. */
-  private reachable(p: ArmPose): { r: number; y: number } {
+  private reachable(p: ArmPose, crane: boolean): { r: number; y: number } {
     const h = p.y + GRIP_DROP - SHOULDER_Y;
-    const d = Math.hypot(p.r, h), max = L1 + L2 - 0.02;
+    const d = Math.hypot(p.r, h), max = crane ? TEAM.craneReach : L1 + L2 - 0.02;
     if (d <= max) return { r: p.r, y: p.y };
     const k = max / d;
     return { r: p.r * k, y: SHOULDER_Y + h * k - GRIP_DROP };
@@ -621,7 +655,7 @@ export class RobotSystem {
     v.root.rotation.y = b.heading;
     v.turret.rotation.y = b.arm.yaw;
     // Two-bone IK in the turret's vertical plane, elbow up.
-    const { r, y } = this.reachable(b.arm);
+    const { r, y } = this.reachable(b.arm, b.stats.crane);
     const h = y + GRIP_DROP - SHOULDER_Y;
     const d = Math.max(Math.hypot(r, h), Math.abs(L1 - L2) + 0.01);
     const a = Math.atan2(h, r);
@@ -632,6 +666,10 @@ export class RobotSystem {
     v.upper.rotation.z = th1;
     v.fore.rotation.z = th2 - th1;
     v.wrist.rotation.z = -th2;
+    // Telescopic arm: past its normal reach (it is then straight), the whole arm stretches.
+    const stretch = Math.max(1, d / (L1 + L2 - 0.02));
+    v.upper.scale.x = stretch;
+    v.wrist.scale.x = 1 / stretch;
     const open = b.carried ? 0.05 : 0.11;
     v.fingers[0].position.z = -open;
     v.fingers[1].position.z = open;
@@ -650,12 +688,14 @@ export class RobotSystem {
     );
     this.linkCollider(col.handle, d.id);
     const view = buildBotView();
+    const badge = new RobotBadge();
+    view.root.add(badge.group);
     this.scene.add(view.root);
     return {
       dockId: d.id, num: 1, x: park.x, z: park.z, heading: park.heading, speed: 0, body, view,
       task: 'idle', path: [], wp: 0, target: null, itemId: null, drop: null, carried: null,
       arm: { ...REST }, armFrom: { ...REST }, t: 0, scanT: 0.5, best: 0, stuckT: 0, replans: 0, yieldT: 0, detoured: false,
-      blocked: false, full: false, sortedToday: 0, kgToday: 0,
+      blocked: false, limit: null, busyS: 0, dayS: 0, stats: robotStats(this.state, d), badge,
     };
   }
 
@@ -664,6 +704,7 @@ export class RobotSystem {
     for (let i = 0; i < b.body.numColliders(); i++) this.linkCollider(b.body.collider(i).handle, null);
     this.physics.world.removeRigidBody(b.body);
     this.scene.remove(b.view.root);
+    b.badge.dispose();
     this.bots.delete(b.dockId);
   }
 

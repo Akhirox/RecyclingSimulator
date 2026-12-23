@@ -7,11 +7,13 @@ import type { MaterialId } from '../data/materials';
 import type { GameState } from '../state/gameState';
 import { emptyMass } from '../state/gameState';
 import { canPlaceBin, canPlaceShelter, findFreeSpot } from './layout';
+import { addWasteSkip, dockBlockers, openSecondDock } from './docks';
+import { WASTE_SKIP } from '../data/docks';
 
 /** Evening shop (GDD § 8.4): pure rules and effects of the upgrades. */
 
-/** Materials an extra bin can take. */
-export const EXTRA_BIN_MATERIALS: MaterialId[] = BIN_DEFS.map((b) => b.accepts);
+/** What an extra bin can take: a recyclable material, or waste (a skip hauled away, GDD § 8.8). */
+export const EXTRA_BIN_MATERIALS: MaterialId[] = [...BIN_DEFS.map((b) => b.accepts), 'waste'];
 
 export function upgradeLevel(state: GameState, id: UpgradeId): number {
   return state.upgrades[id] ?? 0;
@@ -29,8 +31,15 @@ export function isAvailable(state: GameState, id: UpgradeId): boolean {
   return !req || upgradeLevel(state, req) > 0;
 }
 
+/** Something the player must move stands where the second dock goes. */
+function isBlocked(state: GameState): boolean {
+  const b = dockBlockers(state);
+  return b.shelter || b.machines.length > 0;
+}
+
 export function canBuy(state: GameState, id: UpgradeId): boolean {
   const p = nextPrice(state, id);
+  if (id === 'dock2' && isBlocked(state)) return false;
   return p !== null && isAvailable(state, id) && state.money >= p && (state.phase === 'evening' || state.phase === 'work');
 }
 
@@ -42,6 +51,7 @@ export function buyUpgrade(state: GameState, id: UpgradeId, material?: MaterialI
   if (!canBuy(state, id)) return false;
   if (id === 'extraBin' && !addExtraBin(state, material ?? 'steel')) return false;
   if (id === 'shelter' && !placeShelter(state)) return false;
+  if (id === 'dock2' && !openDock(state)) return false;
   state.money -= nextPrice(state, id)!;
   state.upgrades[id] = upgradeLevel(state, id) + 1;
   if (id === 'binSize' || id === 'extraBin') applyBinCapacity(state);
@@ -50,7 +60,7 @@ export function buyUpgrade(state: GameState, id: UpgradeId, material?: MaterialI
 
 /** Capacity of a bin of this material with the current upgrades. */
 export function binCapacityKg(state: GameState, material: MaterialId): number {
-  const base = BIN_DEFS.find((b) => b.accepts === material)!.capacityKg;
+  const base = BIN_DEFS.find((b) => b.accepts === material)?.capacityKg ?? WASTE_SKIP.capacityKg;
   return base * (1 + SHOP.binSizeStep * upgradeLevel(state, 'binSize'));
 }
 
@@ -61,11 +71,21 @@ function applyBinCapacity(state: GameState): void {
 /** A new bin for `material`, at the first free spot near the others. */
 function addExtraBin(state: GameState, material: MaterialId): boolean {
   if (!EXTRA_BIN_MATERIALS.includes(material)) return false;
+  if (material === 'waste') return addWasteSkip(state);
   const id = `bin-${material}-${state.bins.length + 1}`;
   const near = WORLD.bins.defaultLayout[0];
   const spot = findFreeSpot((x, z) => canPlaceBin(state, id, x, z, 0), near);
   if (!spot) return false;
   state.bins.push({ id, accepts: material, capacityKg: binCapacityKg(state, material), contents: emptyMass(), ...spot, rot: 0 });
+  return true;
+}
+
+/** Opens the second dock, or changes nothing if a bin standing there has nowhere to go. */
+function openDock(state: GameState): boolean {
+  const next = { ...state, bins: state.bins.map((b) => ({ ...b })), upgrades: { ...state.upgrades, dock2: 1 } };
+  if (!openSecondDock(next)) return false;
+  state.bins = next.bins;
+  applyBinCapacity(state);
   return true;
 }
 

@@ -2,6 +2,7 @@ import { WORLD } from '../data/world';
 import type { GameState } from '../state/gameState';
 // Circular with machines.ts, but only used inside functions.
 import { machineFootprints } from './machines';
+import { noBuildAreas } from './docks';
 
 /** Yard layout rules (GDD § 3.4): pure, no three.js. */
 
@@ -52,9 +53,9 @@ export function shelterPosts(x: number, z: number, rot: number): Rect[] {
   return [[f.x0, f.z0], [f.x1 - p, f.z0], [f.x0, f.z1 - p], [f.x1 - p, f.z1 - p]].map(([a, b]) => ({ x0: a, z0: b, x1: a + p, z1: b + p }));
 }
 
-function inYard(f: Rect): boolean {
+function inYard(state: GameState, f: Rect): boolean {
   const L = WORLD.layout;
-  return f.x0 >= -L.bound && f.x1 <= L.bound && f.z0 >= -L.bound && f.z1 <= L.bound && !L.noBuild.some((r) => overlaps(f, r));
+  return f.x0 >= -L.bound && f.x1 <= L.bound && f.z0 >= -L.bound && f.z1 <= L.bound && !noBuildAreas(state).some((r) => overlaps(f, r));
 }
 
 /** Strict overlap (touching edges is fine: bins can stand side by side). */
@@ -66,7 +67,7 @@ export function overlaps(a: Rect, b: Rect): boolean {
 /** Whether `binId` can stand at (x, z, rot): inside the yard, off reserved areas, not on another bin. */
 export function canPlaceBin(state: GameState, binId: string, x: number, z: number, rot: number): boolean {
   const f = binFootprint(x, z, rot);
-  if (!inYard(f)) return false;
+  if (!inYard(state, f)) return false;
   const sh = state.shelter;
   if (sh && shelterPosts(sh.x, sh.z, sh.rot).some((p) => overlaps(f, p))) return false;
   if (machineFootprints(state).some((r) => overlaps(f, r))) return false;
@@ -75,7 +76,7 @@ export function canPlaceBin(state: GameState, binId: string, x: number, z: numbe
 
 /** The shelter's roof stays off reserved areas; its posts must not stand on a bin (bins can go under the roof). */
 export function canPlaceShelter(state: GameState, x: number, z: number, rot: number): boolean {
-  if (!inYard(shelterFootprint(x, z, rot))) return false;
+  if (!inYard(state, shelterFootprint(x, z, rot))) return false;
   const bins = [...state.bins.map((b) => binFootprint(b.x, b.z, b.rot)), ...machineFootprints(state, undefined, true)];
   return shelterPosts(x, z, rot).every((p) => bins.every((b) => !overlaps(p, b)));
 }

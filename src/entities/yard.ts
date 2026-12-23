@@ -185,8 +185,9 @@ function buildGround(root: THREE.Object3D, physics: PhysicsWorld): void {
   });
 }
 
-function buildUnloadingZone(root: THREE.Object3D): void {
-  const u = WORLD.unloadingZone;
+/** `at`: the zone to paint (the second dock's, or the first one). */
+export function buildUnloadingZone(root: THREE.Object3D, at: { x: number; z: number; w: number; d: number } = WORLD.unloadingZone): void {
+  const u = { ...WORLD.unloadingZone, ...at };
   const lw = u.lineWidth;
   const mat = surface('paint', { color: u.color, roughness: 0.7, metalness: 0 });
   const line = (x: number, z: number, w: number, d: number, rot = 0) => {

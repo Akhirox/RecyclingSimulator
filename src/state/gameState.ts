@@ -6,6 +6,7 @@ import type { CategoryId, VehicleKind } from '../data/economy';
 import type { UpgradeId } from '../data/shop';
 import type { MachineKind } from '../data/machines';
 import type { RobotFilter } from '../data/robots';
+import type { RobotPost, RobotUpgradeId, TeamMode, TeamPriority } from '../data/team';
 
 /**
  * Pure, JSON-serializable game state. Never import three.js or Rapier here.
@@ -50,6 +51,8 @@ export interface Request {
   /** Arrival time on the road (game minutes). */
   arrivalMin: number;
   status: RequestStatus;
+  /** Unloading dock it was sent to (0 = the first one). */
+  dock?: number;
 }
 
 /** A delivery the player can order on the computer today (GDD § 4.2). */
@@ -165,7 +168,39 @@ export interface MachineState {
   filter?: RobotFilter;
   /** Receiving floor: overflow gates open (a full funnel sends items out sideways instead of stopping the floor). */
   overflow?: boolean;
+  /** Robot's dock: its robot's identity, experience and upgrades. */
+  bot?: RobotProfile;
 }
+
+/** A robot of the crew (GDD § 8.8). It keeps this when its dock is moved, put away and placed again. */
+export interface RobotProfile {
+  /** R-01, R-02...: given once. */
+  num: number;
+  name: string;
+  /** Items and mass sorted since it was bought: the items are its experience. */
+  items: number;
+  kg: number;
+  today: { day: number; items: number; kg: number };
+  /** Upgrade tiers fitted, and what they cost (€). */
+  ups: Partial<Record<RobotUpgradeId, number>>;
+  spent: number;
+  post: RobotPost;
+  /** What it picks up, kept while its dock is in stock. */
+  filter?: RobotFilter;
+}
+
+/** The robots' crew as a whole. */
+export interface TeamState {
+  mode: TeamMode;
+  /** Material picked up first. */
+  priority: TeamPriority;
+  /** Robots in stock (their dock is in the inventory). */
+  pool: RobotProfile[];
+  /** Counter for robot numbers. */
+  seq: number;
+}
+
+const newTeam = (): TeamState => ({ mode: 'balanced', priority: 'none', pool: [], seq: 0 });
 
 export interface GameState {
   version: number;
@@ -196,6 +231,9 @@ export interface GameState {
   inventory: Partial<Record<MachineKind, number>>;
   /** Counter for machine ids. */
   machineSeq: number;
+  team: TeamState;
+  /** Collection contract suspended by the player. */
+  collectionPaused: boolean;
   phase: Phase;
   /** Game time, minutes since midnight. */
   clockMin: number;
@@ -220,6 +258,7 @@ export function noUpgrades(): Record<UpgradeId, number> {
   return {
     ads: 0, pros: 0, dropoffs: 0, demolition: 0, cables: 0,
     tablet: 0, binSize: 0, extraBin: 0, zone: 0, trolley: 0, shelter: 0, pad: 0,
+    dock2: 0, collect: 0,
   };
 }
 
@@ -249,6 +288,8 @@ export function createInitialState(seed = Date.now() | 0): GameState {
     machines: [],
     inventory: {},
     machineSeq: 0,
+    team: newTeam(),
+    collectionPaused: false,
     phase: 'work',
     clockMin: 0,
     requests: [],
@@ -271,5 +312,10 @@ export function deserializeState(json: string): GameState {
   // Version 9 changed the day loop (no more accepting clients): older saves can't be carried over.
   if (data.version !== STATE_VERSION) throw new Error(`Unsupported save version: ${data.version}`);
   // Merge with defaults so that fields added later get a sane value.
-  return { ...createInitialState(), ...data } as GameState;
+  const base = createInitialState();
+  return {
+    ...base, ...data,
+    upgrades: { ...base.upgrades, ...data.upgrades },
+    team: { ...base.team, ...data.team },
+  } as GameState;
 }

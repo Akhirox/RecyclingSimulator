@@ -5,6 +5,8 @@ import type { GameState } from '../state/gameState';
 import { binFootprint, shelterPosts, type Rect } from './layout';
 import { machineRects } from './machines';
 import { MACHINES, LINE } from '../data/machines';
+import { TEAM, type TeamPriority } from '../data/team';
+import { robotNoGo } from './docks';
 import { canDeposit, LANDFILL_ID } from './containers';
 
 /**
@@ -26,7 +28,7 @@ export interface NavGrid {
 
 /** Obstacles for a robot's body: the no-go areas, bins (and their pits), machines, the shelter's posts. */
 export function robotObstacles(state: GameState): Rect[] {
-  const rects: Rect[] = [...ROBOT.noGo];
+  const rects: Rect[] = robotNoGo(state);
   for (const b of state.bins) rects.push(binFootprint(b.x, b.z, b.rot));
   for (const m of state.machines) {
     // Docks are flat pads robots drive over; only their post stands in the way.
@@ -333,21 +335,19 @@ export function landfillSpots(): DropSpot[] {
   }));
 }
 
-/** Containers that take this material: its bins (the right material only), or the landfill for waste. */
+/** Containers that take this material: its bins (the right material only), and the landfill for waste. */
 export function dropSpotsFor(state: GameState, material: MaterialId, massKg: number): DropSpot[] {
-  if (material === 'waste') return canDeposit(state, LANDFILL_ID, massKg) ? landfillSpots() : [];
-  return state.bins
-    .filter((b) => b.accepts === material && canDeposit(state, b.id, massKg))
-    .flatMap((b) => binSpots(b));
+  const bins = state.bins.filter((b) => b.accepts === material && canDeposit(state, b.id, massKg)).flatMap((b) => binSpots(b));
+  return material === 'waste' && canDeposit(state, LANDFILL_ID, massKg) ? [...landfillSpots(), ...bins] : bins;
 }
 
-/** The drop spot to use: the nearest one (straight line from `from`) that the robot can stand at. */
+/** The drop spot to use: the nearest one (straight line from `from`) that the robot can drive to. */
 export function chooseDrop(g: NavGrid, spots: DropSpot[], from: P2): DropSpot | null {
   let best: DropSpot | null = null, bd = Infinity;
   for (const s of spots) {
     if (!isFree(g, s.stand) && !nearestFree(g, s.stand, 0.6)) continue;
     const d = Math.hypot(s.stand.x - from.x, s.stand.z - from.z);
-    if (d < bd) { bd = d; best = s; }
+    if (d < bd && connected(g, from, s.stand)) { bd = d; best = s; }
   }
   return best;
 }
@@ -373,7 +373,7 @@ export interface ItemView {
  */
 export function overStructure(state: GameState, p: P2): boolean {
   const inside = (r: Rect) => p.x >= r.x0 && p.x <= r.x1 && p.z >= r.z0 && p.z <= r.z1;
-  if (ROBOT.noGo.some(inside)) return true;
+  if (robotNoGo(state).some(inside)) return true;
   if (state.bins.some((b) => inside(binFootprint(b.x, b.z, b.rot)))) return true;
   return state.machines.some((m) => {
     if (m.kind === 'robot') return false;
@@ -403,6 +403,29 @@ export function pickStand(g: NavGrid, item: P2): P2 | null {
   return c;
 }
 
+/** What a robot can do beyond the basics, and the crew's orders. */
+export interface RobotAbility {
+  maxMassKg?: number;
+  workRadius?: number;
+  /** Middle of its work area (its dock if not set). */
+  center?: P2;
+  priority?: TeamPriority;
+  /** Has the telescopic arm that empties the clients' containers. */
+  crane?: boolean;
+}
+
+/** For an item lying in a client's container on its pad: where to stand to take it out (yard side), else null. */
+export function padStandFor(state: GameState, p: P2): P2 | null {
+  const c = WORLD.dropPads.container;
+  for (const d of state.dropoffs) {
+    if (d.status !== 'onPad' && d.status !== 'pickup') continue;
+    const pad = WORLD.dropPads.pads[d.padIndex];
+    if (Math.abs(p.x - pad.x) > c.width / 2 || Math.abs(p.z - pad.z) > c.length / 2) continue;
+    return { x: pad.x, z: pad.z - c.length / 2 - TEAM.padStand };
+  }
+  return null;
+}
+
 /**
  * The next item for a robot: lying still on the ground within the work radius of its dock, light enough, of a kind
  * its setting takes, with a container to go to, reachable, and not taken by another robot or ignored. The nearest
@@ -412,24 +435,32 @@ export function chooseItem(
   state: GameState, g: NavGrid, items: ItemView[], robot: P2, dock: P2, filter: RobotFilter, skip: (id: number) => boolean,
   /** Where other robots work (their pick spots): no stand that close, so two robots don't share a pile's edge. */
   busy: P2[] = [],
+  /** What this robot can do and its orders (default: a robot fresh from the shop, working around its dock). */
+  can: RobotAbility = {},
 ): { item: ItemView; stand: P2 } | null {
+  const center = can.center ?? dock, maxMass = can.maxMassKg ?? ROBOT.maxMassKg;
   const near = ROBOT.radius * 2 + ROBOT.clearance + 0.2;
-  let best: { item: ItemView; stand: P2 } | null = null, bd = Infinity;
-  const R2 = ROBOT.workRadius * ROBOT.workRadius;
+  let best: { item: ItemView; stand: P2 } | null = null, bd = Infinity, bestFirst = false;
+  const R2 = (can.workRadius ?? ROBOT.workRadius) ** 2;
   for (const it of items) {
     if (skip(it.id)) continue;
-    if (it.massKg > ROBOT.maxMassKg || it.y > ROBOT.maxItemY || it.speed > ROBOT.stillSpeed) continue;
+    const inContainer = can.crane ? padStandFor(state, it) : null;
+    if (it.massKg > maxMass || it.y > (inContainer ? TEAM.craneMaxY : ROBOT.maxItemY) || it.speed > ROBOT.stillSpeed) continue;
     if (!robotTakes(filter, it.material)) continue;
-    if ((it.x - dock.x) ** 2 + (it.z - dock.z) ** 2 > R2) continue;
+    if ((it.x - center.x) ** 2 + (it.z - center.z) ** 2 > R2) continue;
+    // The crew's priority material goes before anything else.
+    const first = it.material === can.priority;
+    if (bestFirst && !first) continue;
     const d = (it.x - robot.x) ** 2 + (it.z - robot.z) ** 2;
-    if (d >= bd) continue;
-    if (overStructure(state, it)) continue;
-    const stand = pickStand(g, it);
+    if (d >= bd && first === bestFirst) continue;
+    if (!inContainer && overStructure(state, it)) continue;
+    const stand = inContainer ? nearestFree(g, inContainer, 1.2) : pickStand(g, it);
     if (!stand || !connected(g, dock, stand)) continue;
     if (busy.some((p) => Math.hypot(p.x - stand.x, p.z - stand.z) < near)) continue;
     // Somewhere to take it that the robot can drive to.
     if (!dropSpotsFor(state, it.material, it.massKg).some((s) => connected(g, stand, s.stand))) continue;
     bd = d;
+    bestFirst = first;
     best = { item: it, stand };
   }
   return best;

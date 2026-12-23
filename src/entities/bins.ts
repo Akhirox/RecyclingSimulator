@@ -192,7 +192,7 @@ export class BinField {
     }
     // Material name painted on both long sides.
     const lb = b.label;
-    const labelMat = signMaterial(fr.binSigns[s.accepts], color, contrastText(color));
+    const labelMat = signMaterial(fr.binNames[s.accepts], color, contrastText(color));
     for (const sz of [-1, 1]) {
       const label = new THREE.Mesh(new THREE.PlaneGeometry(lb.width, lb.height), labelMat);
       label.position.set(0, kh + (b.rimHeight - kh) / 2, sz * (W / 2 + 0.006));

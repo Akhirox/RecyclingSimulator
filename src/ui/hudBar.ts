@@ -76,7 +76,7 @@ export class HudBar {
   }
 
   /** `wasteKg`: waste still on the site (the day's goal). */
-  update(s: GameState, zoneKg: number, wasteKg: number): void {
+  update(s: GameState, zoneKg: number[], wasteKg: number): void {
     this.updateStatus(s);
     // Money and goal.
     const waste = Math.round(wasteKg);
@@ -84,7 +84,7 @@ export class HudBar {
     this.set(this.goalEl, `<div class="hud-goal"><div class="head">${ICONS.check}${fr.goal.title}</div><div class="body">${goalHtml(s, waste)}</div></div>`);
     // Alerts: clients at the gate, drop-off containers, a saturated zone.
     const waiting = queuedCount(s);
-    const zone = Math.min(1, zoneKg / zoneLimitKg(s));
+    const zones = zoneKg.map((kg) => Math.min(1, kg / zoneLimitKg(s)));
     const drops = s.dropoffs.filter((d) => d.status === 'onPad' || (d.status === 'pickup' && d.emptiedAtMin === null)).map((d) => {
       const left = d.deadlineMin - s.clockMin, n = d.padIndex + 1;
       if (left > 0) return `<div class="alert ${left < 20 ? 'warn' : ''}">${ICONS.box}${fr.dropoff.hud(n, Math.ceil(left))}</div>`;
@@ -92,7 +92,7 @@ export class HudBar {
     }).join('');
     this.set(this.alerts, `
       ${waiting > 0 ? `<div class="alert warn">${ICONS.truck}${fr.hud.waiting(waiting)}</div>` : ''}
-      ${zone >= 1 ? `<div class="alert bad">${ICONS.zone}${fr.hud.zoneFull}</div>` : ''}
+      ${zones.every((z) => z >= 1) ? `<div class="alert bad">${ICONS.zone}${fr.hud.zoneFull}</div>` : ''}
       ${drops}`);
     // Gauges.
     const impact = s.impact;
@@ -103,7 +103,7 @@ export class HudBar {
     this.set(this.gauges, `
       ${g(ICONS.truck, fr.hud.vehicles, s.requests.length ? s.requests.filter((r) => r.status !== 'scheduled').length / s.requests.length : 0, 'var(--info)',
         `${s.requests.filter((r) => r.status !== 'scheduled').length}/${s.requests.length}`)}
-      ${g(ICONS.zone, fr.hud.zone, zone, zone >= 1 ? 'var(--bad)' : 'var(--accent)', `${Math.round(zone * 100)} %`, zone >= 1)}
+      ${zones.map((zone, i) => g(ICONS.zone, zones.length > 1 ? fr.docks.gauge(i + 1) : fr.hud.zone, zone, zone >= 1 ? 'var(--bad)' : 'var(--accent)', `${Math.round(zone * 100)} %`, zone >= 1)).join('')}
       ${g(ICONS.leaf, fr.hud.impact, impact / 100, impactColor, impact.toFixed(0), false, ENVIRONMENT.fineThreshold / 100)}
       ${g(ICONS.pit, fr.hud.landfill, fill, '#c9a27a', `${Math.round(fill * 100)} %`)}`);
   }

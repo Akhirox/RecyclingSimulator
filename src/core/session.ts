@@ -10,7 +10,10 @@ import type { Item } from '../entities/items';
 import { formatClock } from '../systems/day';
 import { dropoffFor, containerDropped, checkPickup, driverLeaves, completePickup, payoutFactor } from '../systems/dropoffs';
 import { dropPile } from '../entities/spawn';
-import { WORLD } from '../data/world';
+import { DOCKS } from '../data/docks';
+import type { TeamHandlers, RobotLive } from '../ui/teamView';
+import { collectBins, collectionDue } from '../systems/collection';
+import { cleanName, ensureTeam, profileOf, robotDocks, upgradeRobot } from '../systems/team';
 import type { Screens } from '../ui/screens';
 import type { HudBar } from '../ui/hudBar';
 import type { CommandBus } from './commands';
@@ -33,8 +36,10 @@ export interface SessionDeps {
   drops: DropContainers;
   /** The item the player is holding (not counted as "inside" a container). */
   heldItem(): Item | null;
-  /** Mass (kg) of the items lying in the unloading zone. */
-  zoneKg(): number;
+  /** Mass (kg) of the items lying in each open unloading zone. */
+  zoneKg(): number[];
+  /** What a robot is doing, for the crew's panel. */
+  robotLive(machineId: string): RobotLive | null;
   /** Mass (kg) of all the waste still on the site (lying around, carried, or in a pad container). */
   wasteKg(): number;
   screens: Screens;
@@ -55,6 +60,9 @@ export interface SessionDeps {
 export class Session {
   /** Drop-offs whose waiting driver was announced (one toast each). */
   private readonly announced = new Set<string>();
+  /** Window shown last, to redraw it after an order. */
+  private window: 'office' | 'shop' = 'office';
+  private collects = 0;
 
   constructor(readonly state: GameState, private readonly d: SessionDeps) {
     d.commands.register('sellBin', (cmd) => {
@@ -90,6 +98,48 @@ export class Session {
       this.d.hudBar.toast(fr.machines.sold(fr.eur0(refund)));
       if (this.d.screens.isOpen) this.openShop();
     });
+    d.commands.register('robotOrder', (cmd) => {
+      const m = robotDocks(this.state).find((x) => x.id === cmd.machineId);
+      if (!m) return;
+      const p = profileOf(this.state, m), name = cmd.name !== undefined ? cleanName(cmd.name) : '';
+      if (name) p.name = name;
+      if (cmd.filter) m.filter = cmd.filter;
+      if (cmd.post) p.post = cmd.post;
+      this.redraw();
+    });
+    d.commands.register('robotUpgrade', (cmd) => {
+      if (!upgradeRobot(this.state, cmd.machineId, cmd.upgrade)) return;
+      const m = robotDocks(this.state).find((x) => x.id === cmd.machineId)!;
+      this.d.hudBar.toast(fr.team.fitted(profileOf(this.state, m).name, fr.team.upgrades[cmd.upgrade]));
+      saveGame(this.state);
+      this.redraw();
+    });
+    d.commands.register('teamOrder', (cmd) => {
+      if (cmd.mode) this.state.team.mode = cmd.mode;
+      if (cmd.priority) this.state.team.priority = cmd.priority;
+      this.redraw();
+    });
+    d.commands.register('pauseCollection', (cmd) => {
+      this.state.collectionPaused = cmd.paused;
+      this.redraw();
+    });
+  }
+
+  /** Redraws the open window after an order. */
+  private redraw(): void {
+    if (!this.d.screens.isOpen) return;
+    if (this.window === 'shop') this.openShop();
+    else this.openOffice();
+  }
+
+  private teamHandlers(): TeamHandlers {
+    const cmd = this.d.commands, playerId = LOCAL_PLAYER_ID;
+    return {
+      live: (id) => this.state.phase === 'work' ? this.d.robotLive(id) : null,
+      order: (machineId, o) => cmd.dispatch({ type: 'robotOrder', playerId, machineId, ...o }),
+      upgrade: (machineId, upgrade) => cmd.dispatch({ type: 'robotUpgrade', playerId, machineId, upgrade }),
+      team: (o) => cmd.dispatch({ type: 'teamOrder', playerId, ...o }),
+    };
   }
 
   /** Title screen. */
@@ -144,9 +194,10 @@ export class Session {
         : r.kind === 'dropoff' ? fr.toast.dropoffArrived(what, fr.eur0(r.price))
           : fr.toast.clientArrived(fr.vehicles[r.vehicle], what, fr.eur0(r.price)));
     }
-    const next = nextToUnload(s, this.d.zoneKg(), this.d.traffic.yardBusy);
-    if (next) {
-      const items = startUnloading(s, next.id);
+    const go = nextToUnload(s, this.d.zoneKg(), (r, dock, pad) => this.d.traffic.canEnter(r.id, dock, pad));
+    if (go) {
+      const next = go.request, dock = go.dock ?? 0;
+      const items = startUnloading(s, next.id, dock);
       const id = next.id;
       if (next.kind === 'dropoff') {
         const pad = dropoffFor(s, id)!.padIndex;
@@ -157,10 +208,11 @@ export class Session {
           this.d.hudBar.toast(fr.toast.dropped(d.padIndex + 1, formatClock(d.deadlineMin)));
         }, () => finishUnloading(s, id));
       } else {
-        this.d.traffic.enter(id, items, () => finishUnloading(s, id));
+        this.d.traffic.enter(id, dock, items, () => finishUnloading(s, id));
       }
     }
     this.updateDropoffs();
+    this.updateCollection();
     this.updateGoal();
     this.d.traffic.update(dt);
     if (advanceClock(s, dt)) {
@@ -193,6 +245,18 @@ export class Session {
         : factor < 1 ? fr.toast.returnedLate(n, fr.eur(pay), Math.round((1 - factor) * 100))
           : fr.toast.returned(n, fr.eur(pay)));
     }
+  }
+
+  /** Collection contract: calls the truck when a bin is nearly full; it sells when it reaches the weighbridge. */
+  private updateCollection(): void {
+    const s = this.state;
+    if (this.d.traffic.collecting || !collectionDue(s)) return;
+    this.d.traffic.collect(`collect-${++this.collects}`, () => {
+      const sold = collectBins(s);
+      if (sold.length === 0) return;
+      this.d.containers.markDirty();
+      this.d.hudBar.toast(fr.collection.toast(sold.length, fr.eur(sold.reduce((a, r) => a + r.revenue, 0))));
+    });
   }
 
   /** The day's goal: announce once when everything has been dealt with. */
@@ -236,12 +300,15 @@ export class Session {
   openOffice(): void {
     if (this.state.phase !== 'work') return;
     const cmd = this.d.commands;
+    this.window = 'office';
     this.d.screens.showOffice(this.state, this.d.zoneKg(), this.d.wasteKg(), {
       order: (offerId) => cmd.dispatch({ type: 'placeOrder', playerId: LOCAL_PLAYER_ID, offerId }),
       sell: (binId) => cmd.dispatch({ type: 'sellBin', playerId: LOCAL_PLAYER_ID, binId }),
       endDay: () => cmd.dispatch({ type: 'endDay', playerId: LOCAL_PLAYER_ID }),
       resume: () => { this.d.screens.hide(); this.d.play(); },
       shop: () => this.openShop(),
+      pauseCollection: (paused) => cmd.dispatch({ type: 'pauseCollection', playerId: LOCAL_PLAYER_ID, paused }),
+      team: this.teamHandlers(),
     });
   }
 
@@ -261,7 +328,9 @@ export class Session {
         // A drop-off with no pad left is dumped like the others.
         if (r.kind === 'dropoff') r.kind = 'fee';
         r.status = 'queued';
-        dropPile(this.d.items, startUnloading(s, r.id), WORLD.unloadingZone);
+        // On the emptiest dock.
+        const kg = this.d.zoneKg(), dock = kg.indexOf(Math.min(...kg));
+        dropPile(this.d.items, startUnloading(s, r.id, dock), DOCKS[dock].zone);
         finishUnloading(s, r.id);
       }
     } else if (!canEndDay(s)) {
@@ -290,7 +359,9 @@ export class Session {
   private openShop(): void {
     const s = this.state;
     const cmd = this.d.commands;
+    this.window = 'shop';
     this.d.screens.showShop(s, {
+      team: this.teamHandlers(),
       buy: (upgrade, material) => cmd.dispatch({ type: 'buyUpgrade', playerId: LOCAL_PLAYER_ID, upgrade, material }),
       buyMachine: (kind) => cmd.dispatch({ type: 'buyMachine', playerId: LOCAL_PLAYER_ID, kind }),
       sellStock: (kind) => cmd.dispatch({ type: 'sellStock', playerId: LOCAL_PLAYER_ID, kind }),
@@ -312,5 +383,6 @@ export class Session {
   private replaceState(next: GameState): void {
     for (const k of Object.keys(this.state)) delete (this.state as unknown as Record<string, unknown>)[k];
     Object.assign(this.state, next);
+    ensureTeam(this.state);
   }
 }
