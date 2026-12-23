@@ -449,3 +449,6 @@ kbd.mouse { background: linear-gradient(#ffe08a, var(--accent)); box-shadow: 0 3
 .today .label { font-size: 13px; line-height: 1.2; }
 .today-ev { padding: 2px 0 4px; line-height: 1.3; color: #c9d2da; }
 .today-ev b { color: var(--info); text-transform: uppercase; letter-spacing: 0.4px; }
+/* --- Title screen: the yard at golden hour shows through --- */
+.screen:has(> .title-screen) { background: none; backdrop-filter: none; }
+.screen .title-screen { background: linear-gradient(90deg, rgba(8,10,12,0.82), rgba(8,10,12,0.45) 38%, rgba(8,10,12,0.05) 62%, rgba(8,10,12,0.3)); }

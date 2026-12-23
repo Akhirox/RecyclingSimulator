@@ -3,19 +3,21 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PhysicsWorld } from '../physics/physicsWorld';
 import { WORLD } from '../data/world';
-import { boxGeo, surface } from '../render/textures';
+import { yardGroundMaterial } from '../render/groundMaterial';
+import { boxGeo } from '../render/textures';
+import { paintYard } from './yardPaint';
 
 export interface Hole { x0: number; z0: number; x1: number; z1: number }
 
 /**
- * The yard's concrete ground, with holes: the landfill pit and one pit per semi-buried bin. Holes are axis-aligned
+ * The yard's ground (concrete, asphalt and markings: see groundMaterial), with holes: the landfill pit and one pit per semi-buried bin. Holes are axis-aligned
  * (bins only turn by quarter turns), so the slab is cut into a grid of rectangles, merged per row. Rebuilt (mesh
  * and colliders) whenever a bin is placed elsewhere.
  */
 export class YardGround {
   private mesh: THREE.Mesh | null = null;
   private body: RAPIER.RigidBody | null = null;
-  private readonly material = surface('concrete', { color: 0xd2cbc0 });
+  private readonly material = yardGroundMaterial(paintYard());
 
   constructor(private readonly scene: THREE.Scene, private readonly physics: PhysicsWorld) {}
 
@@ -45,9 +47,6 @@ export class YardGround {
     const geos = rects.map((r) => {
       const w = r.x1 - r.x0, d = r.z1 - r.z0;
       const g = boxGeo(w, T, d);
-      // Align the texture's slab joints on the world grid (top face).
-      const uv = g.attributes.uv as THREE.BufferAttribute;
-      for (let i = 8; i < 12; i++) uv.setXY(i, uv.getX(i) + r.x0, uv.getY(i) - r.z1);
       g.translate((r.x0 + r.x1) / 2, -T / 2, (r.z0 + r.z1) / 2);
       return g;
     });

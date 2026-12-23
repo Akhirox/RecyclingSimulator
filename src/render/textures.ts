@@ -7,7 +7,7 @@ import * as THREE from 'three';
  */
 export type SurfaceKind =
   | 'grass' | 'concrete' | 'asphalt' | 'brick' | 'planks' | 'wood' | 'paint' | 'blocks' | 'dirt'
-  | 'corrugated' | 'hazard' | 'shingles' | 'grain' | 'rubber' | 'cardboard' | 'fabric' | 'plastic';
+  | 'corrugated' | 'hazard' | 'shingles' | 'grain' | 'rubber' | 'cardboard' | 'fabric' | 'plastic' | 'slab' | 'tarmac' | 'turf' | 'boards';
 
 interface Painter {
   /** Canvas size (px) and meters covered by one repeat. */
@@ -404,6 +404,77 @@ const PAINTERS: Record<SurfaceKind, Painter> = {
       p.noise(4, 4);
     },
   },
+  // The yard's ground (see groundMaterial): plain textures, the joints, stains and markings are added by the shader.
+  slab: {
+    size: 512, tile: 3, normal: 0.5, roughness: 0.9,
+    draw(p) {
+      p.fill('#bfbeb8', 0.6);
+      const r = p.rnd, s = p.size;
+      for (let i = 0; i < 50; i++) p.blotch(r() * s, r() * s, 25 + r() * 80, pick(r, ['#c9c8c2', '#b4b3ad', '#c4c1b8', '#b9bab7']), 0.3);
+      p.noise(6, 9);
+      // Broom finish: faint parallel lines.
+      for (let y = 0; y < s; y += 4) p.rect(0, y, s, 1, null, 0.5 + r() * 0.12);
+      for (let i = 0; i < 500; i++) p.rect(r() * s, r() * s, 1 + r() * 2, 1 + r() * 2, pick(r, ['#a5a39c', '#d2d1cb']), 0.45 + r() * 0.3);
+    },
+  },
+  tarmac: {
+    size: 512, tile: 3, normal: 0.8, roughness: 0.92,
+    draw(p) {
+      p.fill('#66696f', 0.5);
+      const r = p.rnd, s = p.size;
+      for (let i = 0; i < 40; i++) p.blotch(r() * s, r() * s, 30 + r() * 80, pick(r, ['#5e6167', '#6f7277', '#686a6d']), 0.35);
+      p.noise(10, 26);
+      for (let i = 0; i < 5000; i++) p.rect(r() * s, r() * s, 1 + r() * 1.6, 1 + r() * 1.6, pick(r, ['#83868a', '#54565c', '#8f8d87']), 0.4 + r() * 0.5);
+    },
+  },
+  /** Weathered fence boards: greyish tan, one tone per board. */
+  boards: {
+    size: 512, tile: 2, normal: 1.4, roughness: 0.9,
+    draw(p) {
+      const s = p.size, n = 10, w = s / n, r = p.rnd;
+      p.fill('#4d4238', 0.1);
+      for (let i = 0; i < n; i++) {
+        const x = i * w + 1.5;
+        p.rect(x, 0, w - 3, s, pick(r, ['#b59d80', '#c0a98c', '#a8917a', '#b8a288', '#ad9472', '#c4b094']), 0.7);
+        for (let k = 0; k < 10; k++) {
+          const gx = x + 3 + r() * (w - 9);
+          p.c.strokeStyle = rgba(pick(r, ['#7c6650', '#d8c6aa']), 0.32);
+          p.c.lineWidth = 0.8 + r();
+          p.c.beginPath();
+          p.c.moveTo(gx, 0);
+          for (let y = 0; y <= s; y += 32) p.c.lineTo(gx + Math.sin((y / s) * Math.PI * 2 + k) * 2, y);
+          p.c.stroke();
+        }
+        if (r() < 0.5) p.blotch(x + r() * w, r() * s, 4 + r() * 6, '#6e543c', 0.6, -0.2);
+        for (const y of [s * 0.14, s * 0.64]) p.rect(x + w / 2 - 2, y, 3, 3, '#45403a', 0.9);
+      }
+      p.noise(8, 10);
+    },
+  },
+  turf: {
+    size: 512, tile: 4, normal: 1, roughness: 0.96,
+    draw(p) {
+      p.fill('#7f9c3e', 0.5);
+      const r = p.rnd, s = p.size;
+      for (let i = 0; i < 50; i++) p.blotch(r() * s, r() * s, 25 + r() * 80, pick(r, ['#8dab48', '#6f8d35', '#93a94a', '#668434']), 0.3);
+      const cols = ['#90ad49', '#75933a', '#a3b855', '#678634', '#86a243', '#9ab04f'];
+      for (let i = 0; i < 9000; i++) {
+        const x = r() * s, y = r() * s, len = 3 + r() * 8, a = -Math.PI / 2 + (r() - 0.5) * 1.6;
+        const col = pick(r, cols);
+        p.wrap(x, y, 14, (px, py) => {
+          for (const [ctx, c] of [[p.c, col], [p.h, 'rgba(255,255,255,0.22)']] as const) {
+            ctx.strokeStyle = c;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.lineTo(px + Math.cos(a) * len, py + Math.sin(a) * len);
+            ctx.stroke();
+          }
+        });
+      }
+      p.noise(6, 8);
+    },
+  },
 };
 
 interface Maps { map: THREE.CanvasTexture; normalMap: THREE.CanvasTexture; painter: Painter }
@@ -521,6 +592,12 @@ export function planarUV<G extends THREE.BufferGeometry>(g: G): G {
   for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i), pos.getY(i));
   uv.needsUpdate = true;
   return g;
+}
+
+/** The textures of a surface, for custom shaders. `tile` = meters covered by one repeat. */
+export function surfaceMaps(kind: SurfaceKind): { map: THREE.Texture; normalMap: THREE.Texture; tile: number } {
+  const { map, normalMap, painter } = getMaps(kind);
+  return { map, normalMap, tile: painter.tile };
 }
 
 /** Shared subtle detail map for the plain colored materials. */

@@ -4,7 +4,7 @@ import { SCENERY } from '../data/scenery';
 import { boxGeo, scaleUV, surface } from '../render/textures';
 import { flatMaterial } from '../render/materials';
 
-/** Static decor of the yard: shipping container, pallets, barrels, a tank, lamp posts. Visual + simple colliders. */
+/** Static decor of the yard: shipping container, pallets, barrels, a tank. Visual + simple colliders. */
 export function buildProps(root: THREE.Object3D, physics: PhysicsWorld): void {
   const p = SCENERY.props;
   const R = physics.rapier;
@@ -79,20 +79,5 @@ export function buildProps(root: THREE.Object3D, physics: PhysicsWorld): void {
     for (const y of [0.4, 0.8, 1.15]) for (const z of [-0.47, 0.47]) add(root, boxGeo(1.15, 0.03, 0.03), cage, t.x, y, t.z + z);
     add(root, new THREE.CylinderGeometry(0.15, 0.15, 0.08, 16), flatMaterial(0x2a2c30), t.x, 1.2, t.z);
     solidBox(t.x, 0.6, t.z, 1.2, 1.2, 1.0);
-  }
-
-  // Lamp posts outside the fence, the arm and lamp over it.
-  const pole = surface('paint', { color: 0x5b6067, metalness: 0.5, roughness: 0.45 });
-  const lampMat = new THREE.MeshStandardMaterial({ color: 0xfff6dc, emissive: 0xfff0c8, emissiveIntensity: 0.4 });
-  for (const l of p.lamps) {
-    const inward = new THREE.Vector3(-Math.sign(Math.abs(l.x) > 30 ? l.x : 0), 0, -Math.sign(Math.abs(l.z) > 30 ? l.z : 0));
-    const H = 6.5;
-    add(root, new THREE.CylinderGeometry(0.07, 0.11, H, 12), pole, l.x, H / 2, l.z);
-    const arm = add(root, boxGeo(1.6, 0.08, 0.08), pole, l.x + inward.x * 0.8, H - 0.1, l.z + inward.z * 0.8);
-    arm.rotation.y = Math.atan2(-inward.z, inward.x);
-    const head = add(root, boxGeo(0.6, 0.12, 0.3), pole, l.x + inward.x * 1.55, H - 0.2, l.z + inward.z * 1.55);
-    head.rotation.y = arm.rotation.y;
-    const glow = add(root, boxGeo(0.5, 0.02, 0.22), lampMat, l.x + inward.x * 1.55, H - 0.27, l.z + inward.z * 1.55);
-    glow.rotation.y = arm.rotation.y;
   }
 }
