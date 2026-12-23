@@ -1,6 +1,9 @@
-import type { GameState, MachineState } from '../state/gameState';
+import type { BinState, GameState, MachineState } from '../state/gameState';
 import type { MachineKind } from '../data/machines';
 import type { MaterialId } from '../data/materials';
+import { addWasteSkip, dockCount } from './docks';
+import { emptyMass } from '../state/gameState';
+import { binCapacityKg } from './shop';
 import { machineFrame, machinePorts, receiverPose, toWorld } from './machines';
 
 /**
@@ -39,29 +42,58 @@ const STEPS: Step[] = [
   { kind: 'belt', rot: 2 },
 ];
 
+/**
+ * The second dock's line, when it is open: short, straight north between its own bins (on alternate sides), ending over
+ * its waste skip.
+ */
+const STEPS_2: Step[] = [
+  { kind: 'magnet', rot: 1, bin: 'steel' },
+  { kind: 'sorter', rot: 1, mirror: true, target: 'aluminium', bin: 'aluminium' },
+  { kind: 'sorter', rot: 1, target: 'copper', bin: 'copper' },
+];
+/** From the last piece's output to the middle of the skip standing across it. */
+const SKIP_OFFSET = 1.5;
+
 /** A bin under a separator's chute: its long side along the flow, its middle this far right of the belt. */
 const BIN_OFFSET = 3.3;
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
 export function buildDemoLine(state: GameState): void {
-  const line: MachineState[] = [{ id: 'demo-0', kind: 'receiver', ...receiverPose() }];
-  STEPS.forEach((st, i) => {
+  const line1 = layLine(0, STEPS, (mat) => state.bins.find((b) => b.accepts === mat));
+  const line2 = dockCount(state) > 1 ? layLine(1, STEPS_2, (mat) => {
+    const id = `demo-bin-${mat}`;
+    let bin = state.bins.find((b) => b.id === id);
+    if (!bin) state.bins.push((bin = { id, accepts: mat, capacityKg: binCapacityKg(state, mat), contents: emptyMass(), x: 0, z: 0, rot: 0 }));
+    return bin;
+  }) : [];
+  if (line2.length > 0) {
+    if (!state.bins.some((b) => b.accepts === 'waste')) addWasteSkip(state);
+    const out = machinePorts(line2[line2.length - 1]).output;
+    Object.assign(state.bins.find((b) => b.accepts === 'waste')!, { x: r3(out.x), z: r3(out.z - SKIP_OFFSET), rot: 0 });
+  }
+  state.machines = [...line1, ...line2];
+  state.machineSeq = Math.max(state.machineSeq, state.machines.length);
+}
+
+/** Pieces end to end from dock `dock`'s receiving floor, each separator with its bin. */
+function layLine(dock: number, steps: Step[], binFor: (mat: MaterialId) => BinState | undefined): MachineState[] {
+  const line: MachineState[] = [{ id: `demo-${dock}-0`, kind: 'receiver', ...receiverPose(dock) }];
+  steps.forEach((st, i) => {
     const prev = machinePorts(line[line.length - 1]).output;
     // Where this piece's input is when it stands at the origin: move it onto the previous output.
     const at0 = machinePorts({ kind: st.kind, x: 0, z: 0, rot: st.rot, mirror: !!st.mirror }).input!;
     const m: MachineState = {
-      id: `demo-${i + 1}`, kind: st.kind, rot: st.rot, mirror: !!st.mirror,
+      id: `demo-${dock}-${i + 1}`, kind: st.kind, rot: st.rot, mirror: !!st.mirror,
       x: r3(prev.x - at0.x), z: r3(prev.z - at0.z),
       ...(st.target ? { target: st.target } : {}),
     };
     line.push(m);
     if (st.bin) {
-      const bin = state.bins.find((b) => b.accepts === st.bin);
+      const bin = binFor(st.bin);
       const p = toWorld(machineFrame(m), 0, BIN_OFFSET);
       if (bin) Object.assign(bin, { x: r3(p.x), z: r3(p.z), rot: m.rot });
     }
   });
-  state.machines = line;
-  state.machineSeq = Math.max(state.machineSeq, line.length);
+  return line;
 }
