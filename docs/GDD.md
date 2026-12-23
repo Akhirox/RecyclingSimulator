@@ -69,11 +69,13 @@ Le joueur organise son espace comme il veut : il regarde une benne de tri, appui
 
 Une nouvelle partie guide le joueur en 8 étapes, dans l'ordre : attraper, trier un métal, jeter un déchet, réussir un lancer de 4 m, enchaîner 3 bons tris, installer un module, vendre une benne, vider le site. Une carte à gauche de l'écran donne l'étape et la touche ; une flèche montre l'endroit quand c'est utile. Chaque étape donne de l'expérience, et la dernière 100 €. Une ancienne sauvegarde saute ces étapes.
 
+**Astuces.** Ensuite, 16 cartes « Astuce » s'affichent une seule fois, au moment où leur sujet se présente : première erreur de tri, quai presque plein, benne bien remplie, pesée suspecte, première machine en stock… Jamais deux à la fois, avec une pause entre elles. Tout se relit à tout moment dans le **carnet de bord** (touche H). Les seuils sont dans `data/tips.ts`.
+
 ### 3.6 Des journées différentes
 
 - **Événement du jour** : 55 % des journées ont un événement, jamais deux fois le même de suite. Cours d'un métal qui flambe, grand nettoyage (plus de clients), lendemain de brocante (plus de trouvailles), taxe sur l'enfouissement, visite de l'inspecteur (prime si 2 erreurs au plus), journée calme.
 - **Annonce la veille** : le bilan et la boutique annoncent l'événement du lendemain. On peut donc garder son cuivre pour demain.
-- **Météo** : soleil, nuages, pluie ou brume. Elle ne change que l'ambiance.
+- **Météo** : soleil, nuages, pluie ou brume. Elle change l'ambiance, et aide à juger une excuse à la pesée (§ 4.6).
 - **Note du jour** (S, A, B, C ou D) : site vidé (55 points), peu d'erreurs de tri (30 points, à 0 pour 12 % d'erreurs), site vidé en avance (15 points, au complet avec 90 min d'avance). Une bonne note donne de l'expérience.
 
 ## 4. Les clients et le planning
@@ -140,6 +142,34 @@ La récompense (argent et expérience) tombe dès que la cible est atteinte. Un 
 - Les heures d'arrivée sont tirées le matin. La journée est découpée en autant de créneaux qu'il y a de clients, et chacun arrive au hasard dans son créneau. Les créneaux sont plus larges entre 12 h et 13 h 30 (creux de midi).
 - Le premier client arrive dès l'ouverture, le dernier au plus tard à 16 h 30. Pas de porte-benne après 16 h.
 - La dernière heure et demie sert à finir le tri et à vendre.
+
+### 4.6 La pesée au pont-bascule
+
+Chaque véhicule passe sur la balance, qui affiche son poids. À partir du jour 2, un client sur cinq environ (2 par jour au plus) pèse **plus que ce qu'il a déclaré**. Il s'arrête sur le pont et donne une raison. Le joueur s'approche et tranche : **E** facture l'écart, **G** laisse passer. Tout ce qu'il faut pour juger est visible :
+
+| Excuse | Tient debout si… |
+|---|---|
+| La bâche a pris l'eau | il pleut |
+| On est venus à plusieurs | l'écart ne dépasse pas 180 kg |
+| C'est mon outillage | le véhicule est une camionnette ou un camion benne, écart de 150 kg au plus |
+| Votre balance est déréglée | jamais |
+
+- **Menteur facturé** : supplément (l'écart au tarif d'entrée × 1,3), expérience, +1 de réputation. Un menteur apporte vraiment les déchets qu'il cache.
+- **Honnête cru** : pourboire de 10 €, expérience, +3 de réputation.
+- **Honnête facturé** : le supplément est encaissé, mais −6 de réputation.
+- **Menteur cru** : rien, sauf ses déchets en plus à trier.
+- **Sans réponse** au bout de 35 s, il repart : la route ne se bloque jamais.
+
+Le **portique de contrôle** (900 €, après « Clients professionnels ») juge à la place du joueur, sans pourboire pour le jugement ni expérience.
+
+### 4.7 La réputation
+
+De 0 à 100, affichée en étoiles. Elle commence à 50.
+
+- **Monte** : site vidé le soir (+2), note S (+1), pesées bien jugées.
+- **Baisse** : client jamais servi (−3 chacun, −9 au plus), plus de 300 kg laissés le soir (−2), client honnête facturé.
+- **Effets** : droits d'entrée de −10 % à +10 % ; un client de plus par jour dès 75, un de moins sous 20.
+- Chaque nuit, elle revient d'un demi-point vers 50.
 
 ## 5. Matériaux et objets
 
@@ -347,6 +377,9 @@ Achat à la boutique (onglet « Ligne de tri »). **Les pièces achetées vont d
 | Mon robot (modules, défis, trouvailles) | C |
 | Scanner, une fois installé | V |
 | Garder une trouvaille | E |
+| Pesée suspecte, près du pont : facturer / laisser passer | E / G |
+| Carnet de bord (règles et astuces) | H |
+| Outils du mode dev | F2 |
 | Debug | F3 |
 | Pause, ou fermer le menu ouvert (ordinateur, boutique) | Échap |
 
@@ -362,7 +395,7 @@ Un réticule au centre de l'écran affiche le nom de l'objet visé, sa masse et 
 
 ### 9.1 Mon robot : expérience, modules, défis (touche C)
 
-- **Expérience** : chaque bon tri à la main rapporte (2 + 0,12 par kg), multiplié par la série (+10 % par tri, jusqu'à ×3), avec un bonus pour les lancers de plus de 5 m et +25 % depuis l'abri du préau. Le reste du travail compte aussi un peu (clients servis, ventes, journée réussie), pour qu'un centre automatisé fasse encore progresser le joueur.
+- **Expérience** : chaque bon tri à la main rapporte (1,5 + 0,08 par kg), multiplié par la série (+5 % par tri, jusqu'à ×2), avec un bonus pour les lancers de plus de 5 m et +25 % depuis l'abri du préau. Le reste du travail compte aussi un peu (clients servis, ventes, journée réussie), pour qu'un centre automatisé fasse encore progresser le joueur.
 - **Série** : deux bons tris à moins de 8 s d'écart s'enchaînent. Tous les 10, une prime en argent (2 à 10 €). Une erreur remet la série à zéro.
 - **Un niveau = un module à installer**, au choix parmi 9, sur 3 niveaux chacun :
 
@@ -380,6 +413,10 @@ Un réticule au centre de l'écran affiche le nom de l'objet visé, sa masse et 
 
 - **Pince grappe** : en gardant le clic gauche, passer le viseur sur un autre objet du même matériau l'ajoute à la prise. Tout part ensemble au lancer.
 - **Défis** : des cibles sur toute la partie (objets triés, plus longue série, plus long lancer, ventes, trouvailles…), payées une fois en expérience et en argent.
+
+### 9.2 Mode dev
+
+Bouton « Mode dev » de l'écran titre : une partie de test à part, avec sa propre sauvegarde. L'argent est infini et le centre ne ferme jamais. **F2** ouvre les outils : horloge (normale, ×4, arrêtée), météo, événement, fin de journée, client, client au poids suspect, tas, trouvaille, bennes pleines, site vidé, tout débloquer, machines, robots, ligne montée, niveau, modules, premiers pas, astuces, remise à zéro. Le panneau de debug (F3) reste disponible partout.
 
 ## 10. Direction artistique
 
@@ -591,6 +628,8 @@ Chaque étape doit rester jouable et testable.
 - ~~Boutique du soir avec les premières améliorations (§ 8.4)~~ (livrée : tablette, bennes agrandies, benne supplémentaire, zone agrandie, diable, préau, emplacement P3 ; la publicité est devenue une extension)
 - [x] Contrats sur plusieurs jours (§ 4.4)
 - [x] Progression du robot joueur : expérience, modules, défis, note du jour, premiers pas (§ 3.5, 3.6, 9.1)
+- [x] Astuces au bon moment et carnet de bord (§ 3.5), mode dev (§ 9.2)
+- [x] Pesée à juger au pont-bascule (§ 4.6) et réputation du centre (§ 4.7)
 - [x] Trouvailles et vitrine (§ 5.5), événements du jour et météo (§ 3.6)
 - [x] Camion de collecte (§ 8.8)
 - Incinérateur, particules et filtres
@@ -601,7 +640,7 @@ Chaque étape doit rester jouable et testable.
 ### v0.3 — Gestion
 - [x] ~~Employés (trieur, cariste) avec salaires~~ remplacés par l'équipe de robots (§ 8.8)
 - ~~Séparateur à courants de Foucault~~ (remplacé par la trieuse optique réglable), broyeur, presse à balles
-- Réputation des vendeurs, outils d'inspection, négociation
+- ~~Réputation des vendeurs, outils d'inspection~~ (livrés sous une autre forme : pesée et réputation du centre), négociation
 - Événements (inspection, incendie de batterie, client pressé)
 
 ### v0.4+ — Automatisation et coop

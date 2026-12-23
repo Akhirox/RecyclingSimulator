@@ -2,6 +2,22 @@
 
 ## [Non publié] — v0.1 en cours
 
+### Pesée, réputation, astuces, mode dev et corrections
+- **Pont-bascule** : la balance n'était qu'un décor. Elle pèse maintenant chaque véhicule. Certains clients pèsent plus que déclaré, donnent une excuse, et le joueur juge : facturer (E) ou laisser passer (G). Portique de contrôle à acheter pour l'automatiser.
+- **Réputation du centre** en étoiles : elle joue sur les droits d'entrée et le nombre de clients.
+- **Astuces** : 16 cartes affichées une fois, au bon moment, et un carnet de bord (H) pour tout relire.
+- **Mode dev** sur l'écran titre : argent infini, outils de test (F2), sauvegarde séparée.
+- **Expérience** : bien plus lente. Dans le modèle : niveau 5 vers le jour 5 ou 6, niveau 10 vers le jour 29 (avant : 5 à 7 dès le premier jour). Une ancienne sauvegarde garde son niveau.
+- **Corrigé** : bandeau de niveau coupé ; objets encastrés l'un dans l'autre, qui se séparent maintenant seuls ; sauts de caméra dus aux pics de la souris, filtrés (compteur dans F3).
+- **Sons** : pas du robot, bips de recul, chocs et robots adoucis et moins fréquents.
+- **Interface** : le cadre de niveau ne recouvre plus les jauges quand il y a deux quais.
+
+### Décisions (pesée et réputation)
+- L'excuse d'un menteur ne tient jamais debout et celle d'un honnête toujours : le joueur peut avoir raison à chaque fois.
+- Un client sans réponse repart seul : la pesée ne doit pas bloquer la file.
+- La réputation revient lentement vers 50, pour qu'un mauvais jour se rattrape.
+- La bande de réputation est étroite (±10 % sur les entrées) pour ne pas dérégler l'économie mesurée.
+
 ### Second quai et équipe de robots
 - **Quai n° 2** : deuxième zone de déchargement, deux véhicules à la fois, une jauge par quai, le plateau de réception s'y pose. Livré avec une **benne tout-venant**, évacuée contre paiement.
 - **Onglet « Équipe »** (ordinateur) : noms, niveaux, améliorations, postes, priorités et cadence des robots.
