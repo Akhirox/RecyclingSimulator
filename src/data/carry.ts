@@ -21,6 +21,8 @@ export const CARRY = {
   /** Drop the item if it stays this far from the hold point (m) for `breakTimeS`. */
   breakDistance: 1.4,
   breakTimeS: 0.25,
+  /** Same for the other items of a cluster grip: longer, they may come from the end of the magnetic reach. */
+  extraBreakTimeS: 1,
   /** Throw at full power: impulse in N·s, clamped to a max speed (m/s). */
   throwImpulse: 170,
   maxThrowSpeed: 19,

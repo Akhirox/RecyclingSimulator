@@ -16,6 +16,8 @@ interface Extra {
   /** Its place around the first one, in the player's frame: right, up, forward (m). */
   slot: THREE.Vector3;
   relRot: THREE.Quaternion;
+  /** How long it has been too far from its place (s). */
+  farTime: number;
 }
 
 interface Held {
@@ -156,7 +158,14 @@ export class CarrySystem {
     for (const e of h.extras) {
       _slot.copy(e.slot).applyQuaternion(_qYaw).add(_target);
       _qT.copy(_qYaw).multiply(e.relRot);
-      this.drive(e.item, _slot, _qT, dt);
+      // One that stays stuck behind something lets go, the others stay in hand.
+      e.farTime = this.drive(e.item, _slot, _qT, dt) > CARRY.breakDistance ? e.farTime + dt : 0;
+    }
+    const lost = h.extras.filter((e) => e.farTime > CARRY.extraBreakTimeS);
+    if (lost.length > 0) {
+      h.extras = h.extras.filter((e) => !lost.includes(e));
+      for (const e of lost) { this.setGroups(e.item, ITEM_GROUPS); this.onLetGo?.(e.item, false); }
+      this.updateSpeed();
     }
 
     // Drop if stuck far from the hold point (behind a wall, under a pile...).
@@ -201,15 +210,18 @@ export class CarrySystem {
   private touchesItems(body: RAPIER.RigidBody): boolean {
     const world = this.physics.world;
     let hit = false;
-    for (let i = 0; i < body.numColliders() && !hit; i++) {
+    for (let i = 0; i < body.numColliders(); i++) {
       const c = body.collider(i);
-      world.contactPairsWith(c, (o) => {
-        const other = o.parent();
-        if (hit || !other || other.handle === body.handle || !other.isDynamic()) return;
+      // Neighbours first, then the contacts: no call back into the physics from inside its own callback.
+      const near: RAPIER.Collider[] = [];
+      world.contactPairsWith(c, (o) => near.push(o));
+      for (const o of near) {
         const it = this.items.fromCollider(o.handle);
-        if (it && this.isHeld(it)) return;
+        const other = o.parent();
+        if (!other || other.handle === body.handle || !other.isDynamic() || (it && this.isHeld(it))) continue;
         world.contactPair(c, o, (m) => { if (m.numContacts() > 0) hit = true; });
-      });
+        if (hit) return true;
+      }
     }
     return hit;
   }
@@ -243,7 +255,7 @@ export class CarrySystem {
     const relRot = _qYaw.clone().invert().multiply(new THREE.Quaternion(r.x, r.y, r.z, r.w));
     this.setGroups(item, HELD_GROUPS);
     item.body.wakeUp();
-    h.extras.push({ item, slot: new THREE.Vector3(x, y, -z), relRot });
+    h.extras.push({ item, slot: new THREE.Vector3(x, y, -z), relRot, farTime: 0 });
     this.updateSpeed();
   }
 
