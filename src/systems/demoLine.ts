@@ -4,7 +4,9 @@ import type { MaterialId } from '../data/materials';
 import { addWasteSkip, dockCount } from './docks';
 import { emptyMass } from '../state/gameState';
 import { binCapacityKg } from './shop';
-import { machineFrame, machinePorts, receiverPose, toWorld } from './machines';
+import { machineFootprints, machineFrame, machinePorts, receiverPose, toWorld } from './machines';
+import { binFootprint, canPlaceBin, findFreeSpot } from './layout';
+import { clearDecor } from './decor';
 
 /**
  * Debug (F3): a complete sorting line, free, replacing the machines in place. The receiving floor covers the
@@ -70,6 +72,13 @@ export function buildDemoLine(state: GameState): void {
   }
   state.machines = [...line1, ...line2];
   state.machineSeq = Math.max(state.machineSeq, state.machines.length);
+  // Other bins in the way go to the nearest free spot; the lines' own stay (the first of each material, and the second line's).
+  for (const b of state.bins) {
+    if (b.id.startsWith('demo-bin-') || state.bins.find((x) => x.accepts === b.accepts) === b || canPlaceBin(state, b.id, b.x, b.z, b.rot)) continue;
+    const at = findFreeSpot((x, z) => canPlaceBin(state, b.id, x, z, b.rot), b);
+    if (at) Object.assign(b, at);
+  }
+  clearDecor(state, [...machineFootprints(state, undefined, true), ...state.bins.map((b) => binFootprint(b.x, b.z, b.rot))]);
 }
 
 /** Pieces end to end from dock `dock`'s receiving floor, each separator with its bin. */

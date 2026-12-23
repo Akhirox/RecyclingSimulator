@@ -3,6 +3,7 @@ import type { GameState } from '../state/gameState';
 // Circular with machines.ts, but only used inside functions.
 import { machineFootprints } from './machines';
 import { noBuildAreas } from './docks';
+import { decorInWay } from './decor';
 
 /** Yard layout rules (GDD § 3.4): pure, no three.js. */
 
@@ -50,7 +51,7 @@ export function overlaps(a: Rect, b: Rect): boolean {
 export function canPlaceBin(state: GameState, binId: string, x: number, z: number, rot: number): boolean {
   const f = binFootprint(x, z, rot);
   if (!inYard(state, f)) return false;
-  if (machineFootprints(state).some((r) => overlaps(f, r))) return false;
+  if (machineFootprints(state).some((r) => overlaps(f, r)) || decorInWay(state, [f])) return false;
   return state.bins.every((b) => b.id === binId || !overlaps(f, binFootprint(b.x, b.z, b.rot)));
 }
 

@@ -47,7 +47,7 @@ export const HOTBAR_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'D
  * Yard layout (GDD § 3.4): look at a bin or a machine, F to pick it up; it follows the aim on a grid,
  * the wheel rotates it by quarter turns, left click places it (green footprint), right click or F cancels.
  * Machines come from the inventory (keys 1–0), snap onto each other's ends, G mirrors them, X puts them back in the
- * inventory; E sets a sorter or a splitter, B stops and restarts (held: the whole line), U buys a speed tier. The receiving floor has a single spot, on the unloading zone.
+ * inventory; E sets a sorter or a splitter, N stops and restarts (held: the whole line), U buys a speed tier. The receiving floor has a single spot, on the unloading zone.
  */
 export class LayoutTool {
   private moving: Moving | null = null;
@@ -55,8 +55,8 @@ export class LayoutTool {
   private readonly ghost: Ghost;
   /** What the ghost shows now (kind, side, tier or material). */
   private ghostKey = '';
-  /** B held on a machine: since when (ms), and what the first press did. */
-  private holdingB: { id: string; since: number; stopped: boolean } | null = null;
+  /** N held on a machine: since when (ms), and what the first press did. */
+  private holdingStop: { id: string; since: number; stopped: boolean } | null = null;
   /** What was inside a crusher put away. */
   onSpill: ((ids: ItemId[], at: MachineState) => void) | null = null;
   /** Machines: arrows at the input and the output(s), showing the flow. */
@@ -207,9 +207,9 @@ export class LayoutTool {
       if (t && inp.wasPressed('KeyF')) this.start(t);
       else if (t?.type === 'machine' && inp.wasPressed('KeyX')) {
         this.commands.dispatch({ type: 'storeMachine', playerId: LOCAL_PLAYER_ID, machineId: t.id });
-      } else if (line && inp.wasPressed('KeyB')) {
+      } else if (line && inp.wasPressed('KeyN')) {
         this.commands.dispatch({ type: 'toggleMachine', playerId: LOCAL_PLAYER_ID, machineId: line.id });
-        this.holdingB = { id: line.id, since: performance.now(), stopped: !!line.stopped };
+        this.holdingStop = { id: line.id, since: performance.now(), stopped: !!line.stopped };
       } else if (line && inp.wasPressed('KeyU')) {
         this.commands.dispatch({ type: 'upgradeMachine', playerId: LOCAL_PLAYER_ID, machineId: line.id });
       } else if (line?.kind === 'splitter' && inp.wasPressed('KeyE')) {
@@ -344,13 +344,13 @@ export class LayoutTool {
     this.ghost.show(bin ? this.bins.model(bin.accepts) : this.machines.model(kind!, mirror, tier));
   }
 
-  /** B kept down after stopping or restarting a machine: the whole connected line follows. */
+  /** N kept down after stopping or restarting a machine: the whole connected line follows. */
   private holdStop(): void {
-    const h = this.holdingB;
+    const h = this.holdingStop;
     if (!h) return;
-    if (!this.input.isDown('KeyB')) this.holdingB = null;
+    if (!this.input.isDown('KeyN')) this.holdingStop = null;
     else if (performance.now() - h.since >= LINE.holdS * 1000) {
-      this.holdingB = null;
+      this.holdingStop = null;
       this.commands.dispatch({ type: 'stopLine', playerId: LOCAL_PLAYER_ID, machineId: h.id, stopped: h.stopped });
     }
   }

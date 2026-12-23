@@ -24,6 +24,12 @@ import { OfficePc } from './entities/officePc';
 import { BinField } from './entities/bins';
 import { LayoutTool } from './player/layoutTool';
 import { DropContainers } from './entities/dropContainers';
+import { DecorField } from './entities/decorField';
+import { DecorLandmarks } from './entities/decorLandmarks';
+import { SiteThemes } from './entities/siteThemes';
+import { DecorTool } from './player/decorTool';
+import { DecorDesk } from './core/decorDesk';
+import { LANDMARKS, type DecorKind, type LandmarkId } from './data/decor';
 import { Billboard } from './entities/billboard';
 import { Broom } from './player/broom';
 import { Sledgehammer } from './player/sledgehammer';
@@ -87,6 +93,9 @@ async function bootstrap(): Promise<void> {
   const containers = new ContainerSystem(renderer.scene, items, carry, state, events, binField);
   const billboard = new Billboard(renderer.scene);
   const docks = new DockMarkings(renderer.scene);
+  const decorField = new DecorField(renderer.scene, physics);
+  const landmarks = new DecorLandmarks(renderer.scene, physics);
+  renderer.aoHidden.push(...decorField.aoHidden, ...landmarks.aoHidden);
   const machineField = new MachineField(renderer.scene, physics);
   const conveyors = new ConveyorSystem(items, carry.isHeld);
   const dust = new Dust(renderer.scene);
@@ -168,6 +177,7 @@ async function bootstrap(): Promise<void> {
 
   let progress: Progression | null = null;
   let desk: ReceptionDesk | null = null;
+  let decorDesk: DecorDesk | null = null;
   const syncWorld = () => {
     binField.syncFromState(state);
     containers.resync();
@@ -175,6 +185,7 @@ async function bootstrap(): Promise<void> {
     docks.sync(state);
     drops.syncPads(state);
     syncMachines();
+    decorDesk?.sync();
     progress?.sync();
   };
   const session = new Session(state, {
@@ -188,11 +199,22 @@ async function bootstrap(): Promise<void> {
     syncWorld: () => syncWorld(),
     onSale: (rec) => progress?.onSale(rec),
     onBegin: () => progress?.begin(),
-    onClientServed: () => progress?.onClientServed(),
+    onClientServed: () => { progress?.onClientServed(); decorDesk?.onVisitor(); },
+    decor: {
+      buy: (kind) => commands.dispatch({ type: 'buyDecor', playerId: LOCAL_PLAYER_ID, kind }),
+      sell: (kind) => commands.dispatch({ type: 'sellDecor', playerId: LOCAL_PLAYER_ID, kind }),
+      place: (kind) => { screens.hide(); play(); useTool(null); decorTool.start(kind); },
+      theme: (group, option) => commands.dispatch({ type: 'applyTheme', playerId: LOCAL_PLAYER_ID, group, option }),
+      landmark: (landmark) => commands.dispatch({ type: 'buyLandmark', playerId: LOCAL_PLAYER_ID, landmark }),
+      name: (name) => commands.dispatch({ type: 'nameSite', playerId: LOCAL_PLAYER_ID, name }),
+      picture: (id) => (id in LANDMARKS ? landmarks.picture(id as LandmarkId) : decorField.picture(id as DecorKind)),
+    },
     onGate: (r, what) => desk?.onGate(r, what),
     installSkill: (skill) => commands.dispatch({ type: 'installSkill', playerId: LOCAL_PLAYER_ID, skill }),
     acceptContract: (contractId) => commands.dispatch({ type: 'acceptContract', playerId: LOCAL_PLAYER_ID, contractId }),
   });
+
+  const decorTool = new DecorTool(renderer.scene, physics, input, player, decorField, state, commands, (t) => hudBar.toast(t));
 
   renderer.aoHidden.push(...dust.objects);
   events.on('containerFull', (e) => popups.spawn(e.position, e.containerId === LANDFILL_ID ? fr.toast.landfillFull : fr.toast.binFull, 'bad'));
@@ -290,6 +312,12 @@ async function bootstrap(): Promise<void> {
   let fps = 60;
   const broom = new Broom(physics, renderer.scene, player, input);
   const hands = new Hands(renderer.scene, renderer.camera, player);
+  decorDesk = new DecorDesk({
+    state, commands, field: decorField, landmarks, items, player,
+    themes: new SiteThemes({ arms: (c) => hands.setPaint(c), bins: (f) => binField.setFinish(f) }),
+    toast: (t) => hudBar.toast(t), sound: () => sound, bought: () => session.bought(),
+  });
+  decorDesk.sync();
   const gripTop = new THREE.Vector3(), gripLow = new THREE.Vector3(), gripRight = new THREE.Vector3(), gripLeft = new THREE.Vector3();
   /** The player drives the robot. */
   const playing = () => input.isLocked && !paused && !screens.isOpen;
@@ -387,17 +415,21 @@ async function bootstrap(): Promise<void> {
       physics.syncMeshes();
       player.applyToCamera(renderer.camera, alpha);
       // Broom (R), sledgehammer (T): no grabbing or moving bins with a tool out.
-      if (isPlaying && !layout.isActive) {
+      if (isPlaying && !layout.isActive && !decorTool.isActive) {
         if (input.wasPressed('KeyR')) useTool(broom.active ? null : 'broom');
         else if (input.wasPressed('KeyT')) useTool(hammer.active ? null : 'hammer');
       }
       const tool = broom.active || hammer.active;
       // Reception first: while its card is open, the digits are its own.
       traffic.viewer.copy(renderer.camera.position);
-      const deskPrompt = desk?.frameUpdate(isRunning ? frameDt : 0, isPlaying && state.phase === 'work' && !layout.isActive, renderer.camera) ?? null;
-      if (isPlaying && !tool) layout.frameUpdate(state.phase === 'work' && !carry.heldItem);
+      const deskPrompt = desk?.frameUpdate(isRunning ? frameDt : 0, isPlaying && state.phase === 'work' && !layout.isActive && !decorTool.isActive, renderer.camera) ?? null;
+      if (isPlaying && !tool && !decorTool.isActive) layout.frameUpdate(state.phase === 'work' && !carry.heldItem);
       else layout.cancel();
-      if (isPlaying && !layout.isActive && !tool) carry.frameUpdate(renderer.camera, frameDt);
+      if (isPlaying && !tool && !layout.isActive) {
+        if (player.seated && input.wasPressed('KeyE')) player.standUp();
+        else decorTool.frameUpdate(state.phase === 'work' && !carry.heldItem && !player.seated, !deskPrompt && !nearOffice());
+      } else decorTool.rest();
+      if (isPlaying && !layout.isActive && !decorTool.isActive && !tool) carry.frameUpdate(renderer.camera, frameDt);
       else carry.aimed = null; // Nothing is aimed at with a tool out: no stale target.
       broom.frameUpdate(renderer.camera, frameDt);
       hammer.frameUpdate(renderer.camera, isRunning ? frameDt : 0, isPlaying);
@@ -415,16 +447,16 @@ async function bootstrap(): Promise<void> {
         hammer: hammer.grips(gripRight, gripLeft) ? { right: gripRight, left: gripLeft } : null,
       }, frameDt);
 
-      const canUseOffice = isPlaying && state.phase === 'work' && !layout.isActive && nearOffice();
+      const canUseOffice = isPlaying && state.phase === 'work' && !layout.isActive && !decorTool.isActive && nearOffice();
       hudBar.setPrompt(
-        layout.isActive ? layoutPrompt()
+        layout.isActive ? layoutPrompt() : decorTool.isActive || player.seated ? decorTool.prompt()
           : canUseOffice ? fr.office.prompt : deskPrompt ? deskPrompt
-            : layout.aimed && !carry.aimed ? aimedPrompt() : hammer.active && !hammer.target && hammer.learning ? fr.hammer.prompt : null,
+            : layout.aimed && !carry.aimed ? aimedPrompt() : carry.aimed ? null : hammer.active ? (!hammer.target && hammer.learning ? fr.hammer.prompt : null) : decorTool.prompt(),
       );
       if (canUseOffice && (input.wasPressed('KeyE') || (input.wasButtonPressed(0) && !carry.heldItem && !tool))) session.openOffice();
       // Tablet (bought): the office screen from anywhere.
-      else if (isPlaying && state.phase === 'work' && !layout.isActive && state.upgrades.tablet > 0 && input.wasPressed('Tab')) session.openOffice();
-      if (isPlaying && state.phase === 'work' && !layout.isActive) {
+      else if (isPlaying && state.phase === 'work' && !layout.isActive && !decorTool.isActive && state.upgrades.tablet > 0 && input.wasPressed('Tab')) session.openOffice();
+      if (isPlaying && state.phase === 'work' && !layout.isActive && !decorTool.isActive) {
         if (input.wasPressed('KeyC')) session.openRobot();
         if (input.wasPressed('KeyH')) screens.showLogbook(state, () => { screens.hide(); play(); });
         if (input.wasPressed('F2')) dev.open();
@@ -473,7 +505,10 @@ async function bootstrap(): Promise<void> {
       reticle.update((carry.aimed ?? struck)?.def ?? null, carry.heldItem?.def ?? null, isPlaying,
         hammer.active ? { tier: hammer.tier, damage: struck ? breakage.damageOf(struck.id) : 0, hint: hammer.learning } : null);
       renderer.setAtmosphere(state.clockMin, state.today.weather, frameDt);
-      yard.update(frameDt, renderer.atmosphere);
+      yard.update(frameDt, renderer.atmosphere, player.position, traffic.farLaneBusy);
+      decorField.update(frameDt, renderer.atmosphere, state);
+      landmarks.update(frameDt, renderer.atmosphere);
+      if (isRunning) decorDesk?.update();
       renderer.render();
 
       if (frameDt > 0) fps += (1 / frameDt - fps) * 0.05;
@@ -501,7 +536,7 @@ async function bootstrap(): Promise<void> {
 
   if (import.meta.env.DEV) {
     (window as unknown as { __game: unknown }).__game = {
-      state, physics, player, input, renderer, items, carry, broom, hammer, debris, hands, machineField, conveyors, crushers, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, billboard, sound, dust, hudBar, robots, progress, run, marks, showcase, untangler, breakage, dev, desk, loop,
+      state, physics, player, input, renderer, items, carry, broom, hammer, debris, hands, machineField, conveyors, crushers, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, billboard, sound, dust, hudBar, robots, progress, run, marks, showcase, untangler, breakage, dev, desk, loop, decorField, landmarks, decorTool, decorDesk,
     };
   }
 }

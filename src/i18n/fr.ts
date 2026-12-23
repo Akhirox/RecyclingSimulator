@@ -1,6 +1,7 @@
 import { frProgress } from './frProgress';
 import { frHelp } from './frHelp';
 import { frLine } from './frLine';
+import { frDecor } from './frDecor';
 import { frContent } from './frContent';
 import { frHammer } from './frHammer';
 import { frClients } from './frClients';
@@ -10,6 +11,7 @@ export const fr = {
   ...frProgress,
   ...frHelp,
   line: frLine,
+  ...frDecor,
   ...frHammer,
   ...frClients,
   gameTitle: 'Centre de recyclage',
@@ -34,12 +36,13 @@ export const fr = {
     ['T', 'Sortir / ranger la masse (clic gauche : frapper, clic droit maintenu : grand coup)'],
     ['E', 'Agir : ordinateur, machine, robot, client à l\'entrée'],
     ['I', 'Interphone : répondre au client de l\'entrée (une fois acheté)'],
-    ['F', 'Déplacer une benne ou une machine (en la regardant)'],
+    ['F', 'Déplacer une benne, une machine ou une décoration (en la regardant)'],
+    ['B', 'Sortir une décoration du stock pour la poser'],
     ['1 – 0', 'Sortir une machine de l\'inventaire pour la poser'],
     ['G', 'En posant une machine : l\'inverser'],
-    ['B', 'Arrêter / relancer la machine visée (maintenir : toute la ligne)'],
+    ['N', 'Arrêter / relancer la machine visée (maintenir : toute la ligne)'],
     ['U', 'Accélérer la machine visée (niveau suivant)'],
-    ['X', 'Ranger la machine visée dans l\'inventaire'],
+    ['X', 'Ranger la machine ou la décoration visée'],
     ['C', 'Mon robot : modules, défis, trouvailles'],
     ['V', 'Scanner (une fois installé)'],
     ['Tab', 'Tablette (une fois achetée)'],

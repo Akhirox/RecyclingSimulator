@@ -20,7 +20,8 @@ import { LANDFILL_ID } from '../systems/containers';
 import { realSecondsLeft } from '../systems/day';
 import { machineFrame, pieceSpeed, toWorld } from '../systems/machines';
 import { AudioEngine, type Vec3 } from './engine';
-import { Voices, type Loop } from './voices';
+import { Voices, type DecorSound, type Loop } from './voices';
+import { RADIO } from '../data/audio';
 
 export interface SoundscapeDeps {
   state: GameState;
@@ -85,7 +86,16 @@ export class Soundscape {
         case 'upgradeMachine':
         case 'upgradeLine':
         case 'placeOrder':
+        case 'buyDecor':
+        case 'buyLandmark':
           return () => (d.state.money < before ? this.v.buy() : this.v.denied());
+        case 'sellDecor':
+          return () => this.v.cash();
+        case 'placeDecor':
+        case 'moveDecor':
+          return () => this.v.decor('down', { x: cmd.x, y: 0.3, z: cmd.z });
+        case 'storeDecor':
+          return () => this.v.machineUp();
         case 'placeMachine':
         case 'moveMachine':
         case 'moveBin':
@@ -220,6 +230,7 @@ export class Soundscape {
     this.machines(world);
     this.trafficSounds(dt, world);
     this.robotSounds(world);
+    this.decorSounds(dt, world);
     this.day(playing);
     if (playing) this.birds(dt);
   }
@@ -383,6 +394,44 @@ export class Soundscape {
       this.robotLoops.delete(id);
     }
     for (const m of this.d.robots.armMoves.splice(0)) if (world) this.v.servo(m, m.up);
+  }
+
+  /** A decoration answers. */
+  decor(k: DecorSound, pos: Vec3): void {
+    this.v.decor(k, pos);
+  }
+
+  private water: Loop | null = null;
+  private radioT = 0;
+  private radioStep = 0;
+
+  /** The nearest fountain and radio; the arcade machine while somebody plays. */
+  private decorSounds(dt: number, world: number): void {
+    const near = (kind: 'fountain' | 'radio') => this.d.state.decor.placed.filter((p) => p.kind === kind && p.on)
+      .sort((a, b) => (a.x - _pos.x) ** 2 + (a.z - _pos.z) ** 2 - (b.x - _pos.x) ** 2 - (b.z - _pos.z) ** 2)[0];
+    const f = near('fountain');
+    if (f) {
+      this.water ??= this.v.waterLoop({ x: f.x, y: 0.8, z: f.z });
+      this.water?.at({ x: f.x, y: 0.8, z: f.z });
+      this.water?.level(world, 0.3);
+    } else if (this.water) {
+      this.water.stop();
+      this.water = null;
+    }
+    const r = near('radio');
+    if (!r || !world || Math.hypot(r.x - _pos.x, r.z - _pos.z) > RADIO.heardM) return;
+    this.radioT -= dt;
+    if (this.radioT > 0) return;
+    // An endless easy tune: four chords, a bass, a wandering melody that rests every other bar.
+    const n = this.radioStep++, step = n % 8, bar = Math.floor(n / 8), chord = RADIO.chords[bar % RADIO.chords.length], at = { x: r.x, y: 0.9, z: r.z };
+    this.radioT += RADIO.stepS * (step % 2 ? 0.86 : 1.14);
+    if (this.radioT < 0) this.radioT = 0;
+    const hz = (semi: number) => 220 * 2 ** (semi / 12);
+    if (step % 2 === 1) this.v.radioNote(0, 0.05, 'hat', at);
+    if (step === 0 || step === 5) this.v.radioNote(hz(chord[0]), 0.5, 'bass', at);
+    if (step === 0 || step === 3) for (const c of chord) this.v.radioNote(hz(c + 12), step ? 0.5 : 0.9, 'chord', at);
+    const m = RADIO.melody[(n + Math.floor(bar / 8) * 5) % RADIO.melody.length];
+    if (bar % 4 !== 3 && m !== null) this.v.radioNote(hz(m + 12), 0.42, 'lead', at);
   }
 
   private day(playing: boolean): void {

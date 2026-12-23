@@ -16,6 +16,7 @@ import { canBuyMachine, isUnlocked, machineCount, sellTier, stockOf, resaleValue
 import { lineSpeedHtml } from './lineView';
 import { ICONS, MACHINE_ICONS, esc, hex, keycap } from './kit';
 import { controlsCard } from './hud';
+import { bindDecor, decorHtml, type DecorHandlers } from './decorView';
 import { logbookHtml, reputationTile } from './helpViews';
 import { devHtml, type DevAction, type DevLabels } from './devView';
 import { challengesHtml, collectionHtml, contractsHtml, levelBar, modulesHtml, moodHtml, contractText, rankName } from './progressViews';
@@ -62,11 +63,12 @@ export interface ShopHandlers {
   robot(): void;
   next(): void;
   team: TeamHandlers;
+  decor: DecorHandlers;
 }
 
 type OfficeTab = 'site' | 'sell' | 'contracts' | 'orders' | 'team';
 type RobotTab = 'modules' | 'challenges' | 'collection';
-type ShopTab = 'line' | 'robots' | 'gear' | 'growth';
+type ShopTab = 'line' | 'robots' | 'gear' | 'growth' | 'decor';
 
 interface WindowOpts {
   icon: string;
@@ -100,6 +102,8 @@ export class Screens {
   private shown = '';
   private lastHtml = '';
   private pressed = false;
+  /** The window was just (re)built: its buttons need their handlers. Unchanged, it keeps the ones it has. */
+  private fresh = false;
 
   constructor(root: HTMLElement) {
     this.el = document.createElement('div');
@@ -148,7 +152,8 @@ export class Screens {
   private showRaw(id: string, html: string, onEscape: (() => void) | null): void {
     const same = this.open && this.shown === id;
     // Drawn again while the game runs: nothing to do if nothing changed.
-    if (same && html === this.lastHtml) return;
+    this.fresh = !(same && html === this.lastHtml);
+    if (!this.fresh) return;
     this.lastHtml = html;
     const prev = this.el.querySelector('.win-body')?.scrollTop ?? 0;
     this.open = true;
@@ -180,6 +185,7 @@ export class Screens {
   }
 
   private on(selector: string, fn: (el: HTMLElement) => void): void {
+    if (!this.fresh) return;
     this.el.querySelectorAll<HTMLElement>(selector).forEach((b) => b.addEventListener('click', () => fn(b)));
   }
 
@@ -448,6 +454,7 @@ export class Screens {
     if (tab === 'line') body = `<p class="help">${mt.intro}<br><b>${mt.howTo}</b></p>${lineSpeedHtml(state)}<div class="cards">${machineCards(LINE_ORDER)}</div>`;
     else if (tab === 'robots') body = `<p class="help">${fr.robots.intro}<br><b>${fr.robots.howTo}</b></p><div class="cards">${machineCards(ROBOT_ORDER)}</div>${robotDocks(state).length > 0 ? `<div class="section-title">${ICONS.robot}${fr.team.tab}</div>${teamHtml(state, h.team.live)}` : ''}`;
     else if (tab === 'gear') body = `<p class="help">${t.gearIntro} ${t.intro}</p><div class="cards">${UPGRADES.filter((u) => u.group === 'gear').map(card).join('')}</div>`;
+    else if (tab === 'decor') body = decorHtml(state);
     else body = `<p class="help">${t.growthIntro}<br><b>${t.tomorrow(dailyClientCount(state))}</b></p><div class="cards">${UPGRADES.filter((u) => u.group === 'growth').map(card).join('')}</div>`;
     this.window('shop', {
       icon: ICONS.cart, title: day ? t.dayTitle : t.title(state.day + 1), sub: t.sub, money: state.money, closable: day,
@@ -456,6 +463,7 @@ export class Screens {
         { id: 'robots', label: fr.robots.title, icon: MACHINE_ICONS.robot },
         { id: 'gear', label: t.gearTitle, icon: ICONS.gear },
         { id: 'growth', label: t.growthTitle, icon: ICONS.grow },
+        { id: 'decor', label: fr.decor.title, icon: ICONS.flower },
       ],
       tab, body,
       foot: `<button data-act="robot">${ICONS.robot}${fr.robot.title}${canInstallAny(state) ? `<span class="badge">${skillPoints(state)}</span>` : ''}</button>
@@ -464,7 +472,8 @@ export class Screens {
       this.shopTab = id as ShopTab;
       this.showShop(state, h);
     });
-    if (tab === 'robots') bindTeam(this.el, state, h.team);
+    if (tab === 'robots' && this.fresh) bindTeam(this.el, state, h.team);
+    if (tab === 'decor' && this.fresh) bindDecor(this.el, h.decor, () => this.showShop(state, h));
     this.on('[data-buy]', (b) => h.buy(b.dataset.buy as UpgradeId, b.dataset.mat as MaterialId | undefined));
     this.on('[data-machine]', (b) => h.buyMachine(b.dataset.machine as MachineKind));
     this.on('[data-upline]', (b) => h.upgradeLine(b.dataset.upline!));

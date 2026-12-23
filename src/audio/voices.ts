@@ -7,6 +7,8 @@ import { setPannerPos, type AudioEngine, type Bus, type Vec3 } from './engine';
  * a few controls (loops). Every sound is made of oscillators and filtered noise.
  */
 
+export type DecorSound = 'down' | 'switch' | 'coffee' | 'can' | 'cat' | 'honk' | 'arcade' | 'win' | 'blip';
+
 interface FilterSpec { type: BiquadFilterType; freq: number; q?: number; freqEnd?: number }
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -397,6 +399,71 @@ export class Voices {
     const s = this.start('ui', 0.9);
     if (!s) return;
     for (let i = 0; i < 5; i++) this.tone(s.o, s.t + i * 0.06, 700 + i * 260, 0.16, 0.07 - i * 0.01, 'sine');
+  }
+
+  /** Decorations used or placed (GDD § 8.9). */
+  decor(k: DecorSound, pos: Vec3): void {
+    const s = this.start('sfx', 1.8, pos);
+    if (!s) return;
+    const { o, t } = s;
+    switch (k) {
+      case 'down': this.tone(o, t, 120, 0.14, 0.3); this.burst(o, t, 0.08, 0.2, { type: 'lowpass', freq: 900 }); break;
+      case 'switch': this.burst(o, t, 0.02, 0.35, { type: 'bandpass', freq: 2400, q: 2 }); this.tone(o, t + 0.03, 440, 0.12, 0.08, 'triangle'); break;
+      case 'coffee':
+        // Steam, then the coffee dripping into the cup.
+        this.burst(o, t, 0.7, 0.16, { type: 'highpass', freq: 3500 }, false, 0.1);
+        for (let i = 0; i < 7; i++) this.tone(o, t + 0.75 + i * 0.09, 700 + (i % 3) * 180 + i * 30, 0.05, 0.05, 'sine', 1100);
+        break;
+      case 'can':
+        this.tone(o, t, 62, 0.25, 0.25);
+        for (const d of [0.3, 0.42, 0.58]) this.ring(o, t + d, 520, [1, 1.7, 2.9], 0.12, 0.14);
+        this.burst(o, t + 1.0, 0.03, 0.3, { type: 'bandpass', freq: 3200, q: 1.5 });
+        this.burst(o, t + 1.03, 0.45, 0.12, { type: 'highpass', freq: 5000 });
+        break;
+      case 'cat':
+        this.tone(o, t, 520, 0.22, 0.09, 'sawtooth', 820, 0.08);
+        this.tone(o, t + 0.2, 820, 0.35, 0.08, 'sawtooth', 430, 0.03);
+        for (let i = 0; i < 22; i++) this.burst(o, t + 0.55 + i * 0.045, 0.035, 0.12, { type: 'lowpass', freq: 220 }, true, 0.01);
+        break;
+      case 'honk': for (const d of [0, 0.32]) for (const f of [233, 294, 349]) this.tone(o, t + d, f, d ? 0.55 : 0.24, 0.12, 'sawtooth', f * 0.985, 0.02); break;
+      case 'arcade': [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this.tone(o, t + i * 0.09, f, 0.1, 0.05, 'square')); break;
+      case 'win': [784, 988, 1175, 1568].forEach((f, i) => this.tone(o, t + i * 0.11, f, 0.2, 0.05, 'square')); break;
+      case 'blip': this.tone(o, t, 300 + Math.floor(Math.random() * 8) * 110, 0.07, 0.03, 'square'); break;
+    }
+  }
+
+  /** One note of the site radio: small speaker, soft. */
+  radioNote(freq: number, long: number, kind: 'bass' | 'chord' | 'lead' | 'hat', pos: Vec3): void {
+    const s = this.start('sfx', long + 0.2, pos);
+    if (!s) return;
+    const ctx = this.e.ctx!, hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 260;
+    lp.type = 'lowpass';
+    lp.frequency.value = 2600;
+    hp.connect(lp).connect(s.o);
+    if (kind === 'hat') this.burst(hp, s.t, 0.05, 0.05, { type: 'highpass', freq: 2200 });
+    else this.tone(hp, s.t, freq, long, kind === 'bass' ? 0.16 : kind === 'lead' ? 0.06 : 0.035, kind === 'lead' ? 'triangle' : 'sine', undefined, 0.012);
+  }
+
+  /** Falling water (fountain). */
+  waterLoop(pos: Vec3): Loop | null {
+    return this.loop('sfx', pos, (ctx, out) => {
+      const sources: AudioScheduledSourceNode[] = [];
+      for (const [f, q, a, wob] of [[900, 0.6, 0.11, 0.9], [2600, 0.8, 0.06, 2.3], [420, 1.5, 0.12, 0.37]]) {
+        const n = this.e.noise(false, true), bp = ctx.createBiquadFilter(), g = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain();
+        bp.type = 'bandpass';
+        bp.frequency.value = f;
+        bp.Q.value = q;
+        g.gain.value = a;
+        lfo.frequency.value = wob;
+        lg.gain.value = a * 0.35;
+        lfo.connect(lg).connect(g.gain);
+        n.connect(bp).connect(g).connect(out);
+        sources.push(n, lfo);
+      }
+      return sources;
+    });
   }
 
   /** Purchase: a rubber stamp and a small bell. */

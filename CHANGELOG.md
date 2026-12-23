@@ -2,6 +2,29 @@
 
 ## [Non publié] — v0.1 en cours
 
+### Décorer son centre, et un décor plus riche
+- **Onglet « Décoration »** : 31 décorations à placer où l'on veut (touche B), dont plusieurs s'utilisent : bancs, café, chat, radio, borne d'arcade, néon, danseur gonflable.
+- **Couleurs du centre** : palissade, bureau, marquages, bras du robot, bennes. **Enseigne** au nom choisi par le joueur.
+- **6 grands travaux** : fresque, toit végétal, mare aux canards, ombrière solaire, totem lumineux, montgolfière.
+- **Charme** : six rangs. Il fait monter doucement la réputation, et les visiteurs font des remarques.
+- **Vitrine des trouvailles déplacée** contre le bureau, sous un auvent éclairé, avec sol dallé et plantes.
+- **Cour** : treillis fleuris, panneaux d'affichage, extincteurs, outils, coins de stockage, bureau meublé.
+- **Alentours** : viaduc avec un train, voitures de passage, pigeons, grue, immeubles, château, pylône radio, haies fleuries.
+- **Corrigé** : les haies traversaient les planches de la palissade.
+- **Corrigé** : après quelques secondes dans une fenêtre, un clic pouvait compter plusieurs fois (achats en double).
+- **Mode dev (F2)** : « Toutes les décorations » et « Centre tout décoré ».
+- **Mesuré** (6 vues, cour sans décoration, avant l'arrivée des nouveaux objets) : +5 à +11 % d'appels de dessin et +13 à +14 % de triangles par rapport à la version précédente. Cour entièrement décorée : 580 à 880 appels, 1,37 à 1,59 million de triangles.
+
+### Décisions (décorations)
+- Le charme n'agit que sur la réputation : +20 points au plus, répartis nuit après nuit. Les bornes des tests d'économie n'ont pas bougé.
+- La répétition rapporte de moins en moins (55 % à chaque copie) : varier vaut mieux qu'aligner des nains.
+- Reprise à 60 % : on peut changer d'avis sans que ce soit gratuit.
+- 80 décorations posées au plus, pour garder le jeu fluide.
+- S'asseoir ne déplace que le regard. La partie d'arcade se joue toute seule, avec un score et un record.
+- Rien ne se pose sur le trajet des véhicules, dans l'allée d'accueil ni devant la porte du bureau. Un test vérifie le trajet de tous les véhicules.
+- Les voitures de passage restent sur la voie du fond et attendent si un client y roule.
+- Les pigeons ne se posent qu'aux endroits où le joueur ne construit rien, et s'abritent sous la pluie et la nuit.
+
 ### Plus de variété : déchets, chargements, véhicules
 - **20 nouveaux déchets**, en 1 à 3 variantes : caddie, bouteille de gaz, brouette, baignoire, boîte de conserve, parabole, panneau routier, fût de bière, cafetière, gaine, bassine à confiture, robinetterie, serpentin, valise, nain de jardin, skateboard, ours en peluche, WC, parasol, guitare.
 - **3 nouveaux objets mixtes** : micro-ondes, petit frigo, vélo.
@@ -20,7 +43,7 @@
 - Test « masse annoncée d'un lot » : la marge devient l'objet le plus lourd (le canapé, 38 kg) au lieu de 30 kg, car un lot s'arrête sur l'objet qui atteint sa masse.
 
 ### Ligne de tri : arrêt, vitesses, broyeur, vrais fantômes
-- **Arrêter une machine** : B sur la machine visée ; B maintenu arrête ou relance toute la ligne. Balise verte, rouge ou orange, boîtier à boutons sur chaque pièce, coup de poing rouge sur le plateau, sons d'arrêt et de reprise.
+- **Arrêter une machine** : N sur la machine visée ; N maintenu arrête ou relance toute la ligne. Balise verte, rouge ou orange, boîtier à boutons sur chaque pièce, coup de poing rouge sur le plateau, sons d'arrêt et de reprise.
 - **Fini les empilements** : une pièce arrêtée, pleine ou en bourrage fait attendre celles d'avant. Un séparateur dont la benne est pleine retient ses objets au lieu de les envoyer à la décharge.
 - **Trois vitesses** (Mk I, II, III) par pièce (U) ou pour toute la ligne (boutique, onglet « Ligne de tri »), avec modèles, animation et son différents. Le goulot est indiqué.
 - **Broyeur** (2 400 €, après une trieuse) : il broie les objets mixtes arrivés par le tapis ou jetés à la main, et rend leurs morceaux un par un.
@@ -30,10 +53,10 @@
 - **Corrigé** : des objets tombaient à côté de la ligne en haut du tapis montant, au bout des goulottes et à la jonction des pièces.
 - **Mode dev (F2)** : la ligne montée a un broyeur ; bouton « Ligne : vitesse suivante ». **Astuce** « Piloter la ligne ».
 - **Mesuré** (mêmes chargements, 92 à 124 objets) : 22, 33 et 50 objets par minute en Mk I, II et III.
-- **Mesuré** (journée accélérée, deux quais, broyeur) : @@DAY@@
+- **Mesuré** (journée accélérée, deux quais, broyeur) : 1 330 kg entrés, 1 330 kg triés, aucun objet tombé de la ligne (Mk II). Journées surchargées (17 véhicules, 3,6 à 3,9 t, jusqu'à 240 objets sur le site) : aucun bourrage définitif ni plantage, un objet sur 1 500 tombé à côté, et 5 à 90 objets restants à 19 h. Un premier essai avait bloqué sur le caddie de supermarché, plus haut que la barre de nivelage : la barre est relevée à 1,2 m et un objet coincé finit par basculer. Les 78 sortes d'objets sont ensuite passées quatre fois chacune, posées au hasard.
 
 ### Décisions (ligne de tri)
-- B et U : touches libres, sous la main gauche ou proches. E garde le réglage de la trieuse, des trappes et de l'aiguillage.
+- N et U : touches libres, au même endroit sur AZERTY et QWERTY. E garde le réglage de la trieuse, des trappes et de l'aiguillage.
 - La vitesse ne dégrade pas le tri (environ 1 % d'erreurs partout). Son prix est l'achat et l'entretien.
 - Une ancienne sauvegarde charge ses machines en Mk I, en marche.
 - Le broyeur ne touche pas la prime de démontage : casser à la masse garde son intérêt.

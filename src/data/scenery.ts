@@ -1,5 +1,9 @@
 // Decor around the yard (no three.js). Visual only.
 
+/** A thing hanging on the fence, inside: side, position along it (m). `color`: flowers of a trellis. */
+export interface FenceDetail { kind: 'extinguisher' | 'cabinet' | 'hose' | 'notice' | 'tools' | 'trellis'; side: 'n' | 's' | 'e' | 'w'; t: number; color?: number }
+const FLOWERS = { pink: 0xe88fb0, violet: 0xa88ae0, white: 0xf6eede, yellow: 0xf2cc4a, red: 0xe0604a };
+
 export const SCENERY = {
   seed: 1234,
   /** Wooden fence: total height, block base height, thickness, distance between posts. */
@@ -53,7 +57,7 @@ export const SCENERY = {
     midFrom: 52, midTo: 150,
     clear: [
       { x0: -20, z0: -62, x1: 34, z1: -30 }, { x0: -46, z0: -56, x1: -18, z1: -34 }, { x0: -48, z0: -30, x1: -30, z1: 16 },
-      { x0: 30, z0: -24, x1: 50, z1: 14 }, { x0: 2, z0: 41, x1: 14, z1: 48 },
+      { x0: 30, z0: -24, x1: 50, z1: 14 }, { x0: 2, z0: 41, x1: 14, z1: 48 }, { x0: -340, z0: -131, x1: 340, z1: -113 },
     ],
     /** Rows of poplars: from (x0, z0) to (x1, z1). */
     poplars: [
@@ -82,7 +86,19 @@ export const SCENERY = {
     town: { x: 215, z: 60, houses: 70, spread: 75 },
     factory: { x: 95, z: -250 },
     farm: { x: -62, z: 86 },
+    mast: { x: -190, z: -290, h: 70 },
+    /** Blocks of flats at the edge of the town, and the crane building another one: x, z, floors. */
+    flats: [[150, -30, 9], [172, -52, 7], [196, -36, 11]],
+    crane: { x: 160, z: -84, h: 46 },
+    castle: { x: 60, z: 330 },
   },
+
+  /** Viaduct north of the site, and its train. */
+  railway: { z: -122, height: 13, width: 5, span: 14, half: 330, cars: 5, carLength: 17, speed: 24, first: 12, everyS: 75 },
+  /** Cars going east on the far lane of the public road. They hold before `holdX` while a client is on that lane. */
+  passing: { z: 39, half: 330, speed: 14, gapS: 16, holdX: 4, vehicles: [{ color: 0x3f8fb5, lorry: false }, { color: 0xd2703f, lorry: true }, { color: 0xe9c84a, lorry: false }] },
+  /** Pigeons: where the flock settles (x, z), always where the player builds nothing; how close one may come (m). */
+  pigeons: { count: 8, spread: 1.5, scareM: 4.5, flySpeed: 9, flyHeight: 4.5, spots: [[-9.6, 21.9], [-20.6, -22], [25.6, -25.2], [3, 21.9], [-7.5, 25.8], [-27.4, 14.4]] as [number, number][] },
 
   /** Animated touches. */
   life: {
@@ -107,6 +123,29 @@ export const SCENERY = {
       { x: -31, z: -15 }, { x: -31, z: 15 }, { x: 31, z: -15 }, { x: 31, z: 15 }, { x: -15, z: -31 }, { x: 15, z: -31 },
     ],
   },
+  /** Fence, inside, between its posts (every 3 m). Kept clear of the posters, of the mural's place and of the gates. */
+  fenceDetails: [
+    { kind: 'trellis', side: 'n', t: -16.5, color: FLOWERS.pink }, { kind: 'cabinet', side: 'n', t: -12.6 }, { kind: 'extinguisher', side: 'n', t: -7.4 },
+    { kind: 'trellis', side: 'n', t: -4.5, color: FLOWERS.white },
+    { kind: 'extinguisher', side: 'w', t: -14.2 }, { kind: 'trellis', side: 'w', t: -7.5, color: FLOWERS.violet }, { kind: 'tools', side: 'w', t: -1.5 },
+    { kind: 'trellis', side: 'w', t: 1.5, color: FLOWERS.yellow }, { kind: 'notice', side: 'w', t: 4.5 }, { kind: 'trellis', side: 'w', t: 10.5, color: FLOWERS.pink },
+    { kind: 'cabinet', side: 'e', t: -19.8 }, { kind: 'trellis', side: 'e', t: -16.5, color: FLOWERS.red }, { kind: 'extinguisher', side: 'e', t: -10.2 },
+    { kind: 'trellis', side: 'e', t: -4.5, color: FLOWERS.white }, { kind: 'hose', side: 'e', t: -1.6 }, { kind: 'trellis', side: 'e', t: 4.5, color: FLOWERS.violet },
+    { kind: 'notice', side: 'e', t: 7.5 }, { kind: 'trellis', side: 'e', t: 10.5, color: FLOWERS.pink },
+    { kind: 'trellis', side: 's', t: -15.9, color: FLOWERS.white }, { kind: 'hose', side: 's', t: -7.4 }, { kind: 'trellis', side: 's', t: -4.35, color: FLOWERS.red },
+    { kind: 'trellis', side: 's', t: 13, color: FLOWERS.yellow },
+  ] as FenceDetail[],
+  /** What is stored in the two corners (solid): center and footprint. */
+  storage: {
+    forklift: { x: -23.6, z: -19.4, ry: 0.35, w: 2.7, d: 1.6 },
+    tyres: [{ x: -28.9, z: -28.9, w: 0.8, d: 0.8, n: 5 }, { x: -28.05, z: -29, w: 0.8, d: 0.8, n: 3 }, { x: -28.8, z: -28.05, w: 0.8, d: 0.8, n: 4 }],
+    drums: [{ x: -24.3, z: -28.9, ry: 0.1, color: 0xd2573a, w: 1.2, d: 0.8 }, { x: -25.9, z: -28.7, ry: -0.15, color: 0x2f7fb0, w: 1.2, d: 0.9 }, { x: 29, z: -26, ry: 1.5, color: 0x3f9a58, w: 0.9, d: 1.2 }],
+    bigBags: [{ x: -19.5, z: -25.1, color: 0x2f9e6a, w: 1.1, d: 1.1 }, { x: -19.4, z: -23.9, color: 0x2f7fb0, w: 1.1, d: 1.1 }],
+    gas: { x: 28.6, z: -29.1, ry: 0, w: 1.6, d: 0.9 },
+    cones: { x: 23.2, z: -29.2 },
+  },
+  /** Traffic cones on the painted islands, off the vehicles' path. Not solid. */
+  cones: [{ x: 26.4, z: 13.6 }, { x: 28.6, z: 13.5 }, { x: -26.4, z: 13.6 }, { x: -28.6, z: 13.6 }, { x: 24, z: -28.6 }],
   /** South of the site road: the staff's lawn and car park. */
   south: {
     lawn: { x0: -19.5, z0: 21, x1: -2, z1: 29.6 },

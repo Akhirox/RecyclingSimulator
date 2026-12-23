@@ -405,6 +405,8 @@ describe('sorting line: demo line (F3)', () => {
     const { buildDemoLine } = await import('../src/systems/demoLine');
     const { binFootprint } = await import('../src/systems/layout');
     const s = fresh();
+    // A spare bin where the line goes: moved aside.
+    s.bins.push({ ...s.bins[0], id: 'spare', contents: { ...s.bins[0].contents }, x: 3.5, z: -17.5, rot: 0 });
     buildDemoLine(s);
     for (const m of s.machines) expect(canPlaceMachine(s, m.id, m.kind, m.x, m.z, m.rot, m.mirror), m.id).toBe(true);
     for (const b of s.bins) expect(canPlaceBin(s, b.id, b.x, b.z, b.rot), b.id).toBe(true);

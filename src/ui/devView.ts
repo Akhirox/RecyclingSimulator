@@ -13,7 +13,7 @@ export interface DevLabels {
 const GROUPS: [keyof typeof fr.dev.groups, DevAction[]][] = [
   ['time', ['clock', 'weather', 'event', 'endDay']],
   ['world', ['client', 'suspect', 'queue', 'lot', 'find', 'composites', 'fillBins', 'clean']],
-  ['shop', ['unlock', 'machines', 'robots', 'demo', 'lineTier']],
+  ['shop', ['unlock', 'machines', 'robots', 'demo', 'lineTier', 'decor', 'decorYard']],
   ['player', ['level', 'modules', 'tutorial', 'tips']],
   ['reset', ['restart']],
 ];

@@ -7,6 +7,7 @@ import { FINDS, RARITIES } from '../data/finds';
 import { SHOWCASE } from '../data/showcase';
 import { ScaleDisplay } from './scaleDisplay';
 import { surface } from '../render/textures';
+import { renderPicture } from '../render/pictures';
 import { fr } from '../i18n/fr';
 
 const _box = new THREE.Box3(), _size = new THREE.Vector3(), _center = new THREE.Vector3();
@@ -38,8 +39,10 @@ export class Showcase {
     for (let c = 0; c <= S.cols; c++) add(t, H, S.depth, -W / 2 + c * S.cellW, y0 + H / 2, 0, wood);
     for (let r = 0; r <= S.rows; r++) add(W + 2 * t, t, S.depth + 0.04, 0, y0 + r * S.cellH, 0, wood);
     add(W + 0.4, 0.14, S.depth + 0.3, 0, y0 + H + 0.09, 0.04, dark);
-    this.sign = new ScaleDisplay(W * 0.8, 0.34, '#ffc93c');
-    this.sign.mesh.position.set(0, y0 + H + 0.36, 0.1);
+    // On the front edge of the canopy (entities/findsCorner).
+    const C = S.corner;
+    this.sign = new ScaleDisplay(W * 0.8, 0.28, '#ffc93c');
+    this.sign.mesh.position.set(0, C.front + 0.13, S.x - (C.wallX - C.depth) + 0.1);
     this.group.add(this.sign.mesh);
     // A colored light strip under each find: grey until found.
     FINDS.forEach((f, i) => {
@@ -111,32 +114,4 @@ export class Showcase {
     this.pictures.set(id, url);
     return url;
   }
-}
-
-let studio: { r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera } | null = null;
-
-function renderPicture(o: THREE.Object3D): string {
-  if (!studio) {
-    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-    r.setSize(160, 160);
-    const scene = new THREE.Scene();
-    const key = new THREE.DirectionalLight(0xfff1d8, 3.2);
-    key.position.set(2, 3, 3);
-    const rim = new THREE.DirectionalLight(0x9fc6ff, 2);
-    rim.position.set(-3, 2, -2);
-    scene.add(key, rim, new THREE.HemisphereLight(0xdfe9f5, 0x6a5a48, 1.8));
-    studio = { r, scene, cam: new THREE.PerspectiveCamera(30, 1, 0.05, 20) };
-  }
-  const { r, scene, cam } = studio;
-  o.updateMatrixWorld(true);
-  _box.setFromObject(o);
-  _box.getSize(_size);
-  _box.getCenter(_center);
-  const d = Math.max(_size.x, _size.y, _size.z) * 2.6;
-  cam.position.set(_center.x + d * 0.45, _center.y + d * 0.3, _center.z + d * 0.85);
-  cam.lookAt(_center);
-  scene.add(o);
-  r.render(scene, cam);
-  scene.remove(o);
-  return r.domElement.toDataURL();
 }

@@ -6,9 +6,9 @@ import { SCENERY } from '../data/scenery';
 import { MATERIALS } from '../data/materials';
 import { flatMaterial, signMaterial, contrastText } from '../render/materials';
 import { boxGeo, planeGeo, scaleUV, surface } from '../render/textures';
-import { addBushes, addFlowers, addTrees, addTufts, type PlantSpot } from '../render/vegetation';
+import { addBushes, addSprigs, addFlowers, addTrees, addTufts, type PlantSpot } from '../render/vegetation';
 import { roadMaterial } from '../render/groundMaterial';
-import { seeded } from '../render/noise';
+import { pick, seeded } from '../render/noise';
 import type { AtmosphereSample } from '../render/atmosphere';
 import { ATMOSPHERE } from '../data/look';
 import { fr } from '../i18n/fr';
@@ -21,6 +21,8 @@ import { buildLandmarks } from './sceneryLandmarks';
 import { SceneryLife } from './sceneryLife';
 import { YardLights } from './yardLights';
 import { dressYard } from './yardDressing';
+import { Pigeons } from './pigeons';
+import { SceneryTraffic } from './sceneryTraffic';
 
 /** The static decor, with what moves in it. */
 export interface Yard {
@@ -29,7 +31,7 @@ export interface Yard {
   /** Plants the AO pass draws without their leaf cards. */
   aoPartial: THREE.Mesh[];
   /** Each frame: lamps, wind, smoke, birds, wind turbines. */
-  update(frameDt: number, atmosphere: AtmosphereSample): void;
+  update(frameDt: number, atmosphere: AtmosphereSample, eye: { x: number; z: number }, farLaneBusy: boolean): void;
 }
 
 /** Builds the static yard: landfill pit, office, fence, roads, staff area, and the scenery around. */
@@ -54,21 +56,25 @@ export function buildYard(scene: THREE.Scene, physics: PhysicsWorld): Yard {
   const plants = new THREE.Group(), far = new THREE.Group();
   root.add(plants, far);
   buildPlants(plants, dressing.bushes, dressing.flowers);
+  addSprigs(plants, dressing.sprigs, SCENERY.seed + 5);
   buildTrees(plants, far);
   buildTerrain(far);
   const marks = buildLandmarks(far);
   const life = new SceneryLife(root, marks.rotors, marks.chimneys);
+  const traffic = new SceneryTraffic(root), pigeons = new Pigeons(root);
   far.traverse((o) => { if (!marks.rotors.includes(o)) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
 
-  const aoPartial: THREE.Mesh[] = [], aoHidden: THREE.Object3D[] = [far, ...lights.objects, ...life.objects];
+  const aoPartial: THREE.Mesh[] = [], aoHidden: THREE.Object3D[] = [far, ...lights.objects, ...life.objects, ...traffic.objects, ...pigeons.objects];
   for (const o of plants.children as THREE.Mesh[]) (o.geometry.userData.aoCount ? aoPartial : aoHidden).push(o);
 
   const lamp = root.getObjectByName('office-lamp') as THREE.PointLight;
   return {
     aoHidden,
     aoPartial,
-    update(dt, a) {
+    update(dt, a, eye, farLaneBusy) {
       life.update(dt, a);
+      traffic.update(dt, farLaneBusy);
+      pigeons.update(dt, eye, a.rain > 0.3 || a.lamps > 0.8);
       lights.update(a);
       marks.windows.emissiveIntensity = a.lamps * ATMOSPHERE.lamp.windowEmissive;
       lamp.intensity = WORLD.office.light.intensity * (1 + a.lamps * 0.6);
@@ -491,13 +497,17 @@ function buildPlants(root: THREE.Object3D, bushes: PlantSpot[], flowers: PlantSp
   const list: PlantSpot[] = [...bushes, ...s.south.bushes];
   // Hedges hugging the outside of the fence, in groups.
   for (let t = -H; t <= H; t += s.hedgeStep) {
-    for (const [x, z] of [[t, -H - 1.1], [-H - 1.1, t], [H + 1.1, t], [t, H + 1]]) {
-      if (rnd() < 0.3 || (z > H && nearGate(x, 6))) continue;
-      list.push({ x: x + (rnd() - 0.5) * 1.2, z: z + (rnd() - 0.5) * 0.5, y: -0.06, scale: 1.3 + rnd() * 1.3 });
+    for (const [u, w] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) {
+      if (rnd() < 0.3) continue;
+      // As far from the fence as it is wide: no leaf through the boards.
+      const scale = 1.3 + rnd() * (w > 0 ? 0.7 : 1.5), off = H + 0.15 + scale * 0.92, along = t + (rnd() - 0.5) * 1.2;
+      const x = u ? u * off : along, z = w ? w * off : along;
+      if (z > H && nearGate(x, 6)) continue;
+      list.push({ x, z, y: -0.06, scale, color: rnd() < 0.22 ? pick(rnd, [0xe8a0bc, 0xf2ead8, 0xc0a4e4, 0xf0d060]) : undefined });
     }
   }
-  // Weeds growing inside, in the corners of the fence.
-  for (const [cx, cz] of [[-H, -H], [H, -H], [-H, H], [H, H]]) {
+  // Weeds growing inside, in the southern corners (things are stored in the others).
+  for (const [cx, cz] of [[-H, H], [H, H]]) {
     for (let i = 0; i < 4; i++) list.push({ x: cx - Math.sign(cx) * (0.5 + rnd() * 1.6), z: cz - Math.sign(cz) * (0.45 + rnd() * 0.5), scale: 0.4 + rnd() * 0.4 });
   }
   addBushes(root, list, s.seed + 1);

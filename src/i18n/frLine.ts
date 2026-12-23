@@ -13,7 +13,7 @@ export const frLine = {
   perMin: (n: number) => `${n} objets/min`,
   bottleneck: (pct: number) => `goulot : fait attendre la ligne ${pct} % du temps`,
   inside: (n: number) => `${n} à broyer`,
-  stopKey: (stopped: boolean) => `B : ${stopped ? 'relancer' : 'arrêter'} (maintenir : toute la ligne)`,
+  stopKey: (stopped: boolean) => `N : ${stopped ? 'relancer' : 'arrêter'} (maintenir : toute la ligne)`,
   upgradeKey: (tier: string, eur: string) => `U : ${tier}, ${eur}`,
   moveKeys: 'F : déplacer · X : ranger',
   splitKey: (mode: string) => `E : aiguillage (${mode})`,

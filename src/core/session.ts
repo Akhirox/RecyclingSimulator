@@ -16,6 +16,7 @@ import { DOCKS } from '../data/docks';
 import type { TeamHandlers, RobotLive } from '../ui/teamView';
 import { collectBins, collectionDue } from '../systems/collection';
 import { cleanName, ensureTeam, profileOf, robotDocks, upgradeRobot } from '../systems/team';
+import type { DecorHandlers } from '../ui/decorView';
 import type { Screens } from '../ui/screens';
 import type { HudBar } from '../ui/hudBar';
 import type { CommandBus } from './commands';
@@ -58,6 +59,8 @@ export interface SessionDeps {
   onClientServed(): void;
   /** Reception (GDD § 4.6): a client stopped at the barrier, was greeted, answered the question, or was settled. */
   onGate(r: Request, what: 'here' | 'greeted' | 'asked' | GateResult): void;
+  /** The decoration tab of the shop (GDD § 8.9). */
+  decor: DecorHandlers;
   installSkill(id: SkillId): void;
   acceptContract(id: string): void;
   /** Requests pointer lock (must be called from a user gesture). */
@@ -162,6 +165,12 @@ export class Session {
       this.state.collectionPaused = cmd.paused;
       this.redraw();
     });
+  }
+
+  /** After a purchase made elsewhere (decorations): saved in the evening, the window redrawn. */
+  bought(): void {
+    this.saveEvening();
+    this.redraw();
   }
 
   /** Redraws the open window after an order. */
@@ -487,6 +496,7 @@ export class Session {
     this.window = 'shop';
     this.d.screens.showShop(s, {
       team: this.teamHandlers(),
+      decor: this.d.decor,
       buy: (upgrade, material) => cmd.dispatch({ type: 'buyUpgrade', playerId: LOCAL_PLAYER_ID, upgrade, material }),
       buyMachine: (kind) => cmd.dispatch({ type: 'buyMachine', playerId: LOCAL_PLAYER_ID, kind }),
       upgradeLine: (machineId) => cmd.dispatch({ type: 'upgradeLine', playerId: LOCAL_PLAYER_ID, machineId }),

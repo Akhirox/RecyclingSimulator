@@ -7,6 +7,7 @@ import type { ItemDef } from '../data/items';
 import type { GameState, MachineState } from '../state/gameState';
 import { binFootprint, overlaps, type Rect } from './layout';
 import { noBuildAreas, openDocks } from './docks';
+import { decorInWay } from './decor';
 import { newProfile, robotToSell, robotUpkeep, takeFromPool, upgradeRefund } from './team';
 
 /**
@@ -198,6 +199,7 @@ export function canPlaceMachine(state: GameState, id: string, kind: MachineKind,
   if (reach.some((r) => r.x0 < -B || r.x1 > B || r.z0 < -B || r.z1 > B)) return false;
   const noBuild = machineNoBuild(state, kind);
   if (reach.some((a) => noBuild.some((r) => overlaps(a, r)))) return false;
+  if (decorInWay(state, reach)) return false;
   const bins = state.bins.map((b) => binFootprint(b.x, b.z, b.rot));
   if (fs.some((a) => bins.some((b) => overlaps(a, b)))) return false;
   const others = machineFootprints(state, id, true);

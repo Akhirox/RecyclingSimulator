@@ -1,3 +1,4 @@
+import type { DecorKind, LandmarkId, ThemeGroup } from '../data/decor';
 import { START } from '../data/balance';
 import { MATERIAL_IDS, type MaterialId } from '../data/materials';
 import { BIN_DEFS } from '../data/bins';
@@ -325,6 +326,26 @@ export interface TeamState {
 
 const newTeam = (): TeamState => ({ mode: 'balanced', priority: 'none', pool: [], seq: 0 });
 
+/** A decoration standing in the yard (GDD § 8.9): `rot` in eighths of a turn, `on`: its switch, if it has one. */
+export interface DecorPlaced { id: string; kind: DecorKind; x: number; z: number; rot: number; on: boolean }
+
+/** Everything the player bought to embellish the centre. */
+export interface DecorState {
+  placed: DecorPlaced[];
+  stock: Partial<Record<DecorKind, number>>;
+  seq: number;
+  /** Themes bought ("group:option"), and the one in use in each group. */
+  themes: string[];
+  theme: Partial<Record<ThemeGroup, string>>;
+  landmarks: LandmarkId[];
+  /** Own sign over the gate: bought, and the name on it ('' = the original). */
+  ownSign: boolean;
+  /** Best score on the arcade machine. */
+  best: number;
+  name: string;
+}
+const newDecor = (): DecorState => ({ placed: [], stock: {}, seq: 0, themes: [], theme: {}, landmarks: [], best: 0, ownSign: false, name: '' });
+
 export interface GameState {
   version: number;
   day: number;
@@ -355,6 +376,7 @@ export interface GameState {
   /** Counter for machine ids. */
   machineSeq: number;
   team: TeamState;
+  decor: DecorState;
   /** Collection contract suspended by the player. */
   collectionPaused: boolean;
   phase: Phase;
@@ -425,6 +447,7 @@ export function createInitialState(seed = Date.now() | 0): GameState {
     stockTiers: {},
     machineSeq: 0,
     team: newTeam(),
+    decor: newDecor(),
     collectionPaused: false,
     phase: 'work',
     clockMin: 0,
@@ -461,6 +484,7 @@ export function deserializeState(json: string): GameState {
     ...base, ...data,
     upgrades: { ...base.upgrades, ...data.upgrades },
     team: { ...base.team, ...data.team },
+    decor: { ...base.decor, ...data.decor },
     player: { ...base.player, ...data.player, stats: { ...base.player.stats, ...data.player?.stats } },
   } as GameState;
   // The checking gantry became the reception robot, which comes after the interphone.

@@ -3,6 +3,7 @@ import type { MaterialId } from '../data/materials';
 import type { GateAnswer } from '../systems/reception';
 import type { MachineKind } from '../data/machines';
 import type { SkillId } from '../data/progress';
+import type { DecorKind, LandmarkId, ThemeGroup } from '../data/decor';
 import type { RobotFilter } from '../data/robots';
 import type { RobotPost, RobotUpgradeId, TeamMode, TeamPriority } from '../data/team';
 
@@ -39,6 +40,16 @@ export type Command =
   | { type: 'installSkill'; playerId: number; skill: SkillId }
   | { type: 'acceptContract'; playerId: number; contractId: string }
   | { type: 'keepFind'; playerId: number }
+  | { type: 'answerWeighing'; playerId: number; bill: boolean }
+  | { type: 'buyDecor'; playerId: number; kind: DecorKind }
+  | { type: 'sellDecor'; playerId: number; kind: DecorKind }
+  | { type: 'placeDecor'; playerId: number; kind: DecorKind; x: number; z: number; rot: number }
+  | { type: 'moveDecor'; playerId: number; decorId: string; x: number; z: number; rot: number }
+  | { type: 'storeDecor'; playerId: number; decorId: string }
+  | { type: 'useDecor'; playerId: number; decorId: string }
+  | { type: 'applyTheme'; playerId: number; group: ThemeGroup; option: string }
+  | { type: 'nameSite'; playerId: number; name: string }
+  | { type: 'buyLandmark'; playerId: number; landmark: LandmarkId }
   | { type: 'greetClient'; playerId: number; requestId: string }
   | { type: 'askClient'; playerId: number; requestId: string }
   | { type: 'answerClient'; playerId: number; requestId: string; answer: GateAnswer }
