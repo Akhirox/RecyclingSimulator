@@ -10,6 +10,9 @@ import { stockOf, stockTotal } from '../systems/machines';
 import { goalHtml } from './goalView';
 import { levelBar, todayLines } from './progressViews';
 import { canInstallAny, tutorialStep } from '../systems/progress';
+import { askedRequest } from '../systems/weighing';
+import { TIPS, type TipId } from '../data/tips';
+import { starsHtml, weighingHtml } from './helpViews';
 import { TUTORIAL } from '../data/progress';
 import { ICONS, MACHINE_ICONS, meter, promptHtml, esc } from './kit';
 
@@ -29,6 +32,12 @@ export class HudBar {
   private readonly level: HTMLDivElement;
   private readonly combo: HTMLDivElement;
   private readonly guide: HTMLDivElement;
+  private readonly tip: HTMLDivElement;
+  private readonly weigh: HTMLDivElement;
+  private readonly badge: HTMLDivElement;
+  private gaugeRows = 0;
+  private tipLeft = 0;
+  private tipWait = 0;
   /** Real seconds left at the last update, to announce the warnings once. */
   private lastLeft = Infinity;
   private readonly keys = new Map<HTMLElement, string>();
@@ -66,6 +75,10 @@ export class HudBar {
     this.level = div('hud-level');
     this.combo = div('hud-combo');
     this.guide = div('hud-guide');
+    this.tip = div('hud-guide tip');
+    this.weigh = div('hud-weigh');
+    this.badge = div('hud-dev');
+    this.badge.innerHTML = `${esc(fr.dev.badge)} · ${esc(fr.dev.badgeKey)}`;
     this.toasts = document.createElement('div');
     this.toasts.className = 'toasts';
     root.appendChild(this.toasts);
@@ -76,7 +89,7 @@ export class HudBar {
     for (const el of [this.status, this.right, this.alerts, this.gauges]) el.classList.toggle('hidden', !v);
     this.level.classList.toggle('hidden', !v);
     if (!v) this.combo.classList.add('hidden');
-    if (!v) this.guide.classList.add('hidden');
+    if (!v) for (const el of [this.guide, this.tip, this.weigh, this.badge]) el.classList.add('hidden');
     if (!v) this.hotbar.classList.add('hidden');
   }
 
@@ -92,7 +105,8 @@ export class HudBar {
     this.updateStatus(s);
     // Money and goal.
     const waste = Math.round(wasteKg);
-    this.updateMoney(s.money);
+    if (s.sandbox) this.set(this.moneyEl, `<div class="hud-money">${ICONS.coin}<span class="num">∞ €</span></div>`);
+    else this.updateMoney(s.money);
     this.set(this.goalEl, `<div class="hud-goal"><div class="head">${ICONS.check}${fr.goal.title}</div><div class="body">${goalHtml(s, waste)}</div>${todayLines(s)}</div>`);
     // Alerts: clients at the gate, drop-off containers, a saturated zone.
     const waiting = queuedCount(s);
@@ -116,8 +130,14 @@ export class HudBar {
       ${g(ICONS.truck, fr.hud.vehicles, s.requests.length ? s.requests.filter((r) => r.status !== 'scheduled').length / s.requests.length : 0, 'var(--info)',
         `${s.requests.filter((r) => r.status !== 'scheduled').length}/${s.requests.length}`)}
       ${zones.map((zone, i) => g(ICONS.zone, zones.length > 1 ? fr.docks.gauge(i + 1) : fr.hud.zone, zone, zone >= 1 ? 'var(--bad)' : 'var(--accent)', `${Math.round(zone * 100)} %`, zone >= 1)).join('')}
+      <div class="gauge">${ICONS.people}<span class="name">${fr.reputation.name}</span>${starsHtml(s)}<span class="val"></span></div>
       ${g(ICONS.leaf, fr.hud.impact, impact / 100, impactColor, impact.toFixed(0), false, ENVIRONMENT.fineThreshold / 100)}
       ${g(ICONS.pit, fr.hud.landfill, fill, '#c9a27a', `${Math.round(fill * 100)} %`)}`);
+    // The level card sits right above, whatever the number of rows.
+    if (this.gaugeRows !== this.gauges.childElementCount) {
+      this.gaugeRows = this.gauges.childElementCount;
+      this.level.style.bottom = `${this.gauges.offsetHeight + 22}px`;
+    }
   }
 
   /** Level bar, combo in progress (`left`: time left, 0..1), guided first step. */
@@ -137,6 +157,32 @@ export class HudBar {
       this.set(this.guide, `<div class="head">${ICONS.star}${fr.tutorial.title}<span>${fr.tutorial.step(s.player.tutorial + 1, TUTORIAL.steps.length)}</span></div>
         <div class="body">${esc(text)}${keys ? `<div class="keys">${promptHtml(keys)}</div>` : ''}</div>`);
     }
+  }
+
+  /** Tips (one at a time), the client on the weighbridge, the dev mode's badge. `next` gives the next tip due. */
+  updateHelp(s: GameState, dt: number, nearBridge: boolean, next: () => TipId | null): void {
+    if (!this.visible) return;
+    this.badge.classList.toggle('hidden', !s.sandbox);
+    this.weigh.classList.toggle('hidden', !askedRequest(s));
+    this.set(this.weigh, weighingHtml(s, nearBridge));
+    this.tipLeft -= dt;
+    this.tipWait -= dt;
+    // Under the first steps' card, when both are there.
+    const top = this.guide.classList.contains('hidden') ? 146 : 156 + this.guide.offsetHeight;
+    if (this.tipLeft > 0) {
+      this.tip.classList.remove('hidden');
+      this.tip.style.top = `${top}px`;
+      return;
+    }
+    this.tip.classList.add('hidden');
+    if (this.tipWait > 0) return;
+    this.tipWait = 0.5;
+    const id = next();
+    if (!id) return;
+    this.tipLeft = TIPS.showS;
+    this.tipWait = TIPS.showS + TIPS.gapS;
+    this.set(this.tip, `<div class="head">${ICONS.star}${fr.tips.title}<span>${esc(fr.tips.names[id])}</span></div>
+      <div class="body">${esc(fr.tips.text[id])}<div class="keys">${promptHtml(fr.tips.more)}</div></div>`);
   }
 
   /** "+12 XP" rising from the level bar. */

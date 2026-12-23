@@ -4,6 +4,7 @@ import { SKILL_EFFECT } from '../data/progress';
 import { MATERIAL_IDS } from '../data/materials';
 import type { GameState } from '../state/gameState';
 import { nextRandom, pickWeighted } from './rng';
+import { reputationFee } from './reputation';
 
 /** The day's event and weather (GDD § 3.6), and the factors they and the player's modules put on the rules. */
 
@@ -37,5 +38,6 @@ export function entryFeeFactor(state: GameState): number {
   const owned = Object.values(state.finds.owned).filter((n) => (n ?? 0) > 0).length;
   return (dayEvent(state)?.fee ?? 1)
     * (1 + SKILL_EFFECT.welcomeFee * (state.player.skills.welcome ?? 0))
-    * (1 + FIND_RULES.feePerFind * owned);
+    * (1 + FIND_RULES.feePerFind * owned)
+    * reputationFee(state);
 }

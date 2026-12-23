@@ -162,12 +162,9 @@ function buildRoads(root: THREE.Object3D, physics: PhysicsWorld): void {
   for (const s of [-1, 1]) deco(root, wb.x + s * (wb.length / 2 + 0.1), 0.03, r.z, 0.3, 0.04, wb.width, surface('hazard'), false);
   // Display at the west end of the deck, facing the trucks (towards +X), clear of the footpath to the office.
   const dispX = wb.x - wb.length / 2 + 0.2, dispZ = r.z + w / 2 + 0.65;
-  deco(root, dispX, 1.1, dispZ, 0.12, 2.2, 0.12, surface('paint', { color: 0x5b6067 }));
+  deco(root, dispX, 1.28, dispZ, 0.12, 2.56, 0.12, surface('paint', { color: 0x5b6067 }));
   deco(root, dispX, 2.3, dispZ, 0.18, 0.55, 1.3, surface('paint', { color: 0x2a2c30 }));
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.4), new THREE.MeshBasicMaterial({ map: signMaterial('0 000 kg', 0x111111, '#ff7a3a').map }));
-  screen.position.set(dispX + 0.095, 2.3, dispZ);
-  screen.rotation.y = Math.PI / 2;
-  root.add(screen);
+  // Its screens: entities/weighbridge.ts.
   solid(physics, dispX, 1.1, dispZ, 0.2, 2.2, 0.2);
 
   // Signs at the gates, facing the public road.

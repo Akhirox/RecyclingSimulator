@@ -201,4 +201,7 @@ export const GAME_OVER = {
 
 export const SAVE = {
   key: 'recycling-sim-save-v1',
+  devKey: 'recycling-sim-dev-save-v1',
+  /** Dev mode: the money never goes under this. */
+  devMoney: 1_000_000,
 };

@@ -12,6 +12,7 @@ import type { FindId } from '../data/finds';
 import { CONTRACTS, type ContractKind } from '../data/contracts';
 import { TUTORIAL, type SkillId, type StatId } from '../data/progress';
 import { convertOldXp } from '../systems/progress';
+import { REPUTATION, type ExcuseId } from '../data/weighing';
 import type { RobotPost, RobotUpgradeId, TeamMode, TeamPriority } from '../data/team';
 
 /**
@@ -59,6 +60,19 @@ export interface Request {
   status: RequestStatus;
   /** Unloading dock it was sent to (0 = the first one). */
   dock?: number;
+  weighing?: Weighing;
+}
+
+/** An odd weight on the weighbridge (GDD § 4.6). */
+export interface Weighing {
+  /** Shown on the bridge on top of what was declared (kg). */
+  excessKg: number;
+  excuse: ExcuseId;
+  /** The difference is waste the client hides. */
+  cheat: boolean;
+  stage: 'road' | 'asked' | 'done';
+  /** Time the driver still waits for an answer (s). */
+  leftS: number;
 }
 
 /** A delivery the player can order on the computer today (GDD § 4.2). */
@@ -168,6 +182,8 @@ export interface PlayerProgress {
   skills: Partial<Record<SkillId, number>>;
   stats: Record<StatId, number>;
   milestones: string[];
+  /** One-time tips already shown (data/tips.ts). */
+  tips: string[];
   /** Version of the level curve `xp` counts on. */
   curve: number;
   /** Guided first steps: index of the current one (the number of steps once done). */
@@ -176,7 +192,7 @@ export interface PlayerProgress {
 
 export function newProgress(): PlayerProgress {
   return {
-    xp: 0, skills: {}, milestones: [], curve: 2, tutorial: 0,
+    xp: 0, skills: {}, milestones: [], tips: [], curve: 2, tutorial: 0,
     stats: {
       sorted: 0, sortedKg: 0, wasteSorted: 0, bestCombo: 0, bestThrow: 0, soldEur: 0, cleanDays: 0, bestStreak: 0,
       clients: 0, finds: 0, contracts: 0, perfectDays: 0,
@@ -315,6 +331,10 @@ export interface GameState {
   ledger: Ledger;
   looseItems: LooseItem[];
   player: PlayerProgress;
+  /** What clients think of the centre, 0..100 (GDD § 4.7). */
+  reputation: number;
+  /** Test game (dev mode): endless money, own save. */
+  sandbox: boolean;
   /** Rare finds collected, how many of each; loads since the last one (GDD § 5.5). */
   finds: { owned: Partial<Record<FindId, number>>; loadsSince: number; loads: number };
   contracts: ContractBook;
@@ -333,7 +353,7 @@ export const STATE_VERSION = 9;
 export function noUpgrades(): Record<UpgradeId, number> {
   return {
     ads: 0, pros: 0, dropoffs: 0, demolition: 0, cables: 0,
-    tablet: 0, binSize: 0, extraBin: 0, zone: 0, trolley: 0, shelter: 0, pad: 0,
+    tablet: 0, binSize: 0, extraBin: 0, zone: 0, trolley: 0, shelter: 0, pad: 0, gantry: 0,
     dock2: 0, collect: 0,
   };
 }
@@ -375,6 +395,8 @@ export function createInitialState(seed = Date.now() | 0): GameState {
     ledger: emptyLedger(START.money),
     looseItems: [],
     player: newProgress(),
+    reputation: REPUTATION.start,
+    sandbox: false,
     finds: { owned: {}, loadsSince: 0, loads: 0 },
     contracts: { offers: [], active: [], seq: 0 },
     soldKg: emptyMass(),
@@ -399,6 +421,7 @@ export function deserializeState(json: string): GameState {
     ...base, ...data,
     upgrades: { ...base.upgrades, ...data.upgrades },
     team: { ...base.team, ...data.team },
+    player: { ...base.player, ...data.player, stats: { ...base.player.stats, ...data.player?.stats } },
   } as GameState;
   // A save from before the guided first steps: that player already knows how to play.
   if (!data.player) state.player.tutorial = TUTORIAL.steps.length;

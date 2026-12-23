@@ -10,6 +10,8 @@ import { zoneLimitKg } from './shop';
 import { dayEvent, entryFeeFactor } from './dayEvents';
 import { maybeHideFind } from './finds';
 import { dockCount } from './docks';
+import { drawWeighings, loadKg } from './weighing';
+import { reputationClients } from './reputation';
 
 /**
  * Today's vehicles (GDD § 3.2, § 4): the clients are drawn each morning and all come in on their own; the player
@@ -84,13 +86,15 @@ export function scheduleTimes(state: GameState, n: number): number[] {
 /** The day's clients, drawn in the morning. */
 export function drawSchedule(state: GameState): Request[] {
   const { categories } = accessOf(state);
-  const n = Math.max(1, dailyClientCount(state) + (dayEvent(state)?.clients ?? 0));
-  return scheduleTimes(state, n).map((t) => {
+  const n = Math.max(1, dailyClientCount(state) + reputationClients(state) + (dayEvent(state)?.clients ?? 0));
+  const list = scheduleTimes(state, n).map((t) => {
     const vehicle = pickWeighted(state, arrivalWeights(state, t));
     const table = Object.fromEntries(Object.entries(VEHICLES[vehicle].categories)
       .filter(([c]) => categories.has(c as CategoryId))) as Record<CategoryId, number>;
     return makeClient(state, vehicle, pickWeighted(state, table), `d${state.day}-c${++state.requestSeq}`, t);
   });
+  drawWeighings(state, list);
+  return list;
 }
 
 /** The deliveries on offer on the computer today. */
@@ -198,7 +202,7 @@ export function startUnloading(state: GameState, id: string, dock = 0): ItemId[]
     state.money += r.price;
     state.ledger.fees += r.price;
   }
-  return maybeHideFind(state, drawLot(r.category, r.nominalKg, state));
+  return maybeHideFind(state, drawLot(r.category, loadKg(r), state));
 }
 
 export function finishUnloading(state: GameState, id: string): void {

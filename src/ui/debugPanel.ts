@@ -14,6 +14,8 @@ export interface DebugStats {
   grounded: boolean;
   /** Level, experience, combo. */
   progress: string;
+  /** Items being pulled apart, mouse spikes ignored since the start. */
+  fixes: string;
   /** Sorting line summary. */
   line: string;
 }
@@ -88,6 +90,7 @@ export class DebugPanel {
       row(d.position, `${p.x.toFixed(1)} ${p.y.toFixed(1)} ${p.z.toFixed(1)}`) +
       row(d.grounded, s.grounded ? fr.yes : fr.no) +
       row(d.progress, s.progress) +
+      row(d.fixes, s.fixes) +
       row(d.line, s.line);
   }
 }

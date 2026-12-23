@@ -28,7 +28,8 @@ import { buyUpgrade } from '../systems/shop';
 import { buyMachine, canBuyMachine, sellStock } from '../systems/machines';
 import { MACHINE_ORDER } from '../data/machines';
 import { pickWeighted } from '../systems/rng';
-import { VEHICLES, type CategoryId } from '../data/economy';
+import { ENVIRONMENT, SAVE, VEHICLES, type CategoryId } from '../data/economy';
+import { answerWeighing, askedRequest, makeWeighing, mustStop, tickWeighing, type WeighResult } from '../systems/weighing';
 
 export interface SessionDeps {
   items: ItemManager;
@@ -52,6 +53,8 @@ export interface SessionDeps {
   /** A game starts: new, or loaded. */
   onBegin(): void;
   onClientServed(): void;
+  /** A client is asked about their weight, or got their answer (`auto`: from the checking gantry). */
+  onWeighing(r: WeighResult | 'asked', auto?: boolean): void;
   installSkill(id: SkillId): void;
   acceptContract(id: string): void;
   /** Requests pointer lock (must be called from a user gesture). */
@@ -72,8 +75,16 @@ export class Session {
   /** Window shown last, to redraw it after an order. */
   private window: 'office' | 'shop' = 'office';
   private collects = 0;
+  /** Dev mode: the clock runs this many times faster (0: stopped). */
+  clockRate = 1;
 
   constructor(readonly state: GameState, private readonly d: SessionDeps) {
+    d.traffic.mustStop = (id) => mustStop(this.state.requests.find((r) => r.id === id));
+    d.commands.register('answerWeighing', (cmd) => {
+      const r = askedRequest(this.state);
+      const out = r && answerWeighing(this.state, r.id, cmd.bill);
+      if (out) this.d.onWeighing(out);
+    });
     d.commands.register('sellBin', (cmd) => {
       const rec = sellBin(this.state, cmd.binId);
       if (rec) {
@@ -165,17 +176,20 @@ export class Session {
 
   /** Title screen. */
   boot(): void {
-    const save = loadGame();
-    this.d.screens.showTitle(
-      save && save.phase !== 'over' ? save.day + (save.phase === 'evening' ? 1 : 0) : null,
-      () => this.newGame(),
-      () => this.continueGame(),
-    );
+    const day = (save: GameState | null) => (save && save.phase !== 'over' ? save.day + (save.phase === 'evening' ? 1 : 0) : null);
+    this.d.screens.showTitle(day(loadGame()), day(loadGame(true)), {
+      newGame: () => this.newGame(),
+      resume: () => this.continueGame(),
+      dev: () => this.continueGame(true),
+    });
   }
 
-  newGame(): void {
-    clearSave();
+  newGame(sandbox = false): void {
+    clearSave(sandbox);
     this.replaceState(createInitialState());
+    this.state.sandbox = sandbox;
+    this.clockRate = 1;
+    this.keepRich();
     beginDay(this.state);
     this.d.onBegin();
     this.d.traffic.clear();
@@ -186,9 +200,16 @@ export class Session {
     this.startPlaying();
   }
 
-  continueGame(): void {
-    const save = loadGame();
-    if (!save) return this.newGame();
+  /** Dev mode: the money never runs out, the centre never closes. */
+  private keepRich(): void {
+    if (!this.state.sandbox) return;
+    this.state.money = Math.max(this.state.money, SAVE.devMoney);
+    this.state.impact = Math.min(this.state.impact, ENVIRONMENT.closureAt - 40);
+  }
+
+  continueGame(sandbox = false): void {
+    const save = loadGame(sandbox);
+    if (!save) return this.newGame(sandbox);
     this.replaceState(save);
     this.d.onBegin();
     this.d.traffic.clear();
@@ -210,6 +231,7 @@ export class Session {
   fixedUpdate(dt: number): void {
     const s = this.state;
     if (s.phase !== 'work') return;
+    this.keepRich();
     for (const r of spawnArrivals(s)) {
       this.d.traffic.arrive(r.id, r.vehicle);
       const what = `${fr.categories[r.category]} ${fr.offers.approxKg(r.nominalKg)}`;
@@ -234,14 +256,26 @@ export class Session {
         this.d.traffic.enter(id, dock, items, () => this.served(id));
       }
     }
+    this.updateWeighing(dt);
     this.updateDropoffs();
     this.updateCollection();
     this.updateGoal();
     this.d.traffic.update(dt);
-    if (advanceClock(s, dt)) {
+    if (advanceClock(s, dt * this.clockRate)) {
       this.d.hudBar.toast(fr.toast.endOfDay);
       this.endDay(true);
     }
+  }
+
+  /** Weighbridge (GDD § 4.6): the client stopped there waits for the player's answer. */
+  private updateWeighing(dt: number): void {
+    const s = this.state, on = this.d.traffic.onBridge();
+    if (!on?.stopped) return;
+    const r = s.requests.find((x) => x.id === on.id);
+    if (!r) return;
+    const out = tickWeighing(s, r, dt);
+    if (out === 'asked') this.d.onWeighing('asked');
+    else if (out) this.d.onWeighing(out, (s.upgrades.gantry ?? 0) > 0);
   }
 
   private served(id: string): void {
@@ -309,6 +343,16 @@ export class Session {
     }
     this.d.drops.clear();
     this.announced.clear();
+  }
+
+  /** Dev: a client whose weight does not match arrives now. */
+  debugSuspect(): void {
+    const s = this.state;
+    if (s.phase !== 'work') return;
+    const r = makeClient(s, 'carTrailer', 'toutVenant', `d${s.day}-c${++s.requestSeq}`, s.clockMin);
+    r.weighing = makeWeighing(s, r);
+    s.requests.push(r);
+    s.ledger.clients.total++;
   }
 
   /** Debug: the next scheduled vehicle arrives now, or an extra client if none is left. */
@@ -394,11 +438,12 @@ export class Session {
     s.looseItems = this.d.items.snapshot();
     const report = closeDay(s, leftoverKg);
     this.d.containers.markDirty();
-    if (report.gameOver) clearSave();
+    this.keepRich();
+    if (report.gameOver) clearSave(s.sandbox);
     else saveGame(s);
     this.d.screens.showReport(s, report, s.looseItems.filter((l) => !ITEMS[l.def as ItemId]?.find).length, () => {
       if (report.gameOver) {
-        this.d.screens.showGameOver(report.gameOver, report.day, () => this.newGame());
+        this.d.screens.showGameOver(report.gameOver, report.day, () => this.newGame(s.sandbox));
         return;
       }
       this.openShop();
@@ -409,6 +454,7 @@ export class Session {
   private openShop(): void {
     const s = this.state;
     const cmd = this.d.commands;
+    this.keepRich();
     this.window = 'shop';
     this.d.screens.showShop(s, {
       team: this.teamHandlers(),

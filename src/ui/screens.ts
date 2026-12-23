@@ -15,6 +15,8 @@ import { MACHINES, MACHINE_ORDER, LINE_ORDER, ROBOT_ORDER, type MachineKind } fr
 import { canBuyMachine, machineCount, stockOf, resaleValue } from '../systems/machines';
 import { ICONS, MACHINE_ICONS, esc, hex, keycap } from './kit';
 import { controlsCard } from './hud';
+import { logbookHtml, reputationTile } from './helpViews';
+import { devHtml, type DevAction, type DevLabels } from './devView';
 import { challengesHtml, collectionHtml, contractsHtml, levelBar, modulesHtml, moodHtml, contractText, rankName } from './progressViews';
 import { canInstallAny, levelInfo, skillPoints } from '../systems/progress';
 import type { SkillId } from '../data/progress';
@@ -37,6 +39,12 @@ export interface OfficeHandlers {
   contract(id: string): void;
   pauseCollection(paused: boolean): void;
   team: TeamHandlers;
+}
+
+export interface TitleHandlers {
+  newGame(): void;
+  resume(): void;
+  dev(): void;
 }
 
 export interface RobotHandlers {
@@ -149,7 +157,8 @@ export class Screens {
     this.el.querySelectorAll<HTMLElement>(selector).forEach((b) => b.addEventListener('click', () => fn(b)));
   }
 
-  showTitle(saveDay: number | null, onNew: () => void, onContinue: () => void): void {
+  /** `saveDay`, `devDay`: day of the saved game, and of the dev mode's one. */
+  showTitle(saveDay: number | null, devDay: number | null, h: TitleHandlers): void {
     this.showRaw('title', `<div class="title-screen">
       <div class="logo">
         <div class="stripe"></div>
@@ -158,12 +167,25 @@ export class Screens {
         <div class="menu">
           ${saveDay !== null ? `<button class="primary" data-act="continue">${ICONS.play}${fr.title.continue(saveDay)}</button>` : ''}
           <button class="${saveDay === null ? 'primary' : ''}" data-act="new">${ICONS.robot}${fr.title.newGame}</button>
+          <button class="dev" data-act="dev">${ICONS.gear}<span>${devDay !== null ? fr.dev.resume(devDay) : fr.dev.button}<small>${fr.dev.hint}</small></span></button>
         </div>
       </div>
       ${controlsCard()}
     </div>`, null);
-    this.on('[data-act=new]', onNew);
-    this.on('[data-act=continue]', onContinue);
+    this.on('[data-act=new]', h.newGame);
+    this.on('[data-act=continue]', h.resume);
+    this.on('[data-act=dev]', h.dev);
+  }
+
+  /** Logbook (H): the basics and the tips. */
+  showLogbook(state: GameState, onClose: () => void): void {
+    this.window('logbook', { icon: ICONS.paper, title: fr.tips.book, sub: fr.tips.bookSub, closable: true, body: logbookHtml(state) }, onClose);
+  }
+
+  /** Dev mode's tools (F2). */
+  showDev(labels: DevLabels, act: (a: DevAction) => void, onClose: () => void): void {
+    this.window('dev', { icon: ICONS.gear, title: fr.dev.title, sub: fr.dev.sub, closable: true, body: devHtml(labels) }, onClose);
+    this.on('[data-dev]', (b) => act(b.dataset.dev as DevAction));
   }
 
   /** `wasteKg`: waste still on the site (the day's goal). */
@@ -238,6 +260,7 @@ export class Screens {
     const arrived = state.requests.filter((r) => r.status !== 'scheduled').length;
     return `${moodHtml(state.today, fr.events.today)}
       <div class="stat-tiles">
+        ${reputationTile(state)}
         <div class="tile ${waste > 0 ? 'accent' : 'good'}"><div class="k">${fr.goal.waste}</div><div class="v">${fr.kg(waste)}</div></div>
         <div class="tile"><div class="k">${fr.hud.vehicles}</div><div class="v">${arrived} / ${state.requests.length}</div></div>
         <div class="tile good"><div class="k">${fr.office.soldTodayLabel}</div><div class="v">${fr.eur0(soldToday)}</div></div>
@@ -344,6 +367,7 @@ export class Screens {
           <div class="tile ${result >= 0 ? 'good' : 'bad'}"><div class="k">${fr.report.result}</div><div class="v ${result >= 0 ? 'pos' : 'neg'}">${signed(result)}</div></div>
           <div class="tile accent"><div class="k">${fr.progress.rate}</div><div class="v">${rateText(r.recyclingToday)}</div><div class="detail">${fr.progress.rateLine(rateText(r.recyclingToday), rateText(r.recyclingTotal))}</div></div>
           <div class="tile ${r.impactAfter > 50 ? 'bad' : ''}"><div class="k">${fr.report.impact}</div><div class="v">${fmt1(r.impactBefore)} → ${fmt1(r.impactAfter)}</div></div>
+          ${reputationTile(state, r.reputationChange)}
           <div class="tile"><div class="k">${fr.report.stock}</div><div class="v">${eur(r.stockValue)}</div></div>
         </div>
       </div>

@@ -333,6 +333,14 @@ export class Voices {
     this.tone(s.o, s.t + 0.09, 1319, 0.25, 0.06, 'sine');
   }
 
+  /** Weighbridge: two soft chimes to call the player; up for a right answer, down for a wrong one. */
+  weighbridge(k: 'ask' | 'right' | 'wrong'): void {
+    const s = this.start('ui', 0.8);
+    if (!s) return;
+    const notes = k === 'ask' ? [660, 880] : k === 'right' ? [523, 784] : [330, 247];
+    notes.forEach((hz, i) => this.tone(s.o, s.t + i * 0.16, hz, 0.3, 0.12, 'triangle'));
+  }
+
   /** Closing countdown: `n` beeps. */
   warn(n: number, hz: number): void {
     const s = this.start('ui', 0.3 * n + 0.3);

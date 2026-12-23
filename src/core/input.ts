@@ -22,7 +22,7 @@ export class Input {
   constructor(private readonly element: HTMLElement) {
     window.addEventListener('keydown', (e) => {
       // F3 opens the browser search on some browsers; Space scrolls; Tab moves focus.
-      if (e.code === 'F3' || e.code === 'Space' || e.code === 'Tab') e.preventDefault();
+      if (e.code === 'F2' || e.code === 'F3' || e.code === 'Space' || e.code === 'Tab') e.preventDefault();
       if (!this.down.has(e.code)) this.pressedThisFrame.add(e.code);
       this.down.add(e.code);
     });
