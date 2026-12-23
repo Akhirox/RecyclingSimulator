@@ -46,7 +46,7 @@ export const MACHINES: Record<MachineKind, MachineDef> = {
   magnet: { kind: 'magnet', price: 600, dailyCost: 5, length: 3, left: 1.35, right: 1.8, mirrorable: true },
   sorter: { kind: 'sorter', price: 1200, dailyCost: 8, length: 3, left: 1.35, right: 1.8, mirrorable: true },
   // Crusher: a belt running past a hopper on its right; the pieces come back onto the belt further on. See LINE.crusher.
-  crusher: { kind: 'crusher', price: 2400, dailyCost: 15, length: 4.5, left: 0.8, right: 2.6, mirrorable: true, requires: 'sorter' },
+  crusher: { kind: 'crusher', price: 2400, dailyCost: 8, length: 4.5, left: 0.8, right: 2.6, mirrorable: true, requires: 'sorter' },
 };
 
 /** The sorting line's pieces, in the shop's order. */
@@ -74,8 +74,8 @@ export interface LineTier {
 
 export const LINE_TIERS: LineTier[] = [
   { speed: 1, price: 0, upkeep: 1, itemsPerMin: 22, accent: 0xe8c22a, frame: 0x3e6d8c },
-  { speed: 1.5, price: 0.6, upkeep: 1.3, itemsPerMin: 33, accent: 0x27b6e6, frame: 0xd5dadd },
-  { speed: 2.1, price: 1, upkeep: 1.7, itemsPerMin: 50, accent: 0xa65cff, frame: 0x33373f },
+  { speed: 1.5, price: 0.6, upkeep: 1.1, itemsPerMin: 33, accent: 0x27b6e6, frame: 0xd5dadd },
+  { speed: 2.1, price: 1, upkeep: 1.25, itemsPerMin: 50, accent: 0xa65cff, frame: 0x33373f },
 ];
 
 /** Where the splitter sends items, in the order E cycles through. */

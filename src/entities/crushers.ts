@@ -17,6 +17,8 @@ export interface CrusherDeps {
   isHeld: (it: Item) => boolean;
   /** An item is in the machine now, no longer in the yard. */
   onTaken: (itemId: number) => void;
+  /** A mixed item is in pieces. */
+  onCrushed: (id: ItemId, at: { x: number; y: number; z: number }) => void;
   /** Dust at a point, 0..1. */
   dust: (p: { x: number; y: number; z: number }, k: number) => void;
 }
@@ -86,6 +88,7 @@ export class CrusherSystem {
         if (s) this.d.scene.remove(s.obj);
         if (ITEMS[done].composite) {
           this.noise(u, 'done', done);
+          this.d.onCrushed(done, { ...p, y: C.rimHeight + 0.4 });
           this.d.dust({ ...p, y: C.rimHeight }, 0.9);
         }
       }
