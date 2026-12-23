@@ -39,8 +39,10 @@ export interface BinState {
 export type RequestStatus =
   /** On today's schedule (or ordered), not here yet. */
   | 'scheduled'
-  /** On the road at the gate, waiting for its turn to come in. */
+  /** On the road, waiting for its turn to come in. */
   | 'queued'
+  /** On the weighbridge (or rolling onto it), waiting to be let in (GDD § 4.6). */
+  | 'gate'
   | 'unloading'
   | 'done';
 
@@ -67,6 +69,24 @@ export interface Request {
   /** Unloading dock it was sent to (0 = the first one). */
   dock?: number;
   weighing?: Weighing;
+  gate?: Gate;
+}
+
+/** A client's stop on the weighbridge (GDD § 4.6). */
+export interface Gate {
+  /** 'accepted': let in, on their way as soon as a dock and the road are free; 'refused': turned away. */
+  stage: 'waiting' | 'accepted' | 'refused';
+  /** Patience (s): what they had, what is left, and the time spent there. */
+  totalS: number;
+  leftS: number;
+  onS: number;
+  /** The player talked to them, and asked about the weight. */
+  greeted: boolean;
+  asked: boolean;
+  /** Supplement paid (€), given back if they are turned away after all. */
+  paid: number;
+  /** Turned away for no good reason. */
+  unfair?: boolean;
 }
 
 /** An odd weight on the weighbridge (GDD § 4.6). */
@@ -78,9 +98,6 @@ export interface Weighing {
   aboard: number;
   /** The difference is waste the client hides. */
   cheat: boolean;
-  stage: 'road' | 'asked' | 'done';
-  /** Time the driver still waits for an answer (s). */
-  leftS: number;
 }
 
 /** A delivery the player can order on the computer today (GDD § 4.2). */
@@ -359,7 +376,7 @@ export const STATE_VERSION = 9;
 export function noUpgrades(): Record<UpgradeId, number> {
   return {
     ads: 0, pros: 0, dropoffs: 0, demolition: 0, cables: 0,
-    tablet: 0, binSize: 0, extraBin: 0, zone: 0, trolley: 0, pad: 0, gantry: 0,
+    tablet: 0, binSize: 0, extraBin: 0, zone: 0, trolley: 0, pad: 0, intercom: 0, agent: 0,
     dock2: 0, collect: 0,
   };
 }
@@ -428,6 +445,10 @@ export function deserializeState(json: string): GameState {
     team: { ...base.team, ...data.team },
     player: { ...base.player, ...data.player, stats: { ...base.player.stats, ...data.player?.stats } },
   } as GameState;
+  // The checking gantry became the reception robot, which comes after the interphone.
+  const ups = state.upgrades as Record<string, number>;
+  if (ups.gantry > 0) state.upgrades.intercom = state.upgrades.agent = 1;
+  delete ups.gantry;
   // A save from before the guided first steps: that player already knows how to play.
   if (!data.player) state.player.tutorial = TUTORIAL.steps.length;
   // The level curve got steeper: the player keeps the level they reached.

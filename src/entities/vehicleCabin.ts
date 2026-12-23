@@ -33,8 +33,18 @@ const memoBox = memo('box', (w: number, h: number, d: number, bevel?: number) =>
 const memoRod = memo('rod', (r: number, h: number, seg: number, bevel?: number) =>
   bevel === 0 ? lathe([[0, -h / 2], [r, -h / 2], [r, h / 2], [0, h / 2]], seg) : rod(r, h, seg, bevel)), memoTube = memo('tube', tube);
 
+/** The driver's moving parts: head (turns), left arm on the wheel or, instead, raised and waving. `at`: the head's place. */
+export interface DriverRig {
+  head: THREE.Group;
+  rest: THREE.Group;
+  wave: THREE.Group;
+  at: THREE.Vector3;
+}
+
 /** Sculpt whose basic parts are remembered from one vehicle to the next: a client's arrival must not freeze the picture. */
 export class Model extends Sculpt {
+  /** The driver's moving parts, in this model's frame (`furnish`). */
+  rig: DriverRig | null = null;
   override box(ink: Ink, w: number, h: number, d: number, at?: V3, rot?: V3, bevel?: number): this {
     return this.add(memoBox(w, h, d, bevel), ink, at, rot);
   }
@@ -289,7 +299,7 @@ function head(s: Sculpt, skin: Paint): void {
 export interface Hold { y: number; z: number; r: number; tiltDeg: number }
 
 /** Somebody sitting: hips on the origin, facing +Z, hands on the wheel (given from the hips), or in their lap. `legs`: false to add moving ones. */
-export function person(s: Sculpt, vestChance: number, hold: Hold | null, legs = true): { trousers: Paint } {
+export function person(s: Model, vestChance: number, hold: Hold | null, legs = true): { trousers: Paint } {
   const P = VEHICLE_LOOK.people;
   const cloth = (c: number) => tint('cream', c, { wear: -0.15, rough: 0.9, glow: P.glow });
   const vest = Math.random() < vestChance;
@@ -317,7 +327,7 @@ export function person(s: Sculpt, vestChance: number, hold: Hold | null, legs = 
   }
   s.add(shape('collar', () => torus(0.064, 0.02, 11, 4)), long ? shade(top, 0.8) : shade(top, 0.9), [0, 0.605, 0.0], [12, 0, 0], [1.05, 1, 1]);
   const arm = `${build}${hold ? `${hold.y}/${hold.z}` : ''}`;
-  s.sides((e) => {
+  const limb = (s: Sculpt, e: number, raised = false) => {
     const sh: V3 = [e * 0.205 * build, 0.52, 0];
     let elbow: V3 = [e * 0.285, 0.3, 0.1], hand: V3 = [e * 0.09, 0.2, 0.3];
     if (hold) {
@@ -325,16 +335,42 @@ export function person(s: Sculpt, vestChance: number, hold: Hold | null, legs = 
       hand = [e * Math.cos(a) * hold.r, hold.y + up * Math.cos(t), hold.z + up * Math.sin(t) - 0.012];
       elbow = [e * 0.3, 0.33, hand[2] * 0.42];
     }
+    if (raised) {
+      elbow = [e * 0.35, 0.47, 0.17];
+      hand = [e * 0.36, 0.76, 0.24];
+    }
     const mid = (k: number): V3 => [elbow[0] + (hand[0] - elbow[0]) * k, elbow[1] + (hand[1] - elbow[1]) * k, elbow[2] + (hand[2] - elbow[2]) * k];
-    s.add(shape(`arm${e}${arm}`, () => tube([sh, [(sh[0] + elbow[0]) / 2 + e * 0.012, (sh[1] + elbow[1]) / 2, elbow[2] * 0.4], elbow, mid(0.2)], (k) => 0.062 - k * 0.014, 6, 1)), top);
+    s.add(shape(`arm${e}${arm}${raised ? 'up' : ''}`, () => tube([sh, [(sh[0] + elbow[0]) / 2 + e * 0.012, (sh[1] + elbow[1]) / 2, elbow[2] * 0.4], elbow, mid(0.2)], (k) => 0.062 - k * 0.014, 6, 1)), top);
     s.bar(long ? top : skin, mid(0.12), mid(0.9), long ? 0.043 : 0.036, 7);
     if (long) s.bar(shade(top, 0.8), mid(0.84), mid(0.93), 0.047, 7);
     s.add(shape('hand', () => ball(0.043, 1, (v) => { v.y *= 0.85; })), skin, hand);
     s.add(shape('thumb', () => ball(0.017, 0)), skin, [hand[0] - e * 0.03, hand[1] + 0.02, hand[2] - 0.025]);
-  });
-  s.group([0, 0.755, 0.015], [Math.random() * 6 - 2, (Math.random() - 0.5) * 26, (Math.random() - 0.5) * 6], () => head(s, skin), [P.headScale, P.headScale, P.headScale]);
+    if (raised) s.add(shape('fingers', () => softBox(0.075, 0.085, 0.03, 0.013, [2, 1, 1])), skin, [hand[0], hand[1] + 0.055, hand[2]]);
+  };
+  limb(s, -1);
+  const tilt: V3 = [Math.random() * 6 - 2, (Math.random() - 0.5) * 26, (Math.random() - 0.5) * 6], size: V3 = [P.headScale, P.headScale, P.headScale];
+  if (!hold) {
+    limb(s, 1);
+    s.group(NECK, tilt, () => head(s, skin), size);
+    return { trousers };
+  }
+  // The driver's head and window-side arm move: meshes of their own.
+  const part = (pivot: V3, make: (m: Model) => void): THREE.Group => {
+    const g = new THREE.Group(), m = new Model();
+    m.group([-pivot[0], -pivot[1], -pivot[2]], [0, 0, 0], () => make(m));
+    s.matrix.multiply(new THREE.Matrix4().makeTranslation(...pivot)).decompose(g.position, g.quaternion, g.scale);
+    g.add(m.mesh());
+    return g;
+  };
+  const elbowUp: V3 = [0.35, 0.47, 0.17];
+  const rig = { head: part(NECK, (m) => m.group(NECK, [0, 0, 0], () => head(m, skin), size)), rest: part([0, 0, 0], (m) => limb(m, 1)), wave: part(elbowUp, (m) => limb(m, 1, true)) };
+  rig.wave.visible = false;
+  s.rig = { ...rig, at: rig.head.position.clone() };
   return { trousers };
 }
+
+/** Where the head sits on somebody sitting (hips at the origin). */
+const NECK: V3 = [0, 0.755, 0.015];
 
 // ---------- seats and dashboard ----------
 
@@ -368,7 +404,7 @@ export type Crew = 'empty' | 'alone' | 'two' | 'any';
 
 /** Dashboard, steering wheel, seats, and (unless `crew` is 'empty') a driver, sometimes with a passenger. */
 /** Returns whether the passenger's seat is free. */
-export function furnish(s: Sculpt, c: CabinPlan, crew: Crew): boolean {
+export function furnish(s: Model, c: CabinPlan, crew: Crew): boolean {
   const K = VEHICLE_LOOK.cabin, P = VEHICLE_LOOK.people, [x, y, z] = c.seat, w = c.wheel;
   const dash = tint('black', K.dash, { rough: 0.85, glow: K.glow }), fabric = tint('cream', pick(K.seats), { wear: -0.2, rough: 0.95, glow: K.glow });
   s.add(shape(`dash${JSON.stringify(c.dash)}`, () => panel(c.dash.profile, [], 0, c.dash.hw * 2, (u, v, d) => [c.dash.hw + d, v, u])), dash);

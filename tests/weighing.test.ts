@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialState, deserializeState, serializeState, type Request } from '../src/state/gameState';
 import { beginDay } from '../src/systems/day';
-import { nextToUnload } from '../src/systems/requests';
-import { answerWeighing, drawWeighings, loadKg, makeWeighing, plausible, supplement, tickWeighing } from '../src/systems/weighing';
+import { drawWeighings, makeWeighing, plausible } from '../src/systems/weighing';
 import { addReputation, closeReputation, reputationClients, reputationFee } from '../src/systems/reputation';
 import { REPUTATION, WEIGHING } from '../src/data/weighing';
 
@@ -35,56 +34,6 @@ describe('weighbridge checks', () => {
     const many = Array.from({ length: 40 }, (_, i) => req({ id: `m${i}` }));
     drawWeighings(s, many);
     expect(many.filter((r) => r.weighing).length).toBeLessThanOrEqual(WEIGHING.maxPerDay);
-  });
-
-  it('pays and judges the four answers', () => {
-    const run = (cheat: boolean, bill: boolean) => {
-      const s = game();
-      const r = req({ weighing: { excessKg: 100, excuse: 'people', aboard: 1, cheat, stage: 'asked', leftS: 9 } });
-      s.requests = [r];
-      const money = s.money;
-      const out = answerWeighing(s, 'c1', bill)!;
-      expect(s.money - money).toBe(out.eur);
-      expect(answerWeighing(s, 'c1', bill)).toBeNull();
-      return { ...out, rep: s.reputation - REPUTATION.start, bill: supplement(r), load: loadKg(r) };
-    };
-    const a = run(true, true), b = run(false, true), c = run(false, false), d = run(true, false);
-    expect([a.right, b.right, c.right, d.right]).toEqual([true, false, true, false]);
-    expect(a.eur).toBe(a.bill);
-    expect(a.load).toBe(300);
-    expect(b.load).toBe(200);
-    expect(b.rep).toBeLessThan(0);
-    expect(c.rep).toBeGreaterThan(0);
-    expect(d.eur).toBe(0);
-  });
-
-  it('never blocks the road: the client leaves after a while, the gantry answers alone', () => {
-    const s = game();
-    const r = req({ weighing: { excessKg: 100, excuse: 'scale', aboard: 1, cheat: true, stage: 'road', leftS: 0 } });
-    s.requests = [r];
-    expect(tickWeighing(s, r, 1)).toBe('asked');
-    let out: unknown = null, t = 0;
-    while (!out && t < 200) { out = tickWeighing(s, r, 1); t++; }
-    expect(out).toMatchObject({ kind: 'left' });
-    expect(t).toBeLessThanOrEqual(WEIGHING.waitS + 1);
-    const r2 = req({ id: 'c2', weighing: { excessKg: 100, excuse: 'scale', aboard: 1, cheat: true, stage: 'asked', leftS: WEIGHING.waitS } });
-    s.requests = [r2];
-    s.upgrades.gantry = 1;
-    out = null; t = 0;
-    while (!out && t < 200) { out = tickWeighing(s, r2, 1); t++; }
-    expect(out).toMatchObject({ kind: 'billedCheat' });
-    expect(t).toBeLessThan(5);
-  });
-});
-
-describe('second dock', () => {
-  it('never takes an odd weight: its way in does not cross the weighbridge', () => {
-    const s = game();
-    s.upgrades.dock2 = 1;
-    const w = { excessKg: 100, excuse: 'scale' as const, aboard: 1, cheat: true, stage: 'road' as const, leftS: 9 };
-    s.requests = [req({ status: 'queued', weighing: w }), req({ id: 'c2', status: 'queued' })];
-    expect(nextToUnload(s, [50, 0])).toMatchObject({ request: { id: 'c1' }, dock: 0 });
-    expect(nextToUnload(s, [9999, 0])).toMatchObject({ request: { id: 'c2' }, dock: 1 });
   });
 });
 

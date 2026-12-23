@@ -20,7 +20,7 @@ const opened = (angle: number, fullDeg: number) => THREE.MathUtils.clamp(Math.ab
 // ---------- pickup ----------
 
 /** `hatch` is only an angle here (the vehicle's own convention): the tailgate, hinged at its foot, follows it down. */
-export function pickup(s: Sculpt, g: Sculpt, body: THREE.Group, L: number, W: number, color: number, crew: Crew, onShow: ItemId[]): { hatch: THREE.Group; wheelsZ: number[] } {
+export function pickup(s: Model, g: Sculpt, body: THREE.Group, L: number, W: number, color: number, crew: Crew, onShow: ItemId[]): { hatch: THREE.Group; wheelsZ: number[] } {
   const paint = bodyPaint(color), dk = shade(paint, 0.72), zf = L / 2, zr = -L / 2;
   const wz = [zf - 0.95, zr + 1.12], belt = 1.14, h = 1.74, k = 0.24, split = -0.42;
   const rb = split + 0.05, rt = split + 0.09, ft = 0.2, fb = 0.93, hw = W / 2 - 0.09;
@@ -119,7 +119,7 @@ export function pickup(s: Sculpt, g: Sculpt, body: THREE.Group, L: number, W: nu
 
 // ---------- flatbed truck ----------
 
-export function flatbed(s: Sculpt, g: Sculpt, body: THREE.Group, L: number, W: number, crew: Crew, onShow: ItemId[]): { bed: THREE.Group; wheelsZ: number[] } {
+export function flatbed(s: Model, g: Sculpt, body: THREE.Group, L: number, W: number, crew: Crew, onShow: ItemId[]): { bed: THREE.Group; wheelsZ: number[] } {
   const look = pick(VEHICLE_LOOK.flatFleets), paint = truckPaint(look.cab), dk = shade(paint, 0.7), band = tint('white', look.stripe);
   const zf = L / 2, zr = -L / 2, zc = zf - 1.62, zw = zc + 0.22, belt = 1.42, top = 2.26;
   const wz = [zf - 0.82, zr + 1.25], half = (y: number) => (W / 2) * (1 - Math.max(0, y - 1.35) * 0.09);
@@ -250,7 +250,7 @@ function limb(ink: Ink, r0: number, r1: number): THREE.Mesh {
   return s.mesh();
 }
 
-export function cargoTrike(s: Sculpt, root: THREE.Group, body: THREE.Group, L: number, W: number, crew: Crew, onShow: ItemId[]): { bed: THREE.Group; wheels: WheelRef[]; wheelsZ: number[] } {
+export function cargoTrike(s: Model, root: THREE.Group, body: THREE.Group, L: number, W: number, crew: Crew, onShow: ItemId[]): { bed: THREE.Group; wheels: WheelRef[]; wheelsZ: number[] } {
   const look = pick(VEHICLE_LOOK.trikes), ink = bodyPaint(look.frame), box = bodyPaint(look.box), r = 0.33;
   const zr = -L / 2, zFront = L / 2 - r - 0.01, zRear = zr + 0.45;
   // Wheels: the steered one with its fork, the two behind on their axle.

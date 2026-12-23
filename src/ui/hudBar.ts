@@ -10,9 +10,8 @@ import { stockOf, stockTotal } from '../systems/machines';
 import { goalHtml } from './goalView';
 import { levelBar, todayLines } from './progressViews';
 import { canInstallAny, tutorialStep } from '../systems/progress';
-import { askedRequest } from '../systems/weighing';
 import { TIPS, type TipId } from '../data/tips';
-import { starsHtml, weighingHtml } from './helpViews';
+import { starsHtml } from './helpViews';
 import { TUTORIAL } from '../data/progress';
 import { ICONS, MACHINE_ICONS, meter, promptHtml, esc } from './kit';
 
@@ -33,7 +32,6 @@ export class HudBar {
   private readonly combo: HTMLDivElement;
   private readonly guide: HTMLDivElement;
   private readonly tip: HTMLDivElement;
-  private readonly weigh: HTMLDivElement;
   private readonly badge: HTMLDivElement;
   private gaugeRows = 0;
   private tipLeft = 0;
@@ -76,7 +74,6 @@ export class HudBar {
     this.combo = div('hud-combo');
     this.guide = div('hud-guide');
     this.tip = div('hud-guide tip');
-    this.weigh = div('hud-weigh');
     this.badge = div('hud-dev');
     this.badge.innerHTML = `${esc(fr.dev.badge)} · ${esc(fr.dev.badgeKey)}`;
     this.toasts = document.createElement('div');
@@ -89,7 +86,7 @@ export class HudBar {
     for (const el of [this.status, this.right, this.alerts, this.gauges]) el.classList.toggle('hidden', !v);
     this.level.classList.toggle('hidden', !v);
     if (!v) this.combo.classList.add('hidden');
-    if (!v) for (const el of [this.guide, this.tip, this.weigh, this.badge]) el.classList.add('hidden');
+    if (!v) for (const el of [this.guide, this.tip, this.badge]) el.classList.add('hidden');
     if (!v) this.hotbar.classList.add('hidden');
   }
 
@@ -159,12 +156,10 @@ export class HudBar {
     }
   }
 
-  /** Tips (one at a time), the client on the weighbridge, the dev mode's badge. `next` gives the next tip due. */
-  updateHelp(s: GameState, dt: number, nearBridge: boolean, next: () => TipId | null): void {
+  /** Tips (one at a time), the dev mode's badge. `next` gives the next tip due. */
+  updateHelp(s: GameState, dt: number, next: () => TipId | null): void {
     if (!this.visible) return;
     this.badge.classList.toggle('hidden', !s.sandbox);
-    this.weigh.classList.toggle('hidden', !askedRequest(s));
-    this.set(this.weigh, weighingHtml(s, nearBridge));
     this.tipLeft -= dt;
     this.tipWait -= dt;
     // Under the first steps' card, when both are there.

@@ -249,6 +249,11 @@ export class Soundscape {
     this.v.weighbridge(k);
   }
 
+  /** Somebody talks: `pos` null through the interphone. */
+  mumble(hz: number, rate: number, letters: number, question: boolean, pos: Vec3 | null): void {
+    this.v.mumble(hz, rate, Math.min(16, Math.max(3, Math.round(letters / 4))), question, pos);
+  }
+
   private machines(world: number): void {
     const { state, conveyors } = this.d;
     const line = state.machines.filter((m) => isLinePiece(m.kind));

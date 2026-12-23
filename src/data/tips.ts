@@ -1,11 +1,11 @@
 /** One-time tips (GDD § 3.5): each shows up the first time its subject matters, and stays in the logbook (H). */
 export type TipId =
   | 'wrongBin' | 'composite' | 'zoneFull' | 'broom' | 'heavy' | 'sellBin' | 'weighing' | 'reputation' | 'find' | 'dropoff'
-  | 'machine' | 'robot' | 'impact' | 'closing' | 'contracts' | 'orders' | 'untidy';
+  | 'gate' | 'intercom' | 'machine' | 'robot' | 'impact' | 'closing' | 'contracts' | 'orders' | 'untidy';
 
 /** In order of priority when several are due. */
 export const TIP_ORDER: TipId[] = [
-  'weighing', 'dropoff', 'find', 'composite', 'wrongBin', 'closing', 'zoneFull', 'machine', 'robot', 'heavy', 'broom', 'sellBin',
+  'weighing', 'gate', 'intercom', 'dropoff', 'find', 'composite', 'wrongBin', 'closing', 'zoneFull', 'machine', 'robot', 'heavy', 'broom', 'sellBin',
   'impact', 'reputation', 'contracts', 'orders', 'untidy',
 ];
 

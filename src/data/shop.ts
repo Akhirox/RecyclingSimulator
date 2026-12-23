@@ -7,7 +7,7 @@ import type { CategoryId, VehicleKind } from './economy';
 
 export type UpgradeId =
   | 'ads' | 'pros' | 'dropoffs' | 'demolition' | 'cables'
-  | 'tablet' | 'binSize' | 'extraBin' | 'zone' | 'trolley' | 'pad' | 'gantry'
+  | 'tablet' | 'binSize' | 'extraBin' | 'zone' | 'trolley' | 'pad' | 'intercom' | 'agent'
   | 'dock2' | 'collect';
 
 export interface UpgradeDef {
@@ -38,7 +38,8 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'zone', group: 'gear', prices: [400] },
   { id: 'trolley', group: 'gear', prices: [300] },
   { id: 'pad', group: 'gear', prices: [700], requires: 'dropoffs' },
-  { id: 'gantry', group: 'gear', prices: [900], requires: 'pros' },
+  { id: 'intercom', group: 'gear', prices: [350] },
+  { id: 'agent', group: 'gear', prices: [900], requires: 'intercom' },
   { id: 'collect', group: 'gear', prices: [1200], requires: 'pros' },
 ];
 

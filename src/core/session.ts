@@ -1,4 +1,4 @@
-import type { GameState, SaleRecord } from '../state/gameState';
+import type { GameState, Request, SaleRecord } from '../state/gameState';
 import type { SkillId } from '../data/progress';
 import { createInitialState } from '../state/gameState';
 import { saveGame, loadGame, clearSave } from '../state/storage';
@@ -22,14 +22,15 @@ import type { CommandBus } from './commands';
 import { LOCAL_PLAYER_ID } from './commands';
 import { sellBin } from '../systems/market';
 import { beginDay, advanceClock, canEndDay, closeDay, startNextDay, isCleared } from '../systems/day';
-import { spawnArrivals, nextToUnload, startUnloading, finishUnloading, placeOrder, makeClient, arrivalWeights } from '../systems/requests';
+import { spawnArrivals, nextToGate, nextToUnload, queuedCount, startUnloading, finishUnloading, placeOrder, makeClient, arrivalWeights } from '../systems/requests';
 import { fr, loadName } from '../i18n/fr';
 import { buyUpgrade } from '../systems/shop';
 import { buyMachine, canBuyMachine, sellStock } from '../systems/machines';
 import { MACHINE_ORDER } from '../data/machines';
 import { pickWeighted } from '../systems/rng';
 import { ENVIRONMENT, SAVE, VEHICLES, type CategoryId } from '../data/economy';
-import { answerWeighing, askedRequest, makeWeighing, mustStop, tickWeighing, type WeighResult } from '../systems/weighing';
+import { makeWeighing } from '../systems/weighing';
+import { answerClient, askQuestion, comeToGate, docksFull, gateRequest, greet, tickGate, waitingClient, type GateResult } from '../systems/reception';
 
 export interface SessionDeps {
   items: ItemManager;
@@ -53,8 +54,8 @@ export interface SessionDeps {
   /** A game starts: new, or loaded. */
   onBegin(): void;
   onClientServed(): void;
-  /** A client is asked about their weight, or got their answer (`auto`: from the checking gantry). */
-  onWeighing(r: WeighResult | 'asked', auto?: boolean): void;
+  /** Reception (GDD § 4.6): a client stopped at the barrier, was greeted, answered the question, or was settled. */
+  onGate(r: Request, what: 'here' | 'greeted' | 'asked' | GateResult): void;
   installSkill(id: SkillId): void;
   acceptContract(id: string): void;
   /** Requests pointer lock (must be called from a user gesture). */
@@ -79,11 +80,15 @@ export class Session {
   clockRate = 1;
 
   constructor(readonly state: GameState, private readonly d: SessionDeps) {
-    d.traffic.mustStop = (id) => mustStop(this.state.requests.find((r) => r.id === id));
-    d.commands.register('answerWeighing', (cmd) => {
-      const r = askedRequest(this.state);
-      const out = r && answerWeighing(this.state, r.id, cmd.bill);
-      if (out) this.d.onWeighing(out);
+    d.commands.register('greetClient', (cmd) => {
+      if (greet(this.state, cmd.requestId)) this.d.onGate(gateRequest(this.state)!, 'greeted');
+    });
+    d.commands.register('askClient', (cmd) => {
+      if (askQuestion(this.state, cmd.requestId)) this.d.onGate(gateRequest(this.state)!, 'asked');
+    });
+    d.commands.register('answerClient', (cmd) => {
+      const r = gateRequest(this.state);
+      if (r && r.id === cmd.requestId) this.settleGate(r, answerClient(this.state, r.id, cmd.answer, docksFull(this.state, this.d.zoneKg())));
     });
     d.commands.register('sellBin', (cmd) => {
       const rec = sellBin(this.state, cmd.binId);
@@ -256,7 +261,7 @@ export class Session {
         this.d.traffic.enter(id, dock, items, () => this.served(id));
       }
     }
-    this.updateWeighing(dt);
+    this.updateGate(dt);
     this.updateDropoffs();
     this.updateCollection();
     this.updateGoal();
@@ -267,15 +272,22 @@ export class Session {
     }
   }
 
-  /** Weighbridge (GDD § 4.6): the client stopped there waits for the player's answer. */
-  private updateWeighing(dt: number): void {
-    const s = this.state, on = this.d.traffic.onBridge();
-    if (!on?.stopped) return;
-    const r = s.requests.find((x) => x.id === on.id);
-    if (!r) return;
-    const out = tickWeighing(s, r, dt);
-    if (out === 'asked') this.d.onWeighing('asked');
-    else if (out) this.d.onWeighing(out, (s.upgrades.gantry ?? 0) > 0);
+  /** Reception (GDD § 4.6): the next vehicle rolls onto the weighbridge; the one stopped there waits for an answer. */
+  private updateGate(dt: number): void {
+    const s = this.state, traffic = this.d.traffic, zoneKg = this.d.zoneKg();
+    const next = nextToGate(s, zoneKg, (r) => traffic.canCome(r.id));
+    if (next && comeToGate(s, next.id)) traffic.come(next.id);
+    const r = gateRequest(s);
+    if (!r?.gate || !traffic.isAtGate(r.id)) return;
+    const first = r.gate.onS === 0;
+    this.settleGate(r, tickGate(s, r, dt, queuedCount(s), docksFull(s, zoneKg)));
+    if (first && waitingClient(s)) this.d.onGate(r, 'here');
+  }
+
+  private settleGate(r: Request, out: GateResult | null): void {
+    if (!out) return;
+    if (r.gate?.stage === 'refused') this.d.traffic.turnAway(r.id);
+    this.d.onGate(r, out);
   }
 
   private served(id: string): void {
@@ -355,11 +367,16 @@ export class Session {
     s.ledger.clients.total++;
   }
 
+  /** Dev: a queue of clients on the road. */
+  debugQueue(n: number): void {
+    for (let i = 0; i < n; i++) this.debugClient();
+  }
+
   /** Debug: the next scheduled vehicle arrives now, or an extra client if none is left. */
   debugClient(): void {
     const s = this.state;
     if (s.phase !== 'work') return;
-    const next = s.requests.find((r) => r.status === 'scheduled');
+    const next = s.requests.find((r) => r.status === 'scheduled' && r.arrivalMin > s.clockMin);
     if (next) {
       next.arrivalMin = s.clockMin;
       return;
@@ -420,7 +437,7 @@ export class Session {
       this.d.traffic.flush();
       for (const r of s.requests) {
         if (r.status === 'scheduled' && r.kind !== 'order') r.status = 'done';
-        if (r.status !== 'scheduled' && r.status !== 'queued') continue;
+        if (r.status !== 'scheduled' && r.status !== 'queued' && r.status !== 'gate') continue;
         // A drop-off with no pad left is dumped like the others.
         if (r.kind === 'dropoff') r.kind = 'fee';
         r.status = 'queued';

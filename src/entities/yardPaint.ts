@@ -142,7 +142,6 @@ function paintWhite(ctx: Ctx): void {
   ctx.stroke();
   ctx.setLineDash([]);
   for (const x of SCENERY.ground.arrowsX) arrow(ctx, x, r.z, -1, 0);
-  arrow(ctx, g.entryX, 25.5, 0, -1);
   arrow(ctx, g.exitX, 24.5, 0, 1);
   // Stop line before the exit gate, readable by the drivers (they drive towards +Z).
   ctx.fillRect(g.exitX - e, H - 1.6, 2 * e, 0.35);

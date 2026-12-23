@@ -2,31 +2,37 @@ import { describe, expect, it } from 'vitest';
 import { DOCKS } from '../src/data/docks';
 import { WORLD } from '../src/data/world';
 import type { VehicleKind } from '../src/data/economy';
-import { bayExit, outOfSite, padRoute, weighbridgeRoute, zoneRoute, type Waypoint } from '../src/entities/routes';
+import { bayExit, bridgeRoute, padRoute, throughSite, zoneRoute, type Waypoint } from '../src/entities/routes';
 import { SiteRoads, boxesOverlap, planRoute, sharesGround, vehicleBoxes } from '../src/entities/siteRoads';
 
-const T = WORLD.traffic, dp = WORLD.dropPads;
+const T = WORLD.traffic, dp = WORLD.dropPads, wb = WORLD.weighbridge;
 const kinds = Object.keys(T.kinds) as VehicleKind[];
 
-/** Where a vehicle parks: a dock, a pad, or the weighbridge (collection truck). */
+/** Where a vehicle parks: a dock, a pad, or the weighbridge where everybody stops first. */
 interface Bay { name: string; kind: VehicleKind; x: number; z: number; yaw: number; in: Waypoint[]; out: Waypoint[] }
 
 const bays: Bay[] = [
   ...DOCKS.flatMap((d, i) => kinds.filter((k) => k !== 'hookTruck').map((kind): Bay => {
     const z = d.zone.z + d.zone.d / 2 + T.stopGap + T.kinds[kind].length / 2;
-    return { name: `dock${i + 1}/${kind}`, kind, x: d.zone.x, z, yaw: 0, in: zoneRoute(T.queueFrontX, false, i, z), out: bayExit(d.zone.x, T.zoneTurnR) };
+    return { name: `dock${i + 1}/${kind}`, kind, x: d.zone.x, z, yaw: 0, in: zoneRoute(i, z), out: bayExit(d.zone.x, T.zoneTurnR) };
   })),
   ...dp.pads.map((p, i): Bay => {
     const z = p.z + dp.container.length / 2 + dp.gap + T.kinds.hookTruck.length / 2;
-    return { name: `pad${i + 1}`, kind: 'hookTruck', x: p.x, z, yaw: 0, in: padRoute(T.queueFrontX, false, i, z), out: bayExit(p.x, dp.reverseR) };
+    return { name: `pad${i + 1}`, kind: 'hookTruck', x: p.x, z, yaw: 0, in: padRoute(i, z), out: bayExit(p.x, dp.reverseR) };
   }),
-  { name: 'weighbridge', kind: 'hookTruck', x: WORLD.weighbridge.x, z: WORLD.road.z, yaw: -Math.PI / 2, in: weighbridgeRoute(80), out: outOfSite() },
+  ...kinds.map((kind): Bay => ({ name: `weighbridge/${kind}`, kind, x: wb.x, z: wb.z, yaw: Math.PI, in: bridgeRoute(T.queueFrontX, false), out: throughSite() })),
 ];
 const group = (b: Bay) => b.name.split('/')[0];
 const parked = (b: Bay) => planRoute(b.kind, b.x, b.z, b.yaw, []);
 
 describe('site roads', () => {
-  const plans = bays.map((b) => ({ b, park: parked(b), out: planRoute(b.kind, b.x, b.z, b.yaw, b.out), in: planRoute(b.kind, b === bays[bays.length - 1] ? 74 : T.queueFrontX, b === bays[bays.length - 1] ? T.overtakeZ : T.inLaneZ, -Math.PI / 2, b.in) }));
+  const plans = bays.map((b) => {
+    const atGate = group(b) !== 'weighbridge';
+    return {
+      b, park: parked(b), out: planRoute(b.kind, b.x, b.z, b.yaw, b.out),
+      in: atGate ? planRoute(b.kind, wb.x, wb.z, Math.PI, b.in) : planRoute(b.kind, T.queueFrontX, T.inLaneZ, -Math.PI / 2, b.in),
+    };
+  });
 
   it('every way in ends exactly on its bay', () => {
     for (const p of plans) {
@@ -34,6 +40,22 @@ describe('site roads', () => {
       const park = new Set(p.park.cells);
       const diff = [...park].filter((c) => !end.has(c)).length + [...end].filter((c) => !park.has(c)).length;
       expect(diff / park.size, p.b.name).toBeLessThan(0.1);
+    }
+  });
+
+  it('the client on the weighbridge is in nobody\'s way out, and nobody parked is in the way of a client turned away', () => {
+    const gate = plans.filter((p) => group(p.b) === 'weighbridge'), others = plans.filter((p) => group(p.b) !== 'weighbridge');
+    for (const g of gate) for (const o of others) {
+      expect(sharesGround(g.park, o.out), `${o.b.name} out past ${g.b.name}`).toBe(false);
+      expect(sharesGround(o.park, g.out) || sharesGround(o.park, g.in), `${g.b.name} past ${o.b.name}`).toBe(false);
+    }
+  });
+
+  it('no vehicle on the weighbridge reaches the barrier in front or stays in the queue lane behind', () => {
+    for (const k of kinds) {
+      const half = T.kinds[k].length / 2;
+      expect(wb.z - half, k).toBeGreaterThan(WORLD.barrier.z + 0.2);
+      expect(wb.z + half, k).toBeLessThan(T.inLaneZ - 1.5);
     }
   });
 

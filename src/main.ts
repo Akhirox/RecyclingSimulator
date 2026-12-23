@@ -8,8 +8,8 @@ import { EventBus, type GameEvents } from './core/events';
 import { Session } from './core/session';
 import { DevTools } from './core/devTools';
 import { WeighbridgeDisplay } from './entities/weighbridge';
-import { WEIGHING } from './data/weighing';
-import { askedRequest } from './systems/weighing';
+import { Entrance } from './entities/entrance';
+import { ReceptionDesk } from './core/receptionDesk';
 import { takeTip } from './systems/tips';
 import { FpsController } from './player/fpsController';
 import { CarrySystem } from './player/carry';
@@ -151,6 +151,7 @@ async function bootstrap(): Promise<void> {
   const screens = new Screens(uiRoot);
 
   let progress: Progression | null = null;
+  let desk: ReceptionDesk | null = null;
   const syncWorld = () => {
     binField.syncFromState(state);
     containers.resync();
@@ -172,16 +173,7 @@ async function bootstrap(): Promise<void> {
     onSale: (rec) => progress?.onSale(rec),
     onBegin: () => progress?.begin(),
     onClientServed: () => progress?.onClientServed(),
-    onWeighing: (r, auto) => {
-      if (r === 'asked') {
-        if (state.upgrades.gantry === 0) { hudBar.toast(fr.weighing.toast); sound?.weighbridge('ask'); }
-        return;
-      }
-      const text = fr.weighing.results[r.kind](fr.eur0(r.eur));
-      hudBar.toast(auto && r.kind !== 'left' ? fr.weighing.auto(text) : text);
-      if (Math.abs(r.rep) >= 1) hudBar.toast(fr.reputation.toast(r.rep));
-      if (!auto) sound?.weighbridge(r.right ? 'right' : 'wrong');
-    },
+    onGate: (r, what) => desk?.onGate(r, what),
     installSkill: (skill) => commands.dispatch({ type: 'installSkill', playerId: LOCAL_PLAYER_ID, skill }),
     acceptContract: (contractId) => commands.dispatch({ type: 'acceptContract', playerId: LOCAL_PLAYER_ID, contractId }),
   });
@@ -195,8 +187,11 @@ async function bootstrap(): Promise<void> {
     dropHeld: () => commands.dispatch({ type: 'release', playerId: LOCAL_PLAYER_ID }),
     syncWorld, resume: play,
   });
-  const bridge = new WeighbridgeDisplay(renderer.scene);
-  const nearBridge = () => Math.hypot(player.position.x - WORLD.weighbridge.x, player.position.z - WORLD.road.z) < WEIGHING.reachM;
+  // Reception at the entrance (GDD § 4.6).
+  desk = new ReceptionDesk(uiRoot, {
+    state, input, commands, traffic, hudBar, zoneKg, sound: () => sound, feet: () => player.position,
+    bridge: new WeighbridgeDisplay(renderer.scene, physics), entrance: new Entrance(renderer.scene, physics),
+  });
   const debug = new DebugPanel(uiRoot, {
     toggleAo: () => { renderer.aoEnabled = !renderer.aoEnabled; },
     addMoney: () => { state.money += 1000; },
@@ -362,6 +357,9 @@ async function bootstrap(): Promise<void> {
         if (!broom.active) commands.dispatch({ type: 'release', playerId: LOCAL_PLAYER_ID });
         broom.toggle();
       }
+      // Reception first: while its card is open, the digits are its own.
+      traffic.viewer.copy(renderer.camera.position);
+      const deskPrompt = desk?.frameUpdate(isRunning ? frameDt : 0, isPlaying && state.phase === 'work' && !layout.isActive, renderer.camera) ?? null;
       if (isPlaying && !broom.active) layout.frameUpdate(state.phase === 'work' && !carry.heldItem);
       else layout.cancel();
       if (isPlaying && !layout.isActive && !broom.active) carry.frameUpdate(renderer.camera, frameDt);
@@ -380,7 +378,7 @@ async function bootstrap(): Promise<void> {
       const canUseOffice = isPlaying && state.phase === 'work' && !layout.isActive && nearOffice();
       hudBar.setPrompt(
         layout.isActive ? layoutPrompt()
-          : canUseOffice ? fr.office.prompt
+          : canUseOffice ? fr.office.prompt : deskPrompt ? deskPrompt
             : layout.aimed && !carry.aimed ? aimedPrompt() : null,
       );
       if (canUseOffice && (input.wasPressed('KeyE') || (input.wasButtonPressed(0) && !carry.heldItem))) session.openOffice();
@@ -390,22 +388,13 @@ async function bootstrap(): Promise<void> {
         if (input.wasPressed('KeyC')) session.openRobot();
         if (input.wasPressed('KeyH')) screens.showLogbook(state, () => { screens.hide(); play(); });
         if (input.wasPressed('F2')) dev.open();
-        if (input.wasPressed('KeyE') && !canUseOffice && !(askedRequest(state) && nearBridge()) && progress?.findInHand) commands.dispatch({ type: 'keepFind', playerId: LOCAL_PLAYER_ID });
+        if (input.wasPressed('KeyE') && !canUseOffice && progress?.findInHand) commands.dispatch({ type: 'keepFind', playerId: LOCAL_PLAYER_ID });
         if (input.wasPressed('KeyV')) {
           const r = playerPerks(state).scannerM;
           if (r <= 0) hudBar.toast(fr.sort.noScanner);
           else if (marks.scan(player.position, r)) sound?.scan();
           else hudBar.toast(fr.sort.scanWait);
         }
-      }
-      // Weighbridge (GDD § 4.6): what stands on it, and the player's answer.
-      const on = traffic.onBridge(), weighed = on ? state.requests.find((r) => r.id === on.id) : undefined;
-      const odd = weighed?.weighing;
-      bridge.update(frameDt, weighed ? weighed.nominalKg + (odd?.excessKg ?? 0) : 0, odd && weighed ? weighed.nominalKg : null);
-      const canAnswer = isPlaying && !layout.isActive && !!askedRequest(state) && nearBridge();
-      if (canAnswer && !canUseOffice) {
-        if (input.wasPressed('KeyE')) commands.dispatch({ type: 'answerWeighing', playerId: LOCAL_PLAYER_ID, bill: true });
-        else if (input.wasPressed('KeyG')) commands.dispatch({ type: 'answerWeighing', playerId: LOCAL_PLAYER_ID, bill: false });
       }
       marks.frameUpdate(isRunning ? frameDt : 0, isPlaying ? progress?.tutorialTarget() ?? null : null);
       pc.update(state, frameDt);
@@ -432,7 +421,7 @@ async function bootstrap(): Promise<void> {
       hudBar.setVisible(state.phase === 'work' && !paused && !screens.isOpen);
       hudBar.update(state, zoneKg(), wasteKg());
       hudBar.updateProgress(state, run.current, run.comboLeft);
-      hudBar.updateHelp(state, isPlaying ? frameDt : 0, nearBridge(), () => (isPlaying ? takeTip(state, {
+      hudBar.updateHelp(state, isPlaying ? frameDt : 0, () => (isPlaying ? takeTip(state, {
         heldKg: carry.heldItem?.def.massKg ?? 0, findNear: !!progress?.findInHand,
         compositeNear: !!(carry.heldItem ?? carry.aimed)?.def.composite, items: items.count, wasteKg: wasteKg(), zoneKg: zoneKg(),
       }) : null));
@@ -469,7 +458,7 @@ async function bootstrap(): Promise<void> {
 
   if (import.meta.env.DEV) {
     (window as unknown as { __game: unknown }).__game = {
-      state, physics, player, input, renderer, items, carry, broom, hands, machineField, conveyors, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, billboard, sound, dust, hudBar, robots, progress, run, marks, showcase, untangler, breakage, dev, loop,
+      state, physics, player, input, renderer, items, carry, broom, hands, machineField, conveyors, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, billboard, sound, dust, hudBar, robots, progress, run, marks, showcase, untangler, breakage, dev, desk, loop,
     };
   }
 }

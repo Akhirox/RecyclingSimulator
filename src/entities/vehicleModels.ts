@@ -3,7 +3,7 @@ import type { VehicleKind } from '../data/economy';
 import { VEHICLE_LOOK } from '../data/vehicles';
 import { WORLD } from '../data/world';
 import { shade, tint, type Sculpt } from '../render/sculpt';
-import { bench, framed, furnish, glassMesh, headlight, hollow, inset, leaning, Model, openTop, shape as cached, type Crew } from './vehicleCabin';
+import { bench, framed, furnish, glassMesh, headlight, hollow, inset, leaning, Model, openTop, shape as cached, type Crew, type DriverRig } from './vehicleCabin';
 import type { V2 } from '../render/geometry';
 import type { ItemId } from '../data/items';
 import { cabinCharms, frontCharm, rearStickers, roofLoad } from './vehicleCharms';
@@ -29,6 +29,8 @@ export interface VehicleModel {
   wheelBase: number;
   /** Car trailer: pivots at the tow ball (`hitchZ` in the root), its axle `axleDist` behind it. */
   trailer?: { group: THREE.Group; hitchZ: number; axleDist: number };
+  /** The driver's moving parts (their place is given in the root). */
+  driver?: DriverRig;
   bed?: THREE.Group;
   hatch?: THREE.Group;
   /** Hook-lift truck: the client's container, sitting on the rear of the chassis. */
@@ -87,7 +89,7 @@ function containerSculpt(): Sculpt {
 type CarShape = 'hatch' | 'wagon' | 'mini';
 
 /** Small car centered at z = cz. Returns its body parts, and its tailgate pivot. */
-function car(s: Sculpt, g: Sculpt, cz: number, color: number, shape: CarShape, crew: Crew, onRoof?: ItemId): { hatch: THREE.Group; wheelsZ: number[] } {
+function car(s: Model, g: Sculpt, cz: number, color: number, shape: CarShape, crew: Crew, onRoof?: ItemId): { hatch: THREE.Group; wheelsZ: number[] } {
   const W = 1.8, belt = 0.96, k = 0.26;
   const paint = bodyPaint(color), dk = shade(paint, 0.72);
   const wz = [1.3, -1.3];
@@ -225,7 +227,7 @@ function emblem(kind: (typeof VEHICLE_LOOK.vanLiveries)[number]['emblem']): V2[]
   return Array.from({ length: 16 }, (_, i): V2 => { const t = i / 15, a = t * Math.PI, w = 0.14 * Math.sin(a); return i < 8 ? [-0.24 + t * 0.96, -0.05 + w + t * 0.2] : [0.72 - t * 0.96, 0.15 - w - (t - 0.5) * 0.4]; });
 }
 
-function van(s: Sculpt, g: Sculpt, L: number, W: number, color: number, crew: Crew): { hatch: THREE.Group; wheelsZ: number[] } {
+function van(s: Model, g: Sculpt, L: number, W: number, color: number, crew: Crew): { hatch: THREE.Group; wheelsZ: number[] } {
   const paint = bodyPaint(color), dk = shade(paint, 0.72);
   const wz = [L / 2 - 1.0, -L / 2 + 1.0], zf = L / 2, zr = -L / 2, k = 0.05;
   const high = Math.random() < 0.5 ? 0.14 : 0;
@@ -320,7 +322,7 @@ function van(s: Sculpt, g: Sculpt, L: number, W: number, color: number, crew: Cr
 // ---------- trucks ----------
 
 /** Truck chassis and cab (front at +L/2). Returns the cab's rear z. */
-function truckFront(s: Sculpt, g: Sculpt, L: number, W: number, cab: number, stripe: number, wheelsZ: number[], crew: Crew): number {
+function truckFront(s: Model, g: Sculpt, L: number, W: number, cab: number, stripe: number, wheelsZ: number[], crew: Crew): number {
   const zf = L / 2, zr = zf - 2.0;
   const paint = truckPaint(cab), dk = shade(paint, 0.7), band = tint('white', stripe);
   // Chassis rails and cross members.
@@ -618,6 +620,10 @@ export function buildVehicle(kind: VehicleKind, crew: Crew = 'any', onShow: Item
   for (const mesh of [s.mesh(), glassMesh(g)]) {
     mesh.position.y = -BODY_Y;
     body.add(mesh);
+  }
+  if (s.rig) {
+    model.driver = s.rig;
+    for (const part of [s.rig.head, s.rig.rest, s.rig.wave]) hang(part);
   }
   model.wheelBase = Math.max(1, Math.max(...zs) - Math.min(...zs));
   return model;
