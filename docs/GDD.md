@@ -62,6 +62,7 @@ Le centre a des **charges quotidiennes** (électricité, assurance, location du 
 Le joueur organise son espace comme il veut : il regarde une benne de tri, appuie sur **F**, puis la benne suit son regard sur une grille de 0,5 m. La molette la tourne d'un quart de tour, et un clic la pose si son empreinte au sol est verte. Le clic droit ou F annule.
 - Les bennes sont **semi-enterrées**, comme dans une vraie déchetterie : la benne est dans une fosse bordée de béton, et son rebord arrive à 0,8 m du sol. Le matériau est peint sur ses deux grands côtés, sans panneau. Une barrière invisible empêche le joueur de sauter dedans (il ne pourrait pas en ressortir), mais les objets la traversent. La fosse suit la benne quand on la déplace.
 - On ne peut rien poser sur les zones réservées : chemin des véhicules, zone de déchargement, emplacements des bennes déposées, abords de la décharge et du bureau. La **décharge ne bouge pas**.
+- Le **garage des robots** (§ 8.7) occupe le coin nord-ouest, déjà réservé au décor : il ne gêne rien et ne se déplace pas. Les robots s'adaptent à la cour, le joueur n'a rien à poser pour eux.
 - Le **bureau** est une cabane où l'on entre. L'écran du PC affiche en direct l'heure, la caisse et les clients qui attendent ; cliquer dessus (ou E) ouvre l'interface en grand.
 
 - Pendant la pose, on voit le **vrai modèle en fantôme** (machine ou benne, du bon côté, avec sa vitesse) : vert si la place convient, rouge sinon. Des flèches montrent le sens de la ligne.
@@ -337,7 +338,7 @@ Certains objets mélangent plusieurs matières : il faut les casser avant de tri
 | Masse lourde | 280 € | 1,5 | un peu plus lente ; 3 coups pour la machine à laver |
 | Masse hydraulique (après la lourde) | 1 100 € | 2,5 | onde de choc : la moitié des dégâts aux objets mixtes à moins de 1,4 m, les autres sont secoués |
 
-- **Machines et robots** : le **broyeur** (§ 8.5) les met en morceaux tout seul. Sans lui, aimants et trieuses les laissent passer, ils finissent au bout de la ligne, donc en erreur si le joueur ne les a pas repris. Les robots n'y touchent pas.
+- **Machines et robots** : le **broyeur** (§ 8.5) les met en morceaux tout seul. Sans lui, aimants et trieuses les laissent passer, ils finissent au bout de la ligne, donc en erreur si le joueur ne les a pas repris. Les robots les portent au broyeur s'il y en a un ; sinon, ils n'y touchent pas.
 - **Fréquence** : 5 à 8 % des objets, jamais dans les deux premiers chargements d'une partie. La machine à laver contient 14 kg de cuivre : elle reste rare.
 
 Réglages dans `data/composites.ts` (résistance en « coups » de la première masse) et `data/hammer.ts`.
@@ -477,6 +478,7 @@ Une ligne avance au rythme de sa pièce la plus lente : la boutique la nomme, et
 | Sortir / ranger le grand balai (clic gauche maintenu : au sol) | R |
 | Sortir / ranger la masse (clic gauche : frapper ; clic droit maintenu : grand coup) | T |
 | Interagir (bureau, boutons), régler une trieuse optique, parler à un client | E |
+| Robot trieur visé : changer sa mission / lui dire de suivre | E / G |
 | Déplacer une benne, une machine ou une décoration | F |
 | Sortir une machine de l'inventaire pour la poser | 1 à 9, puis 0 |
 | Arrêter / relancer la machine visée (maintenir : toute la ligne) | N |
@@ -588,29 +590,43 @@ Un modèle économique (`tests/sim/economyModel.ts`) joue 30 jours avec les vrai
 
 Avec la ligne complète, un joueur qui grandit est de nouveau débordé vers 13 clients par jour (la ligne traite environ 200 objets par jour). Des tests gardent ce rythme (première ligne entre les jours 7 et 15 pour le joueur moyen, ni faillite ni amende en 30 jours). Pour afficher les tableaux : `ECON_SIM=1 npx vitest run tests/balance.test.ts`.
 
-**Robots au lieu de la ligne.** Le modèle joue aussi le chemin des robots (3,9 objets par minute chacun, mesuré dans le navigateur, sans erreur) : il en achète un dès qu'il ne suit plus, jusqu'à 4.
+**Robots au lieu de la ligne.** Le modèle joue aussi le chemin des robots (4 objets par minute chacun, mesuré dans le navigateur, sans erreur) : il en achète un dès qu'il ne suit plus, jusqu'à 4.
 
 | Jour médian (8 parties) | Lent | Moyen | Bon |
 |---|---|---|---|
-| 1er robot (1 500 €) | 8 | 6 | 7 |
-| 2e robot | 15 | 11 | 13 |
-| 4e robot | 26 | 19 | 17 |
-| Caisse au jour 30 : ligne / robots | 2 733 € / 2 949 € | 7 812 € / 8 555 € | 12 916 € / 13 110 € |
+| 1er robot (1 500 €) | 7 | 6 | 5 |
+| 2e robot | 12 | 11 | 11 |
+| 4e robot | après 30 | 26 | 19 |
+| Caisse au jour 30 : ligne / robots | 1 350 € / 1 943 € | 1 288 € / 2 115 € | 2 702 € / 9 393 € |
 
-Les deux chemins se valent sur 30 jours : les robots arrivent plus tôt et coûtent moins cher, la ligne traite plus d'un coup. Un test garde le chemin des robots viable (1er robot entre les jours 5 et 15 pour le joueur moyen, ni faillite ni amende).
+Au jour 30, le chemin des robots laisse plus d'argent en caisse, surtout au bon joueur : la ligne, le broyeur et les vitesses coûtent cher à cette date (à surveiller). Un test garde le chemin des robots viable (1er robot entre les jours 5 et 15 pour le joueur moyen, ni faillite ni amende).
 
 **Robots après la ligne.** Sur le chemin de la ligne, le modèle achète des robots une fois la ligne complète, quand le joueur ne suit plus. Ils prennent alors les métaux que les trappes de débord du plateau font sortir (§ 8.7), à 3,6 objets par minute chacun (mesuré : deux robots à côté de la trappe). Joueur moyen, graine 1 : ligne complète au jour 25, à 13 clients et débordé (charge 2,4 à 3,9) ; robots aux jours 26 et 28 ; centre de nouveau vidé au jour 30, avec 27 % de temps libre.
 
 ### 8.7 Robots trieurs
 
-- **Achat** : boutique, onglet Robots, 1 500 € et 12 €/jour une fois posé. Le robot arrive dans l'inventaire avec sa **borne de recharge** (touche 7). On pose la borne comme une machine (F pour la déplacer, X pour la ranger), n'importe où dans la cour.
-- **Travail** : aux heures d'ouverture, le robot cherche l'objet le plus proche qui est posé au sol et immobile, à moins de **12 m de sa borne** et de **30 kg** au plus. Il va le chercher, l'attrape avec son bras, le porte à la **bonne benne** (le tout-venant à la décharge) et le lâche dedans. Les bennes le comptent comme n'importe quel objet. Il ne se trompe jamais. Quand il n'a plus rien à faire, il rentre à sa borne.
-- **Réglage** : E sur la borne ou sur le robot choisit ce qu'il ramasse : **tout**, les **métaux** ou le **tout-venant**. On peut ainsi se partager le travail entre robots, ou avec le joueur.
-- **Après la ligne : les trappes de débord.** E sur le plateau de réception ouvre ses trappes, au bout de ses deux parois latérales. Quand la ligne est pleine (l'entonnoir déborde), le plateau ne s'arrête plus : sur ses derniers 1,8 m, un détecteur pousse les **métaux** vers une trappe et les fait tomber au sol à côté, où les robots les prennent. Le tout-venant se regroupe au milieu et continue vers la ligne, qui l'emmène à la décharge. Les trappes s'ouvrent du côté où une borne de robot est à moins de 12 m (chaque borne compte pour la trappe la plus proche), ou des deux côtés s'il n'y en a aucune. La ligne garde la priorité : les trappes ne servent que quand elle est pleine. Mesuré à lots identiques (3 tirages, 4 minutes, plateau toujours chargé, deux robots à côté d'une trappe) : 180 à 231 objets traités trappes ouvertes, contre 95 à 107 trappes fermées. Le gain vient surtout du plateau qui ne s'arrête plus.
-- **Limites** : il ne prend rien sur une machine (sauf, par-dessus le bord, ce qui est posé sur le fond d'un plateau de réception arrêté), ni dans une benne, ni sur les emplacements des bennes déposées, ni sur le passage des véhicules. Si une benne est pleine, il laisse ces objets et l'écran de sa borne affiche « Bennes pleines ». À la fermeture, il lâche ce qu'il porte et rentre.
-- **Déplacement** : il calcule son chemin sur une grille de la cour (bennes, machines, décharge, passage des véhicules). Il ne prend que les objets qu'il peut porter jusqu'à une benne ou à la décharge par un chemin libre : une ligne peut couper la cour en deux. Il attend le joueur qui lui barre la route, contourne un autre robot arrêté sur son chemin, et passe au travers des objets au sol au lieu de les pousser. Deux robots ne vont pas chercher au même endroit d'un tas.
-- **Écran de la borne** : numéro du robot (R-01…), ce qu'il fait, son réglage, les objets et les kilos triés dans la journée. Le viseur sur la borne ou le robot affiche les mêmes informations.
-- **Son** : moteur électrique dont le sifflement suit la vitesse, servomoteur du bras et clic de la pince.
+**On achète un robot, il est là et il travaille.** Rien à poser : ni borne, ni rayon d'action.
+
+- **Achat** : boutique ou ordinateur, 1 500 € et 12 €/jour, 8 robots au plus. Le rideau de son box se lève au **garage** (coin nord-ouest), il sort, dit bonjour et se met au travail dans toute la cour. Il se revend 50 % de son prix, améliorations comprises, après confirmation.
+- **Travail** : aux heures d'ouverture, il prend l'objet posé au sol le plus intéressant (distance, priorité, mission), le porte à la **bonne benne** (le tout-venant à la décharge) et le lâche dedans. Il ne se trompe jamais. Deux robots ne visent pas le même objet.
+- **Mission**, une par robot : tout, métaux, tout-venant, quai 1 ou quai 2 d'abord, bennes des clients d'abord (bras télescopique), ou **suivre le joueur** et porter ce qu'il lance ou montre.
+- **Préférences** : des matériaux et des objets à cocher. Le robot ne ramasse alors que ceux-là.
+- **Ordres sur le terrain** : E sur un robot change sa mission, G lui dit de suivre ou de reprendre son travail. Il répond par un bip et une bulle. Avec un robot qui suit, E sur un objet le lui fait chercher.
+- **Broyeur** (§ 8.5) : s'il y en a un en marche, les robots y portent les objets mixtes, sans dépasser ce qu'il peut contenir, puis trient les morceaux.
+- **Sans travail** : il attend 25 s près de son dernier objet, à l'écart des bennes, puis rentre au garage. À la fermeture, il lâche ce qu'il porte et rentre.
+- **Déplacement** : grille de la cour au pas de 0,25 m (bennes, machines, décorations, décharge, véhicules). Il passe entre deux bennes et se baisse pour passer sous un tapis droit. Les robots se croisent par la droite et font la queue aux bennes. Ils ne poussent pas le joueur : ils le contournent ou lui demandent « Pardon ! ». S'il bouche le seul passage et ne bouge pas, ils finissent par se glisser à côté.
+- **Secours** : un robot immobile 12 s sans raison abandonne ce qu'il faisait et repart ailleurs.
+- **Trappes de débord** : E sur le plateau de réception les ouvre. Quand la ligne est pleine, les **métaux** tombent au sol, où les robots les prennent. La trappe s'ouvre du côté des bennes à métaux, ou de l'autre si ce côté est bouché. Mesuré avec l'ancienne règle (3 tirages, 4 minutes, deux robots) : 180 à 231 objets traités trappes ouvertes, contre 95 à 107 fermées.
+- **Limites** : rien sur une machine (sauf sur le fond d'un plateau arrêté), rien de plus de 30 kg sans bras renforcé, et les objets mixtes seulement s'il y a un broyeur. Benne pleine ou inaccessible : son état le dit.
+- **À ne pas confondre** avec le robot d'accueil (§ 4.6), une amélioration de la guérite qui ne trie pas.
+
+**Débit mesuré** (objets triés en 180 s, départ près du tas, 3 tirages) :
+
+| Robots | Avec les bornes | Sans bornes |
+|---|---|---|
+| 1 | 12 à 13 | 11 à 13 |
+| 3 | 30 à 33 | 35 à 36 |
+| 6 | 28 à 39 | 65 à 68 |
 
 ### 8.8 Agrandir le centre et gérer son équipe
 
@@ -618,7 +634,8 @@ Quand les machines font tourner le centre, le joueur l'agrandit et dirige son é
 
 - **Quai n° 2** (3 500 €, après « pros ») : une deuxième zone de déchargement à l'est de la cour, +3 clients par jour. Deux véhicules déchargent en même temps ; chacun va au quai le moins encombré. Les véhicules réservent leur trajet et ne se croisent jamais au même endroit. Les bennes gênantes sont déplacées ; une machine doit être déplacé avant l'achat. Le plateau de réception s'y pose aussi.
 - **Benne tout-venant** : livrée avec le quai 2 (1 000 kg). Son évacuation coûte 0,12 €/kg, mais ne remplit pas la décharge et n'ajoute pas d'impact.
-- **Équipe** : chaque robot a un numéro, un nom modifiable et de l'expérience, gagnée en triant (8 niveaux). Chaque niveau donne droit à une amélioration payante : moteurs, panier, bras renforcé, antenne ou télescope. Il y en a plus que de niveaux : il faut choisir. Le joueur règle le filtre et le poste de chaque robot, le matériau à ramasser en premier et la cadence de l'équipe (normale, turbo, éco). Un fanion affiche le nom et le niveau. Ranger une borne garde la progression.
+- **Équipe** (onglet de l'ordinateur et de la boutique) : une fiche par robot, avec son nom modifiable, son état en direct, sa mission, ses préférences et ce qu'il a trié. Un bouton donne le même réglage à tous. Pour toute l'équipe : la cadence (normale, turbo, éco) et le matériau à ramasser en premier.
+- **Expérience** : 8 niveaux, gagnés en triant. Chacun donne droit à une amélioration payante : moteurs, panier, bras renforcé, vision (gestes plus rapides) ou télescope. Il y en a plus que de niveaux : il faut choisir. Un fanion affiche le nom et le niveau.
 - **Contrat de collecte** (1 200 €, après « pros ») : un camion vient quand une benne atteint 85 % et vend celles remplies à au moins 50 %, contre 10 % du prix. Il peut être suspendu.
 
 ### 8.9 Décorer son centre
@@ -741,7 +758,8 @@ Chaque étape doit rester jouable et testable.
 - [x] Modèle économique sur 30 jours et rythme des phases (§ 8.6)
 
 **Robots**
-- [x] Robot trieur avec sa borne : ramassage, portage, dépôt dans la bonne benne, réglage, écran (§ 8.7)
+- [x] Robot trieur : ramassage, portage, dépôt dans la bonne benne (§ 8.7)
+- [x] Robots sans borne : garage, missions, préférences, ordres sur le terrain, bulles et bips (§ 8.7)
 - [x] Chemins sur une grille de la cour, attente du joueur, contournement entre robots
 - [x] Chemin « robots » dans le modèle économique, prix réglé pour valoir la ligne sur 30 jours (§ 8.6)
 - [x] Trappes de débord du plateau de réception : les robots prennent le relais d'une ligne pleine (§ 8.7)

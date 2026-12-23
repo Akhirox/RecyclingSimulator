@@ -2,6 +2,29 @@
 
 ## [Non publié] — v0.1 en cours
 
+### Robots trieurs : plus de bornes, un garage
+- **Bornes supprimées.** Un robot acheté sort du garage, au coin nord-ouest, et travaille dans toute la cour.
+- **Missions** : tout, métaux, tout-venant, quai 1, quai 2, bennes des clients, suivre le joueur. **Préférences** : matériaux et objets à cocher.
+- **Onglet « Équipe »** (ordinateur et boutique) : état en direct, mission, préférences, nom, améliorations, revente, « appliquer à tous ».
+- **Ordres sur le terrain** : E change la mission du robot visé, G lui dit de suivre. Avec un robot qui suit, E sur un objet le lui fait chercher.
+- **Plus vivants** : bulles, bips selon l'humeur, regards, gestes d'attente, arrivée derrière un rideau qui se lève.
+- **Broyeur** : les robots y portent les objets mixtes, puis trient les morceaux.
+- **Plus fiables** : passage entre deux bennes et sous les tapis, file d'attente aux bennes, contournement du joueur, secours s'ils sont bloqués.
+- **Mesuré** (objets triés en 180 s, 3 tirages) : 1 robot 11 à 13 au lieu de 12 à 13, 3 robots 35 à 36 au lieu de 30 à 33, 6 robots 65 à 68 au lieu de 28 à 39.
+- **Anciennes sauvegardes converties** : chaque borne devient un robot, avec son nom, son niveau et ses améliorations.
+
+### Décisions (robots)
+- 8 robots au plus, un par box. Une ancienne sauvegarde qui en a plus les garde tous ; les autres dorment devant le garage.
+- Les bornes restées en stock deviennent des robots au travail, donc payés chaque jour.
+- L'antenne, qui agrandissait le rayon d'action, devient « Vision » : des gestes plus rapides.
+- Une préférence veut dire « seulement ça », pas « d'abord ça ».
+- Les trappes de débord s'ouvrent du côté des bennes à métaux.
+- Grille de déplacement au pas de 0,25 m au lieu de 0,5 m : la ligne de démonstration coupait la cour en deux. Portée du télescope : 5,6 m au lieu de 5,4 m.
+- Le broyeur est servi d'office, sans mission à choisir. Pour garder les objets mixtes à la masse, donner des préférences aux robots ou arrêter le broyeur.
+- Les robots ne poussent pas le joueur ; s'il bouche le seul passage, ils demandent trois fois, puis se glissent à côté.
+- Le modèle économique suit le nouveau débit (4 objets par minute et par robot).
+- Chariot élévateur et sacs du coin nord-ouest déplacés au nord-est, pour dégager le garage.
+
 ### Décorer son centre, et un décor plus riche
 - **Onglet « Décoration »** : 31 décorations à placer où l'on veut (touche B), dont plusieurs s'utilisent : bancs, café, chat, radio, borne d'arcade, néon, danseur gonflable.
 - **Couleurs du centre** : palissade, bureau, marquages, bras du robot, bennes. **Enseigne** au nom choisi par le joueur.
