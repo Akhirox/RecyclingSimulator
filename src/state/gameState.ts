@@ -53,7 +53,7 @@ export interface Request {
   category: CategoryId;
   /** Where the load comes from (data/themes.ts), if it tells a story. */
   theme?: ThemeId;
-  /** Part of the load seen on an open vehicle: these things really are in it. */
+  /** Open vehicle: the part of its load already drawn, the things seen on it first. */
   onShow?: ItemId[];
   /**
    * 'fee' = a client who pays an entry fee when they arrive; 'dropoff' = a container left on a pad, paid when the

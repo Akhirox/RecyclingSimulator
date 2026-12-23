@@ -87,15 +87,16 @@ describe('themes', () => {
 });
 
 describe('what is seen on an open vehicle', () => {
-  it('really is in the load, without making it heavier, and costs no luck', () => {
+  it('really is in the load, its typical things first, and costs no luck', () => {
     const s = createInitialState(8);
     for (const kind of KINDS.filter((k) => ON_SHOW[k])) for (let i = 0; i < 40; i++) {
       const cat = Object.keys(VEHICLES[kind].categories)[0] as CategoryId;
       const r: Request = { ...makeClient(s, kind, cat, `c${kind}${i}`, 0), status: 'queued' }, before = s.rng;
       const show = r.onShow = drawOnShow(r, s, true);
       expect(s.rng).toBe(before);
-      expect(show.length).toBeLessThanOrEqual(ON_SHOW[kind]!.items);
-      expect(lotMass(show)).toBeLessThanOrEqual(r.nominalKg * REQUESTS.massFactor[0]);
+      // Over its share by one thing at most, like a whole lot.
+      expect(lotMass(show.slice(0, -1)) - Math.max(0, ...show.map((id) => ITEMS[id].massKg))).toBeLessThan(r.nominalKg * REQUESTS.massFactor[0] * ON_SHOW[kind]!.share);
+      if (r.theme) { const fit = show.map((id) => THEMES[r.theme!].items.includes(id)); expect(fit).toEqual([...fit].sort((a, b) => Number(b) - Number(a))); }
       s.requests.push(r);
       const lot = [...drawLot(r.category, r.nominalKg, s, true, r.theme, show)];
       for (const id of show) { const k = lot.indexOf(id); expect(k).toBeGreaterThanOrEqual(0); lot.splice(k, 1); }

@@ -102,8 +102,8 @@ export function drawLot(type: CategoryId, nominalKg: number, rng: RngState, comp
 }
 
 /**
- * What can be seen on an open vehicle when it arrives: the first things of its load, drawn from the same table. Its own
- * random numbers: looking at a load doesn't change the rest of the day.
+ * Open vehicles: the first part of the load is drawn when they arrive, what fits their theme on top, so that what is
+ * seen on them (`ON_SHOW.items` things) really comes out. Its own random numbers: it doesn't change the rest of the day.
  */
 export function drawOnShow(r: Pick<Request, 'id' | 'vehicle' | 'category' | 'theme' | 'nominalKg'>, seed: RngState, composites: boolean): ItemId[] {
   const show = ON_SHOW[r.vehicle];
@@ -112,13 +112,13 @@ export function drawOnShow(r: Pick<Request, 'id' | 'vehicle' | 'category' | 'the
   const table = Object.fromEntries(Object.entries(loadTable(r.category, r.theme)).filter(([id]) => composites || !ITEMS[id as ItemId].composite)) as LotTable;
   const out: ItemId[] = [];
   let left = r.nominalKg * REQUESTS.massFactor[0] * show.share;
-  while (out.length < show.items) {
+  while (left > 0) {
     const id = pickWeighted(rng, table);
     left -= ITEMS[id].massKg;
-    if (left < 0) break;
     out.push(id);
   }
-  return out;
+  const typical = r.theme ? THEMES[r.theme].items : [];
+  return out.sort((a, b) => Number(typical.includes(b)) - Number(typical.includes(a)));
 }
 
 export function lotMass(items: ItemId[]): number {

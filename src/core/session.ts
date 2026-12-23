@@ -24,6 +24,7 @@ import { sellBin } from '../systems/market';
 import { beginDay, advanceClock, canEndDay, closeDay, startNextDay, isCleared } from '../systems/day';
 import { spawnArrivals, nextToGate, nextToUnload, queuedCount, startUnloading, finishUnloading, placeOrder, makeClient, arrivalWeights } from '../systems/requests';
 import { fr, loadName } from '../i18n/fr';
+import { ON_SHOW } from '../data/themes';
 import { buyUpgrade } from '../systems/shop';
 import { buyMachine, canBuyMachine, sellStock } from '../systems/machines';
 import { MACHINE_ORDER } from '../data/machines';
@@ -238,7 +239,7 @@ export class Session {
     if (s.phase !== 'work') return;
     this.keepRich();
     for (const r of spawnArrivals(s)) {
-      this.d.traffic.arrive(r.id, r.vehicle, r.weighing?.aboard, r.onShow);
+      this.d.traffic.arrive(r.id, r.vehicle, r.weighing?.aboard, r.onShow?.slice(0, ON_SHOW[r.vehicle]?.items));
       const what = `${loadName(r)} ${fr.offers.approxKg(r.nominalKg)}`;
       this.d.hudBar.toast(r.kind === 'order' ? fr.toast.orderArrived(what)
         : r.kind === 'dropoff' ? fr.toast.dropoffArrived(what, fr.eur0(r.price))

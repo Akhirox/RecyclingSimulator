@@ -31,7 +31,7 @@ export const THEMING = {
   mostInComposites: 0.8,
 };
 
-/** Open vehicles: how many things of the load are seen on them, and at most what share of it. */
+/** Open vehicles: how many things of the load are seen on them, and what share of it is known on arrival. */
 export const ON_SHOW: Partial<Record<VehicleKind, { items: number; share: number }>> = {
   car: { items: 1, share: 0.6 },
   carTrailer: { items: 9, share: 0.7 },
