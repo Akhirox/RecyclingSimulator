@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { simulate, formatRows, PROFILES, lineCost } from './sim/economyModel';
+import { simulate, formatRows, PROFILES, lineCost, type Phase4 } from './sim/economyModel';
 
 /**
  * Balance (GDD § 12, pacing): the economy model plays 30 days with the real rules. Print the tables with
@@ -46,6 +46,35 @@ describe('balance model', () => {
     }
   });
 
+  /** Phase 4 (second dock, crew upgrades): 60 days; what a day brings in over the last 20, purchases left out. */
+  const late = (automation: 'line' | 'robots', phase4?: Phase4[]) => {
+    const rs = SEEDS.map((seed) => simulate({ profile: PROFILES.average, days: 60, seed, automation, phase4 }));
+    const last = rs.flatMap((r) => r.rows.slice(-20));
+    return {
+      rs,
+      earned: last.reduce((a, r) => a + r.earned, 0) / last.length,
+      impact: median(rs.map((r) => r.rows[r.rows.length - 1].impact)),
+      day: (key: string) => median(rs.map((r) => r.firstBuy[key] ?? 99)),
+    };
+  };
+
+  it('phase 4: the second dock comes after the automation, around day 20 to 40, and ruins nobody', { timeout: 60000 }, () => {
+    for (const automation of ['line', 'robots'] as const) {
+      const all = late(automation);
+      expect(all.day('dock2')).toBeGreaterThanOrEqual(20);
+      expect(all.day('dock2')).toBeLessThanOrEqual(40);
+      expect(all.day('dock2')).toBeGreaterThan(all.day(automation === 'line' ? 'line:full' : 'robot2'));
+      expect(all.day('collect')).toBeLessThanOrEqual(45);
+      for (const r of all.rs) expect(r.gameOver).toBeNull();
+      expect(all.impact).toBeLessThan(50);
+    }
+  });
+
+  it('phase 4 is worth it: the dock and a trained crew each bring in more every day', { timeout: 60000 }, () => {
+    expect(late('line', ['dock2']).earned).toBeGreaterThan(late('line', []).earned + 60);
+    expect(late('robots', ['crew']).earned).toBeGreaterThan(late('robots', []).earned + 300);
+  });
+
   it.runIf(!!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.ECON_SIM)('prints the curves', { timeout: 60000 }, () => {
     console.log(`Ligne aimant : ${lineCost('magnet')} €, ligne complète : ${lineCost('full')} € (+${lineCost('full', 'magnet')} € depuis l'aimant)`);
     for (const p of Object.values(PROFILES)) {
@@ -55,6 +84,13 @@ describe('balance model', () => {
       const keys = [...new Set(firsts.flatMap((f) => Object.keys(f)))];
       console.log(`Jour médian du premier achat (${SEEDS.length} graines) : ` +
         keys.map((k) => `${k} ${median(firsts.map((f) => f[k] ?? 99))}`).join(' · '));
+    }
+    for (const automation of ['line', 'robots'] as const) {
+      for (const [name, phase4] of [['sans', []], ['équipe', ['crew']], ['quai 2', ['dock2']], ['tout', undefined]] as [string, Phase4[] | undefined][]) {
+        const l = late(automation, phase4);
+        console.log(`Phase 4, joueur moyen, ${automation}, ${name} : ${Math.round(l.earned)} €/jour (jours 41-60), impact ${Math.round(l.impact)}, ` +
+          ['dock2', 'collect', 'up:motor', 'up:basket', 'line2', 'robot6'].map((k) => `${k} ${l.day(k)}`).join(' · '));
+      }
     }
     // Robots instead of the line: money and clients on day 30, against the line.
     for (const p of Object.values(PROFILES)) {

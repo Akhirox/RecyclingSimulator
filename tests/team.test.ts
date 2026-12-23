@@ -50,7 +50,7 @@ describe('crew: identity', () => {
     for (const m of [...s.machines]) storeMachine(s, m.id);
     expect(sellStock(s, 'robot')).toBe(resaleValue('robot'));
     expect(s.team.pool.map((p) => p.num)).toEqual([1]);
-    expect(sellStock(s, 'robot')).toBe(resaleValue('robot') + Math.round(250 * TEAM.upgradeResale));
+    expect(sellStock(s, 'robot')).toBe(resaleValue('robot') + Math.round(200 * TEAM.upgradeResale));
     expect(s.team.pool).toEqual([]);
     buyMachine(s, 'robot');
     expect(s.team.pool[0].num).toBe(3);
@@ -96,7 +96,7 @@ describe('crew: experience and upgrades', () => {
     expect(todayOf(s, p)).toEqual({ items: 0, kg: 0 });
     const money = s.money;
     expect(upgradeRobot(s, m.id, 'motor')).toBe(true);
-    expect(s.money).toBe(money - 250);
+    expect(s.money).toBe(money - 200);
     expect(freeSlots(p)).toBe(0);
     expect(upgradeRobot(s, m.id, 'basket')).toBe(false);
   });

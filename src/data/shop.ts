@@ -39,7 +39,7 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'trolley', group: 'gear', prices: [300] },
   { id: 'pad', group: 'gear', prices: [700], requires: 'dropoffs' },
   { id: 'shelter', group: 'gear', prices: [800] },
-  { id: 'collect', group: 'gear', prices: [1500], requires: 'pros' },
+  { id: 'collect', group: 'gear', prices: [1200], requires: 'pros' },
 ];
 
 export const SHOP = {

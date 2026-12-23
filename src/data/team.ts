@@ -14,11 +14,11 @@ export interface RobotUpgradeDef {
 }
 
 export const ROBOT_UPGRADES: RobotUpgradeDef[] = [
-  { id: 'motor', prices: [250, 400, 600] },
-  { id: 'basket', prices: [700, 1200] },
-  { id: 'lift', prices: [300, 500] },
-  { id: 'antenna', prices: [200, 350] },
-  { id: 'crane', prices: [700] },
+  { id: 'motor', prices: [200, 300, 450] },
+  { id: 'basket', prices: [500, 800] },
+  { id: 'lift', prices: [250, 400] },
+  { id: 'antenna', prices: [150, 300] },
+  { id: 'crane', prices: [600] },
 ];
 
 /** How the crew works: a trade between speed and upkeep. */
