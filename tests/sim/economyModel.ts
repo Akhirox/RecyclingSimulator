@@ -84,21 +84,21 @@ const LINE_MODEL = {
  * full line can't (two robots beside the gate: 3.6 a minute each).
  */
 export const ROBOT_MODEL = {
-  itemsPerMin: 4.9,
+  itemsPerMin: 4,
   overflowPerMin: 3.6,
   maxMassKg: 30,
   maxRobots: 4,
 };
 
 /**
- * Phase 4, as measured in the browser. Three robots on the same seeded pile of 160 items, 180 s: 47 items as delivered,
- * 127 with 3 motor tiers and two baskets.
+ * Phase 4, as measured in the browser. Three robots on the same seeded pile of 160 items, 180 s: 36 items as delivered,
+ * 110 with 3 motor tiers and two baskets.
  */
 export const CREW_MODEL = {
   motorPerTier: 0.26,
   basket: [1, 1.85, 2.25],
   /** Motor and basket together give a little less than their product. */
-  both: 0.68,
+  both: 0.77,
   /** Upgrades bought for each robot, in this order, as its levels allow. */
   order: ['motor', 'basket', 'motor', 'basket', 'motor'] as RobotUpgradeId[],
   maxRobots: 6,
