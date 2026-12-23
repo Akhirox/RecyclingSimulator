@@ -12,6 +12,8 @@ export interface DebugStats {
   money: number;
   position: { x: number; y: number; z: number };
   grounded: boolean;
+  /** Level, experience, combo. */
+  progress: string;
   /** Sorting line summary. */
   line: string;
 }
@@ -23,6 +25,9 @@ export interface DebugActions {
   endDay?(): void;
   toggleAo?(): void;
   demoLine?(): void;
+  addXp?(): void;
+  spawnFind?(): void;
+  nextWeather?(): void;
 }
 
 /** F3 debug panel. Buttons are only clickable when the pointer is free (press Échap). */
@@ -51,6 +56,9 @@ export class DebugPanel {
     btn(d.endDay, actions.endDay);
     btn(d.toggleAo, actions.toggleAo);
     btn(d.demoLine, actions.demoLine);
+    btn(d.addXp, actions.addXp);
+    btn(d.spawnFind, actions.spawnFind);
+    btn(d.nextWeather, actions.nextWeather);
     root.appendChild(this.el);
   }
 
@@ -79,6 +87,7 @@ export class DebugPanel {
       row(d.money, `${s.money.toLocaleString('fr-FR')} €`) +
       row(d.position, `${p.x.toFixed(1)} ${p.y.toFixed(1)} ${p.z.toFixed(1)}`) +
       row(d.grounded, s.grounded ? fr.yes : fr.no) +
+      row(d.progress, s.progress) +
       row(d.line, s.line);
   }
 }

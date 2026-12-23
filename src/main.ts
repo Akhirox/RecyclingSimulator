@@ -38,7 +38,10 @@ import { Progression } from './core/progression';
 import { HandRun } from './player/handRun';
 import { Marks } from './entities/marks';
 import { Showcase } from './entities/showcase';
-import { playerPerks } from './systems/progress';
+import { addXp, levelInfo, playerPerks } from './systems/progress';
+import { pickWeighted } from './systems/rng';
+import { FINDS, type FindId } from './data/finds';
+import type { WeatherId } from './data/look';
 import { setShelterRoof } from './render/weather';
 import { createInitialState } from './state/gameState';
 import { LANDFILL_ID } from './systems/containers';
@@ -160,6 +163,16 @@ async function bootstrap(): Promise<void> {
     spawnLot: () => dropPile(items, drawLot('ferraille', 300, state), WORLD.unloadingZone),
     spawnClient: () => session.debugClient(),
     endDay: () => session.endDay(true),
+    addXp: () => { addXp(state, 500); progress?.sync(); },
+    spawnFind: () => {
+      const p = player.position, yaw = player.yaw;
+      const id = pickWeighted(state, Object.fromEntries(FINDS.map((f) => [f.id, 1])) as Record<FindId, number>);
+      items.spawn(id, new THREE.Vector3(p.x - Math.sin(yaw) * 2, 1.2, p.z - Math.cos(yaw) * 2), new THREE.Quaternion());
+    },
+    nextWeather: () => {
+      const all: WeatherId[] = ['clear', 'cloudy', 'rain', 'mist'];
+      state.today.weather = all[(all.indexOf(state.today.weather) + 1) % all.length];
+    },
     demoLine: () => {
       buildDemoLine(state);
       binField.syncFromState(state);
@@ -349,6 +362,7 @@ async function bootstrap(): Promise<void> {
         money: state.money,
         position: player.position,
         grounded: player.grounded,
+        progress: fr.debug.progressStats(levelInfo(state.player.xp).level, state.player.xp, run.combo),
         line: fr.debug.lineStats(conveyors.pieceCount, conveyors.stats.carried, conveyors.stats.ejected, conveyors.stats.jams),
       });
       input.endFrame();
