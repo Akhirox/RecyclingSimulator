@@ -155,7 +155,7 @@ export class ReceptionDesk {
       if (this.talk) this.keys(r, dt);
       else {
         const near = dist < R.reachM, viaE = near && this.pressed('KeyE');
-        if (viaE || (intercom && this.pressed('KeyT'))) this.open(r, !viaE);
+        if (viaE || (intercom && this.pressed('KeyI'))) this.open(r, !viaE);
         else if (near) prompt = (waiting ? fr.reception.prompt : fr.reception.promptHeld)(pick(fr.clients.first, this.who(r).first));
       }
     }
@@ -179,7 +179,7 @@ export class ReceptionDesk {
     t.age += dt;
     // The hotbar must not see the digits while the card is open.
     const k1 = this.pressed('Digit1', 'Numpad1'), k2 = this.pressed('Digit2', 'Numpad2'), k3 = this.pressed('Digit3', 'Numpad3'), k4 = this.pressed('Digit4', 'Numpad4');
-    const e = this.pressed('KeyE'), hang = this.pressed('KeyT');
+    const e = this.pressed('KeyE'), hang = this.pressed('KeyI');
     if (t.age < RECEPTION.keyGuardS) return;
     if (hang) this.talk = null;
     else if (k2) this.answer(r, 'refuse');

@@ -30,7 +30,7 @@ export const frHelp = {
       sellBin: 'Une benne pleine refuse les objets. Vendez-la au bureau. Vendre beaucoup d\'un coup fait baisser le cours : étalez vos ventes.',
       weighing: 'La balance trouve plus que le poids déclaré. Jugez l\'excuse : pleut-il vraiment ? Une voiture transporte-t-elle de l\'outillage ? Combien sont-ils à bord ? En cas de doute, posez une question. Facturez les menteurs, laissez passer les autres.',
       gate: 'Chaque client s\'arrête sur la balance, à l\'entrée. Allez à sa portière : E pour lui parler, puis 1 pour le laisser décharger. Accueilli vite, il laisse parfois un pourboire. Sans réponse, il finit par entrer seul, et votre réputation baisse un peu.',
-      intercom: 'Touche T, de n\'importe où : vous répondez au client de l\'entrée sans vous déplacer. Puis 1, 2 ou 3, comme à la barrière.',
+      intercom: 'Touche I, de n\'importe où : vous répondez au client de l\'entrée sans vous déplacer. Puis 1, 2 ou 3, comme à la barrière.',
       reputation: 'Un site vidé le soir et des clients bien traités font monter votre réputation. Les droits d\'entrée suivent, et à 4 étoiles un client de plus vient chaque jour.',
       find: 'Objet rare ! Ne le jetez pas : touche E pour le garder. Il ira dans la vitrine, près du bureau, et attirera des visiteurs.',
       dropoff: 'Videz la benne posée sur l\'emplacement vert avant l\'heure affichée. En retard, le client paie de moins en moins.',

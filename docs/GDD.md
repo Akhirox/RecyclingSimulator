@@ -177,7 +177,7 @@ Tous les clients s'arrêtent sur le **pont-bascule**, entre le portail et une **
 - **Menteur refusé** : expérience, ses déchets restent dehors.
 - **Question posée** : la réponse trahit le menteur, mais le jugement ne donne plus que la moitié de l'expérience.
 
-**À acheter** (§ 8.4) : l'**interphone** (350 €) pour répondre de n'importe où avec **T**, puis le **robot d'accueil** (900 €) dans sa guérite. Il fait entrer les clients et facture les menteurs, sans pourboire ni expérience. Si le joueur salue un client avant lui, il lui laisse la main.
+**À acheter** (§ 8.4) : l'**interphone** (350 €) pour répondre de n'importe où avec **I**, puis le **robot d'accueil** (900 €) dans sa guérite. Il fait entrer les clients et facture les menteurs, sans pourboire ni expérience. Si le joueur salue un client avant lui, il lui laisse la main.
 
 Les règles sont dans `systems/reception.ts`, les réglages dans `data/reception.ts` et `data/weighing.ts`, les phrases dans `i18n/frClients.ts`.
 
@@ -365,7 +365,7 @@ La boutique (section « Équipement ») s'ouvre le soir après le bilan, et auss
 | Amélioration | Effet | Corvée supprimée |
 |---|---|---|
 | Tablette | Gérer le planning, les commandes et les ventes de n'importe où (touche Tab) | Les allers-retours au bureau |
-| Interphone | Répondre au client de l'entrée de n'importe où (touche T) | Les allers-retours à la barrière |
+| Interphone | Répondre au client de l'entrée de n'importe où (touche I) | Les allers-retours à la barrière |
 | Robot d'accueil | Fait entrer les clients et facture les menteurs (§ 4.6) | Ouvrir la barrière à chaque client |
 | Bennes agrandies (par niveaux) | +50 % de capacité | Vendre trop souvent |
 | Benne supplémentaire (à placer) | Une deuxième benne pour un matériau, ou une benne « tri plus tard » | Le manque de place |
@@ -421,7 +421,7 @@ Achat à la boutique (onglet « Ligne de tri »). **Les pièces achetées vont d
 | Garder une trouvaille | E |
 | Carnet de bord (règles et astuces) | H |
 | Parler au client à l'entrée, puis répondre | E, puis 1 à 4 |
-| Interphone (une fois acheté) | T |
+| Interphone (une fois acheté) | I |
 | Outils du mode dev | F2 |
 | Debug | F3 |
 | Pause, ou fermer le menu ouvert (ordinateur, boutique) | Échap |

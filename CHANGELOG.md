@@ -7,7 +7,7 @@
 - **Mini dialogue sans pause** : nom, chargement, poids, prix, état des quais. Six caractères de clients, avec leurs phrases, leur voix et leur patience.
 - **Conducteurs vivants** : ils regardent le joueur, saluent de la main et répondent dans une bulle.
 - **Poser une question** (4) à un client au poids suspect donne un indice.
-- **Interphone** (350 €, touche T) pour répondre de n'importe où, puis **robot d'accueil** (900 €) dans sa guérite. Une sauvegarde avec l'ancien portique de contrôle reçoit les deux.
+- **Interphone** (350 €, touche I) pour répondre de n'importe où, puis **robot d'accueil** (900 €) dans sa guérite. Une sauvegarde avec l'ancien portique de contrôle reçoit les deux.
 - **Corrigé** : textures qui clignotaient au portail d'entrée. La palissade et ses poteaux entraient dans les piliers, et l'ancienne barrière dans le socle du mât.
 - **Mode dev (F2)** : bouton « File de 4 clients ».
 

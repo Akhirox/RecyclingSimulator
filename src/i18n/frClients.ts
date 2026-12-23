@@ -96,7 +96,7 @@ export const frClients = {
     waitingOdd: 'Entrée : le poids ne colle pas',
     atGate: 'à l\'accueil',
     held: 'Attend qu\'un quai se libère',
-    call: 'T : répondre',
+    call: 'I : répondre',
     go: 'Allez le voir à la barrière',
     declared: 'Déclaré',
     weighed: 'Sur la balance',
