@@ -84,7 +84,6 @@ export class Soundscape {
         case 'placeMachine':
         case 'moveMachine':
         case 'moveBin':
-        case 'moveShelter':
           return () => this.v.machineDown({ x: cmd.x, y: 0.3, z: cmd.z });
         case 'storeMachine':
           return () => this.v.machineUp();

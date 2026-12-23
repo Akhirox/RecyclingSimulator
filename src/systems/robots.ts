@@ -2,7 +2,7 @@ import { ROBOT, robotTakes, type RobotFilter } from '../data/robots';
 import { WORLD } from '../data/world';
 import type { MaterialId } from '../data/materials';
 import type { GameState } from '../state/gameState';
-import { binFootprint, shelterPosts, type Rect } from './layout';
+import { binFootprint, type Rect } from './layout';
 import { machineRects } from './machines';
 import { MACHINES, LINE } from '../data/machines';
 import { TEAM, type TeamPriority } from '../data/team';
@@ -26,7 +26,7 @@ export interface NavGrid {
   blocked: Uint8Array;
 }
 
-/** Obstacles for a robot's body: the no-go areas, bins (and their pits), machines, the shelter's posts. */
+/** Obstacles for a robot's body: the no-go areas, bins (and their pits), machines. */
 export function robotObstacles(state: GameState): Rect[] {
   const rects: Rect[] = robotNoGo(state);
   for (const b of state.bins) rects.push(binFootprint(b.x, b.z, b.rot));
@@ -35,7 +35,6 @@ export function robotObstacles(state: GameState): Rect[] {
     if (m.kind === 'robot') rects.push(dockPost(m));
     else rects.push(...machineRects(m.kind, m.x, m.z, m.rot, m.mirror, true));
   }
-  if (state.shelter) rects.push(...shelterPosts(state.shelter.x, state.shelter.z, state.shelter.rot));
   return rects;
 }
 

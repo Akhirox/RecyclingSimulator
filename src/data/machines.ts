@@ -174,7 +174,7 @@ export const LINE = {
   chuteLipHeight: 1.0,
   /**
    * The chute's lip overhangs its footprint by this much (m), above a bin's kerb and wall: items drop well inside the
-   * bin. Bins may stand under it; other machines and the shelter's posts may not.
+   * bin. Bins may stand under it; other machines may not.
    */
   chuteOverhang: 0.45,
   /** Height of the magnet / camera housing's underside above the belt (m). */

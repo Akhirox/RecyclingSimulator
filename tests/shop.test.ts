@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { createInitialState, deserializeState, type GameState } from '../src/state/gameState';
+import { createInitialState, deserializeState, serializeState, type GameState } from '../src/state/gameState';
 import { beginDay, closeDay } from '../src/systems/day';
 import {
   buyUpgrade, canBuy, nextPrice, binCapacityKg, zoneLimitKg, isAvailable, padCount, carryMinSpeedFactor,
 } from '../src/systems/shop';
 import { freePad } from '../src/systems/dropoffs';
-import { canPlaceBin, shelterPosts, binFootprint, overlaps } from '../src/systems/layout';
+import { canPlaceBin } from '../src/systems/layout';
 import { UPGRADES, SHOP } from '../src/data/shop';
 import { SCHEDULE } from '../src/data/economy';
 import { accessOf, dailyClientCount } from '../src/systems/requests';
@@ -70,14 +70,13 @@ describe('evening shop (GDD § 8.4)', () => {
     expect(freePad(s)).toBe(2);
   });
 
-  it('the shelter is placed off the bins; bins can stand under it but not on its posts', () => {
-    const s = evening();
-    expect(buyUpgrade(s, 'shelter')).toBe(true);
-    const sh = s.shelter!;
-    const posts = shelterPosts(sh.x, sh.z, sh.rot);
-    for (const b of s.bins) for (const p of posts) expect(overlaps(binFootprint(b.x, b.z, b.rot), p)).toBe(false);
-    const p0 = posts[0];
-    expect(canPlaceBin(s, s.bins[0].id, p0.x0, p0.z0, 0)).toBe(false);
+  it('a save with the old shelter gets its price back', () => {
+    const s = evening(), old = JSON.parse(serializeState(s));
+    old.upgrades.shelter = 1;
+    old.shelter = { x: 1, z: 1, rot: 0 };
+    const back = deserializeState(JSON.stringify(old));
+    expect(back.money).toBe(s.money + SHOP.shelterRefund);
+    expect(deserializeState(serializeState(back)).money).toBe(back.money);
   });
 
   it('expansions bring clients, vehicles and loads; some need another one first', () => {

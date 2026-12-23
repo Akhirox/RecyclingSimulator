@@ -134,7 +134,7 @@ export class HudBar {
       ${g(ICONS.leaf, fr.hud.impact, impact / 100, impactColor, impact.toFixed(0), false, ENVIRONMENT.fineThreshold / 100)}
       ${g(ICONS.pit, fr.hud.landfill, fill, '#c9a27a', `${Math.round(fill * 100)} %`)}`);
     // The level card sits right above, whatever the number of rows.
-    if (this.gaugeRows !== this.gauges.childElementCount) {
+    if (this.gaugeRows !== this.gauges.childElementCount && this.gauges.offsetHeight > 0) {
       this.gaugeRows = this.gauges.childElementCount;
       this.level.style.bottom = `${this.gauges.offsetHeight + 22}px`;
     }

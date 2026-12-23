@@ -2,6 +2,17 @@
 
 ## [Non publié] — v0.1 en cours
 
+### Menus, pause et boutique
+- **Les menus ne mettent plus le jeu en pause** : la journée continue derrière l'ordinateur, la tablette, le carnet ou les outils, et la fenêtre se met à jour chaque seconde. Seul Échap, sans menu ouvert, met en pause.
+- **Corrigé** : Échap fermait un menu puis affichait la pause, parce que le navigateur refuse de reprendre la souris juste après. Le jeu la redemande maintenant tout seul, puis à la première touche ou au premier clic.
+- **La touche qui ouvre un menu le ferme** (Tab, C, H, F2). Taper un nom de robot ne déclenche plus de raccourci.
+- **Boutique** : acheter ne déplace plus les cartes ; la place du stock et du bouton de revente est toujours réservée.
+- **Préau retiré** : son prix est remboursé dans les sauvegardes qui l'avaient.
+- **Interface** : l'écran de pause n'est plus recouvert par les jauges ; le cadre de niveau ne passe plus devant elles au démarrage.
+
+### Décisions (menus)
+- Ouvrir un menu avec un objet en main le pose : on ne porte rien sans regarder.
+
 ### Objets mixtes et bloc de casse
 - **5 nouveaux objets** faits de plusieurs matières : machine à laver, vieux téléviseur, chaise de bureau, fenêtre vitrée, ventilateur. Trois variantes chacun, et trois états : entier, fissuré, presque cassé.
 - **À casser avant de trier** : lancés assez fort, ils éclatent en 2 ou 3 objets connus. Jetés entiers, c'est une erreur.

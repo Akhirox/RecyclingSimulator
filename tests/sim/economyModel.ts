@@ -351,7 +351,7 @@ export function simulate(o: SimOptions): SimResult {
         work -= handCost(id);
         const right = put(id, p.errorRate);
         combo = right ? (handCost(id) / p.usefulShare <= comboWindowS(state) ? combo + 1 : 1) : 0;
-        if (right) rewardHandSort(state, { material: ITEMS[id].material, kg: ITEMS[id].massKg, combo, throwM: 0, sheltered: false });
+        if (right) rewardHandSort(state, { material: ITEMS[id].material, kg: ITEMS[id].massKg, combo, throwM: 0 });
         if (pads.length > 0 && pads[0].items.length === 0) {
           dropPaid += pads[0].price;
           state.money += pads.shift()!.price;

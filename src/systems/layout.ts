@@ -35,24 +35,6 @@ export function binFootprint(x: number, z: number, rot: number): Rect {
 }
 
 /** Footprint of a `w` × `d` rectangle (local X × Z) centered at (x, z), turned by `rot` quarter turns. */
-function rectFootprint(x: number, z: number, rot: number, w: number, d: number): Rect {
-  const [hw, hd] = rot % 2 === 0 ? [w / 2, d / 2] : [d / 2, w / 2];
-  return { x0: x - hw, z0: z - hd, x1: x + hw, z1: z + hd };
-}
-
-/** Shelter roof footprint (GDD § 8.4). */
-export function shelterFootprint(x: number, z: number, rot: number): Rect {
-  const s = WORLD.shelter;
-  return rectFootprint(x, z, rot, s.w, s.d);
-}
-
-/** The shelter's 4 posts (the only solid parts), at the roof's corners. */
-export function shelterPosts(x: number, z: number, rot: number): Rect[] {
-  const f = shelterFootprint(x, z, rot);
-  const p = WORLD.shelter.post;
-  return [[f.x0, f.z0], [f.x1 - p, f.z0], [f.x0, f.z1 - p], [f.x1 - p, f.z1 - p]].map(([a, b]) => ({ x0: a, z0: b, x1: a + p, z1: b + p }));
-}
-
 function inYard(state: GameState, f: Rect): boolean {
   const L = WORLD.layout;
   return f.x0 >= -L.bound && f.x1 <= L.bound && f.z0 >= -L.bound && f.z1 <= L.bound && !noBuildAreas(state).some((r) => overlaps(f, r));
@@ -68,24 +50,8 @@ export function overlaps(a: Rect, b: Rect): boolean {
 export function canPlaceBin(state: GameState, binId: string, x: number, z: number, rot: number): boolean {
   const f = binFootprint(x, z, rot);
   if (!inYard(state, f)) return false;
-  const sh = state.shelter;
-  if (sh && shelterPosts(sh.x, sh.z, sh.rot).some((p) => overlaps(f, p))) return false;
   if (machineFootprints(state).some((r) => overlaps(f, r))) return false;
   return state.bins.every((b) => b.id === binId || !overlaps(f, binFootprint(b.x, b.z, b.rot)));
-}
-
-/** The shelter's roof stays off reserved areas; its posts must not stand on a bin (bins can go under the roof). */
-export function canPlaceShelter(state: GameState, x: number, z: number, rot: number): boolean {
-  if (!inYard(state, shelterFootprint(x, z, rot))) return false;
-  const bins = [...state.bins.map((b) => binFootprint(b.x, b.z, b.rot)), ...machineFootprints(state, undefined, true)];
-  return shelterPosts(x, z, rot).every((p) => bins.every((b) => !overlaps(p, b)));
-}
-
-export function moveShelter(state: GameState, x: number, z: number, rot: number): boolean {
-  const r = ((rot % 4) + 4) % 4;
-  if (!state.shelter || !canPlaceShelter(state, x, z, r)) return false;
-  state.shelter = { x, z, rot: r };
-  return true;
 }
 
 /**

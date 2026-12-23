@@ -272,7 +272,7 @@ export class RobotSystem {
 
   private navGrid(): NavGrid {
     const s = this.state;
-    const key = JSON.stringify([s.bins.map((b) => [b.x, b.z, b.rot]), s.machines.map((m) => [m.kind, m.x, m.z, m.rot, m.mirror]), s.shelter, dockCount(s)]);
+    const key = JSON.stringify([s.bins.map((b) => [b.x, b.z, b.rot]), s.machines.map((m) => [m.kind, m.x, m.z, m.rot, m.mirror]), dockCount(s)]);
     if (!this.grid || key !== this.gridKey) {
       this.grid = buildNavGrid(s);
       this.gridKey = key;
