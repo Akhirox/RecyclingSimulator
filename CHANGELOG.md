@@ -18,6 +18,12 @@
 - La réputation revient lentement vers 50, pour qu'un mauvais jour se rattrape.
 - La bande de réputation est étroite (±10 % sur les entrées) pour ne pas dérégler l'économie mesurée.
 
+### Cabines et conducteurs des véhicules
+- **Conducteurs** : de vrais personnages en volume, assis au volant, à la place des silhouettes plates collées au pare-brise. Visage, coiffure, casquette, lunettes, barbe et tenue tirés au hasard ; parfois un passager.
+- **Vitres transparentes** avec reflet du ciel, sur une cabine creuse : tableau de bord, volant, sièges.
+- **Phares** ronds avec réflecteur et verre bombé, sur les voitures, fourgons et camions.
+- **Fluidité** : les formes sont préparées au chargement ; l'arrivée d'un client ne les recalcule plus.
+
 ### Second quai et équipe de robots
 - **Quai n° 2** : deuxième zone de déchargement, deux véhicules à la fois, une jauge par quai, le plateau de réception s'y pose. Livré avec une **benne tout-venant**, évacuée contre paiement.
 - **Onglet « Équipe »** (ordinateur) : noms, niveaux, améliorations, postes, priorités et cadence des robots.
