@@ -98,7 +98,9 @@ export class BinField {
     }
     const mesh = v.heap.mesh;
     mesh.position.y += (y - mesh.position.y) * Math.min(1, dt * 6);
-    mesh.scale.y = Math.min(1, 0.35 + fill * 2);
+    // The first items make a small heap in the middle, which then spreads to the walls.
+    const spread = Math.min(1, 0.4 + fill * 4);
+    mesh.scale.set(spread, Math.min(1, 0.4 + fill * 3), spread);
   }
 
   get(id: string): BinView {

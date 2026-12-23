@@ -191,7 +191,7 @@ export function heapGeometry(material: MaterialId, w: number, d: number): THREE.
     const x = (r() - 0.5) * (w - 0.4), z = (r() - 0.5) * (d - 0.35);
     const at: [number, number, number] = [x, relief(x, z) + r() * 0.03 - 0.01, z];
     const rot: [number, number, number] = [(r() - 0.5) * 60, r() * 360, (r() - 0.5) * 60];
-    const c = shade(material === 'steel' && i % 6 === 0 ? 'rust' : ink, 0.65 + r() * 0.55);
+    const c = shade(material === 'steel' && i % 5 === 0 ? 'steelLight' : ink, 0.65 + r() * 0.55);
     if (i % 4 === 0) s.add(rod(0.02 + r() * 0.02, 0.3 + r() * 0.3, 6), c, at, [80 + r() * 20, rot[1], 0]);
     else if (i % 9 === 1) s.add(torus(0.08 + r() * 0.05, 0.016, 10, 4), c, at, rot);
     else s.box(c, 0.14 + r() * 0.2, 0.012 + r() * 0.04, 0.1 + r() * 0.16, at, rot);

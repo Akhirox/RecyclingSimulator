@@ -19,6 +19,8 @@ export const VEHICLE_LOOK = {
     { emblem: 'bolt', color: 0xe8553a },
     { emblem: 'none', color: 0xffffff },
   ] as const,
+  /** Tipper: the tailgate opens this many times the bed's angle (1 = it hangs straight down). */
+  tailgateSwing: 1.7,
   containerFrame: 0x1f5c50,
   /** Share of the cars that come with a loaded roof rack. */
   roofRackChance: 0.45,

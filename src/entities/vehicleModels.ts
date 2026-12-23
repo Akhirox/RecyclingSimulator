@@ -92,7 +92,7 @@ interface WheelLook { r: number; width: number; truck?: boolean }
 
 function wheelMesh({ r, width, truck }: WheelLook): THREE.Mesh {
   const s = new Sculpt();
-  const h = width / 2, rim = r * 0.62, N = 20;
+  const h = width / 2, rim = r * 0.62, N = 16;
   s.group([0, 0, 0], [0, 0, 90], () => {
     s.add(warp(lathe([[rim, -h * 0.8], [r * 0.8, -h], [r * 0.97, -h * 0.85], [r, -h * 0.5], [r, h * 0.5], [r * 0.97, h * 0.85], [r * 0.8, h], [rim, h * 0.8]], N), (p) => {
       const d = Math.hypot(p.x, p.z);
@@ -102,9 +102,9 @@ function wheelMesh({ r, width, truck }: WheelLook): THREE.Mesh {
     s.rod('iron', rim * 1.02, h, [0, -h * 0.2, 0], [0, 0, 0], 12, 0);
     {
       const metal: Ink = truck ? tint('white', 0xe9e4d6, { rough: 0.4, wear: 0.25 }) : 'chrome';
-      s.add(lathe([[0, h * 0.3], [rim * 0.45, h * 0.34], [rim * 0.8, h * 0.2], [rim * 0.88, h * 0.78], [rim * 1.03, h * 0.88]].reverse() as V2[], 16), truck ? metal : 'iron');
+      s.add(lathe([[0, h * 0.3], [rim * 0.45, h * 0.34], [rim * 0.8, h * 0.2], [rim * 0.88, h * 0.78], [rim * 1.03, h * 0.88]].reverse() as V2[], 14), truck ? metal : 'iron');
       if (truck) {
-        for (let i = 0; i < 8; i++) s.rod('iron', r * 0.035, h * 0.2, [Math.cos(i * 0.785) * rim * 0.62, h * 0.36, Math.sin(i * 0.785) * rim * 0.62], [0, 0, 0], 5);
+        for (let i = 0; i < 6; i++) s.rod('iron', r * 0.04, h * 0.2, [Math.cos(i * 1.047) * rim * 0.62, h * 0.36, Math.sin(i * 1.047) * rim * 0.62], [0, 0, 0], 5, 0);
         s.rod(metal, rim * 0.3, h * 0.5, [0, h * 0.4, 0], [0, 0, 0], 10);
       } else {
         for (let i = 0; i < 5; i++) s.group([0, h * 0.72, 0], [0, i * 72, 0], () => s.box(metal, rim * 0.92, h * 0.16, rim * 0.24, [rim * 0.48, 0, 0]));
@@ -454,6 +454,18 @@ function hookLift(s: Sculpt, L: number, zr: number): void {
   s.add(tube([[0.18, 0.95, zr - 0.3], [0.24, 1.6, zr - 0.2], [0.2, 2.3, zr - 0.2], [0.17, 2.55, zr - 0.5]], 0.02, 5, 3), 'rubber');
 }
 
+/** A part that poses itself from the one it is linked to, just before being drawn. */
+class Follower extends THREE.Group {
+  constructor(private readonly follow: (o: THREE.Object3D) => void) {
+    super();
+  }
+
+  override updateMatrixWorld(force?: boolean): void {
+    this.follow(this);
+    super.updateMatrixWorld(force);
+  }
+}
+
 function tipperBed(W: number, len: number, color: number): THREE.Group {
   const bed = new THREE.Group();
   const s = new Sculpt();
@@ -475,12 +487,19 @@ function tipperBed(W: number, len: number, color: number): THREE.Group {
   s.box(steel, W, 1.28, 0.1, [0, 0.72, len - 0.05]);
   s.add(slice([[len - 0.06, 1.3], [len + 0.48, 1.42], [len + 0.48, 1.48], [len - 0.06, 1.42]], W - 0.1, 0.012, 1), rib);
   for (const x of [-0.75, -0.25, 0.25, 0.75]) s.box(rib, 0.08, 1.2, 0.06, [x, 0.7, len + 0.01]);
-  // Tailgate.
-  s.box(steel, W - 0.04, 0.9, 0.08, [0, 0.56, 0.04]);
-  for (let i = 0; i < 3; i++) s.box(rib, W - 0.02, 0.08, 0.08, [0, 0.22 + i * 0.32, 0.0]);
-  for (const x of [-0.6, 0, 0.6]) s.box(rib, 0.09, 0.86, 0.07, [x, 0.56, 0.0]);
-  s.add(tube([[-0.9, 0.95, -0.03], [-0.6, 0.72, -0.05], [-0.3, 0.95, -0.03]], 0.014, 4, 3), 'steelLight');
   bed.add(s.mesh());
+  // Tailgate hanging from its top hinges: it swings open as the bed tips.
+  const g = new Sculpt(), hinge = 1.06;
+  g.group([0, -hinge, 0], [0, 0, 0], () => {
+    g.box(steel, W - 0.04, 0.9, 0.08, [0, 0.56, 0.0]);
+    for (let i = 0; i < 3; i++) g.box(rib, W - 0.02, 0.08, 0.08, [0, 0.22 + i * 0.32, -0.04]);
+    for (const x of [-0.6, 0, 0.6]) g.box(rib, 0.09, 0.86, 0.07, [x, 0.56, -0.04]);
+    g.add(tube([[-0.9, 0.95, -0.07], [-0.6, 0.72, -0.09], [-0.3, 0.95, -0.07]], 0.014, 4, 3), 'steelLight');
+  });
+  const gate = new Follower((o) => { o.rotation.x = -bed.rotation.x * VEHICLE_LOOK.tailgateSwing; });
+  gate.position.set(0, hinge, 0.02);
+  gate.add(g.mesh());
+  bed.add(gate);
   return bed;
 }
 
@@ -588,11 +607,25 @@ export function buildVehicle(kind: VehicleKind): VehicleModel {
       } else {
         const f = pick(VEHICLE_LOOK.dumpFleets);
         const zr = truckFront(s, L, W, f.cab, f.stripe, zs);
-        // Tipping ram under the bed.
-        s.bar(tint('white', 0xf2b632), [0, 0.6, zr - 1.4], [0, 0.88, zr - 0.6], 0.09, 10);
         const bed = tipperBed(W, L - 2.2, f.bed);
         bed.position.set(0, 0.95, -L / 2);
         model.bed = hang(bed);
+        // Telescopic ram from the chassis to the bed's sub-frame, 1 m long along +Z before being stretched.
+        const foot = new THREE.Vector3(0, 0.62 - BODY_Y, zr - 1.5), reach = zr - 0.7 + L / 2;
+        const top = new THREE.Vector3();
+        const ram = new Follower((o) => {
+          const a = bed.rotation.x;
+          top.set(0, bed.position.y - Math.sin(a) * reach, bed.position.z + Math.cos(a) * reach).sub(foot);
+          o.rotation.x = -Math.atan2(top.y, top.z);
+          o.scale.z = top.length();
+        });
+        const rs = new Sculpt();
+        rs.rod(tint('white', 0xf2b632), 0.1, 0.4, [0, 0, 0.2], [90, 0, 0], 12, 0);
+        rs.rod('steelLight', 0.078, 0.4, [0, 0, 0.5], [90, 0, 0], 12, 0);
+        rs.rod('chrome', 0.055, 0.4, [0, 0, 0.8], [90, 0, 0], 12, 0);
+        ram.position.copy(foot);
+        ram.add(rs.mesh());
+        body.add(ram);
       }
       addWheels(root, { r: 0.5, width: 0.4, truck: true }, W / 2 - 0.2, zs, wheels);
       break;
