@@ -97,8 +97,8 @@ export const SCENERY = {
   railway: { z: -122, height: 13, width: 5, span: 14, half: 330, cars: 5, carLength: 17, speed: 24, first: 12, everyS: 75 },
   /** Cars going east on the far lane of the public road. They hold before `holdX` while a client is on that lane. */
   passing: { z: 39, half: 330, speed: 14, gapS: 16, holdX: 4, vehicles: [{ color: 0x3f8fb5, lorry: false }, { color: 0xd2703f, lorry: true }, { color: 0xe9c84a, lorry: false }] },
-  /** Pigeons: where the flock settles (x, z), how close one may come (m). */
-  pigeons: { count: 8, spread: 2.2, scareM: 4.5, flySpeed: 9, flyHeight: 4.5, spots: [[-13, 21.6], [14, -21], [-24, 2], [23, -8], [-6, -23], [12, 10]] as [number, number][] },
+  /** Pigeons: where the flock settles (x, z), always where the player builds nothing; how close one may come (m). */
+  pigeons: { count: 8, spread: 1.5, scareM: 4.5, flySpeed: 9, flyHeight: 4.5, spots: [[-12, 21.9], [-20.6, -22], [25.6, -25.2], [3, 21.9], [-7.5, 25.8], [27.5, 14.4]] as [number, number][] },
 
   /** Animated touches. */
   life: {
