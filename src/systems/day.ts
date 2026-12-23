@@ -9,6 +9,7 @@ import { dayEvent, drawTomorrow, refreshBoost } from './dayEvents';
 import { closeContracts, drawContracts, type ContractOutcome } from './contracts';
 import { addXp, bumpStat, dayGrade, gradeXp, raiseStat } from './progress';
 import { closeReputation } from './reputation';
+import { fairShare, refusedCount } from './reception';
 import { XP, type Grade } from '../data/progress';
 import type { DayMood } from '../state/gameState';
 
@@ -119,7 +120,7 @@ export interface DayReport {
 export function closeDay(state: GameState, leftoverKg = 0): DayReport {
   const cleared = leftoverKg <= 0;
   state.streak = cleared ? state.streak + 1 : 0;
-  const bonus = cleared ? clearBonus(state.streak) : 0;
+  const bonus = cleared ? Math.round(clearBonus(state.streak) * fairShare(state)) : 0;
   const penalty = cleared ? 0 : leftoverPenalty(leftoverKg);
   state.money += bonus - penalty;
   // The player's day: grade, experience, contracts, the inspector's visit.
@@ -127,7 +128,7 @@ export function closeDay(state: GameState, leftoverKg = 0): DayReport {
   const grade = dayGrade(cleared, ledger, cleared && ledger.clearedAtMin !== null ? DAY.endMin - ledger.clearedAtMin : 0);
   if (cleared) {
     bumpStat(state, 'cleanDays', 1);
-    addXp(state, XP.dayCleared);
+    addXp(state, XP.dayCleared * fairShare(state));
   }
   if (grade === 'S') bumpStat(state, 'perfectDays', 1);
   raiseStat(state, 'bestStreak', state.streak);
@@ -135,7 +136,8 @@ export function closeDay(state: GameState, leftoverKg = 0): DayReport {
   const contracts = closeContracts(state, cleared);
   const reputationChange = closeReputation(state, {
     cleared, gradeS: grade === 'S', leftoverKg,
-    turnedAway: state.requests.filter((r) => r.kind !== 'order').length - ledger.clients.served,
+    // Those refused at the gate already counted when they were refused.
+    turnedAway: state.requests.filter((r) => r.kind !== 'order').length - refusedCount(state) - ledger.clients.served,
   });
   const visit = dayEvent(state)?.inspection;
   let inspection: DayReport['inspection'] = null;

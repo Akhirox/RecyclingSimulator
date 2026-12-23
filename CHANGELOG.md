@@ -2,10 +2,59 @@
 
 ## [Non publié] — v0.1 en cours
 
+### La masse remplace le bloc de casse
+- **Bloc de casse supprimé**, avec sa zone interdite.
+- **Masse (touche T)**, possédée dès le début, tenue par les deux bras du robot. Clic gauche : frapper, maintenu pour enchaîner. Clic droit maintenu : grand coup chargé. Relâché au bon moment, c'est un coup parfait.
+- **Impact** : arrêt net, secousse de caméra, éclats aux couleurs de l'objet, étincelles sur le dur, sons en couches (sifflement, coup sourd, matière).
+- **Viseur** : losange violet quand un objet mixte est à portée, coups restants, barre de résistance. Les touches s'affichent pour les premiers coups.
+- **Boutique** : masse lourde (280 €) et masse hydraulique (1 100 €, onde de choc), chacune avec son modèle.
+- **Prime de démontage** : 0,40 € par kg pour chaque objet mixte cassé par le joueur.
+- **Mesuré** (4 essais par objet, première masse) : un coup pour le ventilateur, 2 pour la télé, la chaise et la fenêtre (1 s), 4 pour la machine à laver (2,2 s).
+- **Mesuré** (modèle, joueur moyen, 20 parties, jours 41 à 60) : 1 985 €/jour avec la ligne et 2 057 € avec les robots, contre 1 987 et 2 074 € avant les objets mixtes, et 1 644 et 1 628 € avec le bloc.
+
+### Décisions (masse)
+- Un lancer fort fissure encore, sans jamais casser : la masse reste l'outil.
+- Le grand coup est sur le clic droit, comme la charge du lancer ; le gauche maintenu enchaîne les coups simples.
+- La résistance se compte en coups de la première masse, plus en énergie par kilo.
+- Un objet ordinaire envoyé dans la bonne benne à la masse compte comme un lancer.
+- L'interphone passe sur la touche I : T sort la masse.
+- La prime n'est versée qu'au joueur, pas à une machine.
+- Dans le modèle, le joueur achète la masse lourde après la tablette, et casse d'abord ce que la ligne pourra finir de trier. Le premier robot arrive encore un peu plus tôt qu'avant les objets mixtes (jour 4,9 en moyenne contre 5,3) : la borne du test reste à 4.
+
+### Accueil des clients à l'entrée
+- **Tout le monde s'arrête** : le pont-bascule est maintenant dans l'allée d'entrée, devant une barrière fermée. On parle au conducteur (E), puis on le laisse décharger (1), on le refuse (2), ou on facture l'écart (3) si le poids est suspect.
+- **Mini dialogue sans pause** : nom, chargement, poids, prix, état des quais. Six caractères de clients, avec leurs phrases, leur voix et leur patience.
+- **Conducteurs vivants** : ils regardent le joueur, saluent de la main et répondent dans une bulle.
+- **Poser une question** (4) à un client au poids suspect donne un indice.
+- **Interphone** (350 €, touche I) pour répondre de n'importe où, puis **robot d'accueil** (900 €) dans sa guérite. Une sauvegarde avec l'ancien portique de contrôle reçoit les deux.
+- **Corrigé** : textures qui clignotaient au portail d'entrée. La palissade et ses poteaux entraient dans les piliers, et l'ancienne barrière dans le socle du mât.
+- **Mode dev (F2)** : bouton « File de 4 clients ».
+
+### Décisions (accueil)
+- Le jeu ne se bloque jamais : un client sans réponse finit par entrer seul, contre un peu de réputation.
+- Un véhicule n'avance sur la balance que si un quai ou un emplacement peut le recevoir. L'ordre d'arrivée est respecté.
+- Le client refusé traverse le site et sort à l'ouest : aucun demi-tour dans l'allée.
+- La touche 2 veut toujours dire « refuser », pour ne pas se tromper d'un client à l'autre.
+- Avec un poids suspect, E ne suffit pas : il faut choisir 1, 2 ou 3.
+- Le bonus de site vidé suit la part de clients acceptés, sinon refuser tout le monde serait rentable.
+- La personne vient d'un calcul sur la demande : rien de plus à sauvegarder, et les tirages existants ne changent pas.
+- Le quai n° 2 reçoit aussi les poids suspects, puisque tous passent sur la balance.
+
+### Menus, pause et boutique
+- **Les menus ne mettent plus le jeu en pause** : la journée continue derrière l'ordinateur, la tablette, le carnet ou les outils, et la fenêtre se met à jour chaque seconde. Seul Échap, sans menu ouvert, met en pause.
+- **Corrigé** : Échap fermait un menu puis affichait la pause, parce que le navigateur refuse de reprendre la souris juste après. Le jeu la redemande maintenant tout seul, puis à la première touche ou au premier clic.
+- **La touche qui ouvre un menu le ferme** (Tab, C, H, F2). Taper un nom de robot ne déclenche plus de raccourci.
+- **Boutique** : acheter ne déplace plus les cartes ; la place du stock et du bouton de revente est toujours réservée.
+- **Préau retiré** : son prix est remboursé dans les sauvegardes qui l'avaient.
+- **Interface** : l'écran de pause n'est plus recouvert par les jauges ; le cadre de niveau ne passe plus devant elles au démarrage.
+
+### Décisions (menus)
+- Ouvrir un menu avec un objet en main le pose : on ne porte rien sans regarder.
+
 ### Objets mixtes et bloc de casse
 - **5 nouveaux objets** faits de plusieurs matières : machine à laver, vieux téléviseur, chaise de bureau, fenêtre vitrée, ventilateur. Trois variantes chacun, et trois états : entier, fissuré, presque cassé.
 - **À casser avant de trier** : lancés assez fort, ils éclatent en 2 ou 3 objets connus. Jetés entiers, c'est une erreur.
-- **Bloc de casse** près du quai 1 : les chocs y comptent triple.
+- **Bloc de casse** près du quai 1 : les chocs y comptent triple. *(Remplacé depuis par la masse.)*
 - **Retours** : bruits de verre, de tôle et de plastique, poussière, message, XP, bonus de « casse nette », défi « objets cassés », astuce.
 - **Mode dev (F2)** : bouton « Objets à casser ».
 - **Mesuré** (10 essais par cas, orientations au hasard) : à pleine charge sur le bloc, un seul lancer suffit pour quatre objets sur cinq ; la machine à laver en demande 1 à 4 à 3 m, 1 ou 2 à 5 m. À pleine charge au sol : 1 à 7 lancers, et la machine à laver n'y casse pas. Sans charge : presque jamais, et seulement après plusieurs lancers.

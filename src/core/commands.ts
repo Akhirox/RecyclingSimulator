@@ -1,5 +1,6 @@
 import type { UpgradeId } from '../data/shop';
 import type { MaterialId } from '../data/materials';
+import type { GateAnswer } from '../systems/reception';
 import type { MachineKind } from '../data/machines';
 import type { SkillId } from '../data/progress';
 import type { RobotFilter } from '../data/robots';
@@ -38,7 +39,9 @@ export type Command =
   | { type: 'installSkill'; playerId: number; skill: SkillId }
   | { type: 'acceptContract'; playerId: number; contractId: string }
   | { type: 'keepFind'; playerId: number }
-  | { type: 'answerWeighing'; playerId: number; bill: boolean }
+  | { type: 'greetClient'; playerId: number; requestId: string }
+  | { type: 'askClient'; playerId: number; requestId: string }
+  | { type: 'answerClient'; playerId: number; requestId: string; answer: GateAnswer }
   | { type: 'endDay'; playerId: number };
 
 export type CommandType = Command['type'];

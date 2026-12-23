@@ -135,6 +135,11 @@ export class Input {
     return this.pressedThisFrame.has(code);
   }
 
+  /** This key press is taken: whoever looks at it later this frame does not see it. */
+  consume(code: string): void {
+    this.pressedThisFrame.delete(code);
+  }
+
   /** Mouse buttons: 0 = left, 2 = right. */
   isButtonDown(button: number): boolean {
     return this.buttons.has(button);

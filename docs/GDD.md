@@ -39,7 +39,7 @@ Tu commences seul, à trier à la main en première personne. Puis tu investis d
 ### 3.2 Déroulé d'une journée
 
 1. **8 h : ouverture.** Pas de menu : la journée démarre directement. Le **planning du jour** est déjà tiré : la liste des clients et leur heure d'arrivée, visible sur l'ordinateur du bureau. Le HUD affiche l'heure, l'argent, les véhicules arrivés sur le total prévu, la masse à traiter et l'objectif du jour.
-2. **8 h → 16 h 30 : les arrivées.** Les véhicules arrivent par la route, **sans rien à accepter**. Chaque client attend son tour au portail et paie son droit d'entrée quand il décharge : un client qui n'a pas pu décharger avant la fermeture (zone pleine) repart sans payer. Le premier arrive dès l'ouverture, et il y en a moins vers midi.
+2. **8 h → 16 h 30 : les arrivées.** Les véhicules arrivent par la route, **sans rien à accepter**. Chaque client attend son tour au portail, s'arrête sur la balance où le joueur l'accueille (§ 4.6), et paie son droit d'entrée quand il décharge : un client qui n'a pas pu décharger avant la fermeture (zone pleine) repart sans payer. Le premier arrive dès l'ouverture, et il y en a moins vers midi.
 3. **Le tri, en continu.** Un véhicule à la fois entre, déverse dans la zone de déchargement, puis repart. Les porte-bennes, eux, déposent leur benne et reviendront la chercher (§ 4.3). Le joueur trie vers les bennes et la décharge.
 4. **Les commandes, si on veut.** Sur l'ordinateur, 3 livraisons de ferraille sont proposées chaque matin (§ 4.2). On les paie à la commande, et elles arrivent 15 à 35 minutes plus tard. Elles sont rentables pour qui trie bien, mais elles s'ajoutent à ce qu'il faut traiter avant la fermeture.
 5. **La vente, quand on veut.** Depuis l'ordinateur, le joueur vend le contenu d'une benne au cours du moment (§ 5.4).
@@ -68,20 +68,20 @@ Le joueur organise son espace comme il veut : il regarde une benne de tri, appui
 
 Une nouvelle partie guide le joueur en 8 étapes, dans l'ordre : attraper, trier un métal, jeter un déchet, réussir un lancer de 4 m, enchaîner 3 bons tris, installer un module, vendre une benne, vider le site. Une carte à gauche de l'écran donne l'étape et la touche ; une flèche montre l'endroit quand c'est utile. Chaque étape donne de l'expérience, et la dernière 100 €. Une ancienne sauvegarde saute ces étapes.
 
-**Astuces.** Ensuite, 17 cartes « Astuce » s'affichent une seule fois, au moment où leur sujet se présente : première erreur de tri, quai presque plein, benne bien remplie, pesée suspecte, première machine en stock… Jamais deux à la fois, avec une pause entre elles. Tout se relit à tout moment dans le **carnet de bord** (touche H). Les seuils sont dans `data/tips.ts`.
+**Astuces.** Ensuite, 19 cartes « Astuce » s'affichent une seule fois, au moment où leur sujet se présente : première erreur de tri, quai presque plein, benne bien remplie, pesée suspecte, première machine en stock… Jamais deux à la fois, avec une pause entre elles. Tout se relit à tout moment dans le **carnet de bord** (touche H). Les seuils sont dans `data/tips.ts`.
 
 ### 3.6 Des journées différentes
 
 - **Événement du jour** : 55 % des journées ont un événement, jamais deux fois le même de suite. Cours d'un métal qui flambe, grand nettoyage (plus de clients), lendemain de brocante (plus de trouvailles), taxe sur l'enfouissement, visite de l'inspecteur (prime si 2 erreurs au plus), journée calme.
 - **Annonce la veille** : le bilan et la boutique annoncent l'événement du lendemain. On peut donc garder son cuivre pour demain.
-- **Météo** : soleil, nuages, pluie ou brume. Elle change l'ambiance, et aide à juger une excuse à la pesée (§ 4.6).
+- **Météo** : soleil, nuages, pluie ou brume. Elle change l'ambiance, et aide à juger une excuse à l'accueil (§ 4.6).
 - **Note du jour** (S, A, B, C ou D) : site vidé (55 points), peu d'erreurs de tri (30 points, à 0 pour 12 % d'erreurs), site vidé en avance (15 points, au complet avec 90 min d'avance). Une bonne note donne de l'expérience.
 
 ## 4. Les clients et le planning
 
 ### 4.1 La route et les véhicules
 
-Une route départementale longe le site au sud. Les clients attendent sur le bas-côté, devant le portail **ENTRÉE** (à l'est). Le site est un **circuit à sens unique**, comme une vraie déchetterie : on entre, on passe sur le **pont-bascule** devant le bureau, on longe la cour par la voie interne, on recule à quai (zone de déchargement ou emplacement de dépose), puis on repart dans le même sens et on ressort par le portail **SORTIE** (à l'ouest). Personne ne fait demi-tour sur place. Au sud de la voie : le bureau, une pelouse avec table de pique-nique et le parking du personnel. La taille du véhicule annonce la taille du chargement :
+Une route départementale longe le site au sud. Les clients attendent sur le bas-côté, devant le portail **ENTRÉE** (à l'est). Le site est un **circuit à sens unique**, comme une vraie déchetterie : on entre, on s'arrête sur le **pont-bascule** devant la barrière, on demande à décharger, puis on longe la cour par la voie interne, on recule à quai (zone de déchargement ou emplacement de dépose), puis on repart dans le même sens et on ressort par le portail **SORTIE** (à l'ouest). Personne ne fait demi-tour sur place. Au sud de la voie : le bureau, une pelouse avec table de pique-nique et le parking du personnel. La taille du véhicule annonce la taille du chargement :
 
 | Véhicule | Charge typique | Disponible |
 |---|---|---|
@@ -93,7 +93,7 @@ Une route départementale longe le site au sud. Les clients attendent sur le bas
 
 **Conduite** : les véhicules accélèrent, ralentissent avant les virages et freinent jusqu'à l'arrêt. Leur cap suit la courbe de la route. Les roues tournent et les roues avant braquent. La caisse plonge au freinage et penche dans les virages. La remorque est articulée sur sa boule d'attelage : en marche avant, elle suit la voiture ; en marche arrière, le conducteur la garde dans l'axe.
 
-Jusqu'à **4 véhicules** attendent en file au portail. Si la file est pleine, le suivant arrive 10 minutes plus tard.
+Jusqu'à **4 véhicules** attendent en file au portail. Si la file est pleine, le suivant arrive 10 minutes plus tard. Un véhicule n'avance sur la balance que s'il aura où aller : un quai sous son seuil, ou un emplacement de dépose libre. Les camions qui viennent reprendre une benne passent la barrière sans s'arrêter.
 
 ### 4.2 Le planning et les commandes (sur l'ordinateur)
 
@@ -142,9 +142,26 @@ La récompense (argent et expérience) tombe dès que la cible est atteinte. Un 
 - Le premier client arrive dès l'ouverture, le dernier au plus tard à 16 h 30. Pas de porte-benne après 16 h.
 - La dernière heure et demie sert à finir le tri et à vendre.
 
-### 4.6 La pesée au pont-bascule
+### 4.6 L'accueil et la pesée
 
-Chaque véhicule passe sur la balance, qui affiche son poids. À partir du jour 2, un client sur cinq environ (2 par jour au plus) pèse **plus que ce qu'il a déclaré**. Il s'arrête sur le pont et donne une raison. Le joueur s'approche et tranche : **E** facture l'écart, **G** laisse passer. Tout ce qu'il faut pour juger est visible :
+Tous les clients s'arrêtent sur le **pont-bascule**, entre le portail et une **barrière fermée**, et demandent à décharger. Le joueur va à la portière du conducteur et appuie sur **E**. Une carte s'ouvre en bas de l'écran. Elle ne met pas le jeu en pause et ne demande pas la souris. On y voit qui c'est, ce qu'il apporte, le poids, le prix et l'état des quais.
+
+| Touche | Réponse |
+|---|---|
+| **1** (ou **E** si le poids est normal) | Laisser décharger : la barrière se lève |
+| **2** | Refuser : le client traverse le site et repart |
+| **3** | Facturer l'écart (poids suspect seulement) |
+| **4** | Poser une question (poids suspect seulement, une fois) |
+
+**Des gens différents.** Chaque client a un nom, une voix et un caractère : bavard, pressé, grognon, habitué, timide, artisan. Le caractère décide de ses phrases et de sa patience (26 à 46 s, le double le premier jour). Le conducteur tourne la tête vers le joueur, salue de la main, et sa dernière phrase s'affiche dans une bulle.
+
+**La route ne se bloque jamais.** Un visage et une barre au-dessus du véhicule montrent la patience. Elle baisse plus vite si d'autres attendent derrière, deux fois moins vite une fois le client salué. À zéro, le client entre tout seul (−0,5 de réputation, et ce qu'il cache entre avec lui). Accueilli de bonne humeur, il donne +0,3 de réputation et, une fois sur trois, 5 € de pourboire.
+
+**Refuser** coûte 2 de réputation. C'est gratuit si tous les quais sont pleins, ou si le client mentait. Un client refusé ne compte pas comme « jamais servi ». Le bonus de site vidé baisse avec la part de clients refusés sans raison.
+
+**Une livraison commandée** passe après un arrêt très court, sans dialogue.
+
+**Les poids suspects.** À partir du jour 2, un client sur cinq environ (2 par jour au plus) pèse **plus que ce qu'il a déclaré** et donne une raison. Tout ce qu'il faut pour juger est visible :
 
 | Excuse | Tient debout si… |
 |---|---|
@@ -157,16 +174,19 @@ Chaque véhicule passe sur la balance, qui affiche son poids. À partir du jour 
 - **Honnête cru** : pourboire de 10 €, expérience, +3 de réputation.
 - **Honnête facturé** : le supplément est encaissé, mais −6 de réputation.
 - **Menteur cru** : rien, sauf ses déchets en plus à trier.
-- **Sans réponse** au bout de 35 s, il repart : la route ne se bloque jamais.
+- **Menteur refusé** : expérience, ses déchets restent dehors.
+- **Question posée** : la réponse trahit le menteur, mais le jugement ne donne plus que la moitié de l'expérience.
 
-Le **portique de contrôle** (900 €, après « Clients professionnels ») juge à la place du joueur, sans pourboire pour le jugement ni expérience.
+**À acheter** (§ 8.4) : l'**interphone** (350 €) pour répondre de n'importe où avec **I**, puis le **robot d'accueil** (900 €) dans sa guérite. Il fait entrer les clients et facture les menteurs, sans pourboire ni expérience. Si le joueur salue un client avant lui, il lui laisse la main.
+
+Les règles sont dans `systems/reception.ts`, les réglages dans `data/reception.ts` et `data/weighing.ts`, les phrases dans `i18n/frClients.ts`.
 
 ### 4.7 La réputation
 
 De 0 à 100, affichée en étoiles. Elle commence à 50.
 
-- **Monte** : site vidé le soir (+2), note S (+1), pesées bien jugées.
-- **Baisse** : client jamais servi (−3 chacun, −9 au plus), plus de 300 kg laissés le soir (−2), client honnête facturé.
+- **Monte** : site vidé le soir (+2), note S (+1), pesées bien jugées, clients bien accueillis.
+- **Baisse** : client jamais servi (−3 chacun, −9 au plus), plus de 300 kg laissés le soir (−2), client honnête facturé, client refusé sans raison (−2), client entré seul (−0,5).
 - **Effets** : droits d'entrée de −10 % à +10 % ; un client de plus par jour dès 75, un de moins sous 20.
 - Chaque nuit, elle revient d'un demi-point vers 50.
 
@@ -268,14 +288,24 @@ Certains objets mélangent plusieurs matières : il faut les casser avant de tri
 | Ventilateur | 6 kg | roue de vélo, profilé, seau (acier, alu, déchet) |
 
 - **Jeté entier, c'est une erreur** (une seule) : dans une benne, sa masse va à ses matières et la pureté chute ; à la décharge, tout est perdu.
-- **Casser** : un objet lancé par le joueur s'abîme quand il heurte quelque chose assez fort. Les dégâts s'ajoutent et se voient (fissuré, presque cassé), puis il éclate. Un choc trop faible ne fait rien. L'énergie est comptée par kilo, pour que lourds et légers suivent la même règle.
-- **Bloc de casse** : à l'est du quai 1. Les chocs y comptent triple : une bonne charge suffit presque toujours, à deux ou trois lancers près pour la machine à laver, trop lourde pour voler vite. Rien ne se construit dessus.
-- **Seul un lancer du joueur casse** : jamais une chute de véhicule, de tapis, ni le balai. Un objet qui tombe dans une benne n'y casse plus : il y est jeté entier.
-- **Récompense** : 3 XP, plus 3 pour une « casse nette » (du premier choc). La série attend pendant qu'on porte ou lance un objet mixte, et repart pour un temps complet après un choc utile. Défis : 5, 40 et 200 objets cassés.
+- **Casser à la masse** (touche T, dès le début) : chaque coup abîme l'objet, ce qui se voit (fissuré, presque cassé), puis il éclate et ses morceaux tombent autour. Compter 1 ou 2 coups pour les objets courants, 4 pour la machine à laver.
+  - **Clic gauche** : un coup. Maintenu, les coups s'enchaînent (un toutes les 0,6 s).
+  - **Clic droit maintenu** : grand coup par-dessus la tête. Une jauge monte en 0,75 s, jusqu'à 1,9 fois un coup simple. Relâché juste après la charge complète (0,2 s, jauge verte), c'est un **coup parfait**, 20 % plus fort.
+- **Casse nette** : cassé du premier coup, ou par un coup parfait.
+- **Lancer fort** ne fait que fissurer (70 % des dégâts au plus). Une chute de véhicule, de tapis ou des mains ne fait rien, ni le balai.
+- **Récompense** : une **prime de démontage** de 0,40 € par kg, 3 XP, plus 3 pour une casse nette. La série attend pendant un coup, et repart pour un temps complet après un coup utile. Défis : 5, 40 et 200 objets cassés.
+- **Sur le reste** : un objet ordinaire est poussé (6,5 m/s au plus, et de moins en moins s'il est lourd) ; envoyé dans la bonne benne, il compte comme un lancer. Le sol, les murs et les machines font un « clang » et des étincelles, sans dégât. La masse porte à 2,4 m et ne traverse pas les murs.
+
+| Masse | Prix | Dégâts | En plus |
+|---|---|---|---|
+| Masse | départ | 1 | |
+| Masse lourde | 280 € | 1,5 | un peu plus lente ; 3 coups pour la machine à laver |
+| Masse hydraulique (après la lourde) | 1 100 € | 2,5 | onde de choc : la moitié des dégâts aux objets mixtes à moins de 1,4 m, les autres sont secoués |
+
 - **Machines et robots** : aimants et trieuses les laissent passer, ils finissent au bout de la ligne, donc en erreur si le joueur ne les a pas repris. Les robots n'y touchent pas.
 - **Fréquence** : 5 à 8 % des objets, jamais dans les deux premiers chargements d'une partie. La machine à laver contient 14 kg de cuivre : elle reste rare.
 
-Réglages dans `data/composites.ts`.
+Réglages dans `data/composites.ts` (résistance en « coups » de la première masse) et `data/hammer.ts`.
 
 ## 6. Élimination des déchets
 
@@ -345,10 +375,13 @@ La boutique (section « Équipement ») s'ouvre le soir après le bilan, et auss
 | Amélioration | Effet | Corvée supprimée |
 |---|---|---|
 | Tablette | Gérer le planning, les commandes et les ventes de n'importe où (touche Tab) | Les allers-retours au bureau |
+| Interphone | Répondre au client de l'entrée de n'importe où (touche I) | Les allers-retours à la barrière |
+| Robot d'accueil | Fait entrer les clients et facture les menteurs (§ 4.6) | Ouvrir la barrière à chaque client |
 | Bennes agrandies (par niveaux) | +50 % de capacité | Vendre trop souvent |
 | Benne supplémentaire (à placer) | Une deuxième benne pour un matériau, ou une benne « tri plus tard » | Le manque de place |
 | Zone de déchargement agrandie | Seuil de saturation à 700 kg | Les clients qui attendent |
 | Diable / chariot | Porter les objets lourds plus vite | La lenteur avec la poutrelle |
+| Masse lourde, puis masse hydraulique | Casser en moins de coups, puis plusieurs objets à la fois (§ 5.6) | Taper trois fois sur la même machine |
 | Emplacement de dépose supplémentaire (après la location de bennes) | 3e porte-benne en même temps | Les porte-bennes qui attendent un emplacement |
 
 ### 8.5 Ligne de tri automatique (livrée)
@@ -389,7 +422,8 @@ Achat à la boutique (onglet « Ligne de tri »). **Les pièces achetées vont d
 | Lancer | Clic droit pendant qu'on porte un objet |
 | Faire tourner l'objet porté | Molette |
 | Sortir / ranger le grand balai (clic gauche maintenu : au sol) | R |
-| Interagir (bureau, boutons), régler une trieuse optique | E |
+| Sortir / ranger la masse (clic gauche : frapper ; clic droit maintenu : grand coup) | T |
+| Interagir (bureau, boutons), régler une trieuse optique, parler à un client | E |
 | Déplacer une benne ou une machine | F |
 | Sortir une machine de l'inventaire pour la poser | 1 à 6 |
 | En posant une machine : l'inverser | G |
@@ -397,8 +431,9 @@ Achat à la boutique (onglet « Ligne de tri »). **Les pièces achetées vont d
 | Mon robot (modules, défis, trouvailles) | C |
 | Scanner, une fois installé | V |
 | Garder une trouvaille | E |
-| Pesée suspecte, près du pont : facturer / laisser passer | E / G |
 | Carnet de bord (règles et astuces) | H |
+| Parler au client à l'entrée, puis répondre | E, puis 1 à 4 |
+| Interphone (une fois acheté) | I |
 | Outils du mode dev | F2 |
 | Debug | F3 |
 | Pause, ou fermer le menu ouvert (ordinateur, boutique) | Échap |
@@ -409,7 +444,9 @@ Achat à la boutique (onglet « Ligne de tri »). **Les pièces achetées vont d
 
 **Le grand balai (R)** : une large tête (1,7 m) devant le joueur. Elle est levée par défaut ; tant qu'on maintient le clic gauche, elle est plaquée au sol et pousse plusieurs objets à la fois. C'est un vrai corps physique, à force limitée : il pousse un tas, mais s'arrête contre un mur ou une charge trop lourde, sans forcer les objets à travers. Avec le balai en main, on ne peut ni attraper d'objet ni déplacer de benne, et on avance un peu moins vite. Il sert surtout à pousser un tas vers l'ouverture de la décharge. Les bennes de tri, dont le rebord est à 0,8 m, demandent toujours de lancer les objets.
 
-**Le joueur est un robot de tri.** Ses mains : deux bras mécaniques jaunes à pinces, au bas de l'écran. Au repos, elles bougent avec la marche. Elles se tendent vers l'objet porté et tiennent le manche du balai. Elles sont purement visuelles.
+**La masse (T)** : pour casser les objets mixtes (§ 5.6). Elle a du poids : armé, frappe rapide, arrêt net de quelques images sur l'impact, rebond. La caméra accuse le coup, des éclats aux couleurs de l'objet volent. Le viseur devient un losange violet quand un objet mixte est à portée, avec le nombre de coups restants. Un seul outil à la fois : la masse range le balai et fait lâcher l'objet porté.
+
+**Le joueur est un robot de tri.** Ses mains : deux bras mécaniques jaunes à pinces, au bas de l'écran. Au repos, elles bougent avec la marche. Elles se tendent vers l'objet porté et tiennent le manche du balai ou de la masse. Elles sont purement visuelles.
 
 **Stabilité** : l'objet porté perd de la force dès qu'il touche d'autres objets (il pousse un tas sans le faire exploser), et la vitesse des objets libres est plafonnée juste au-dessus du lancer le plus fort.
 
@@ -438,7 +475,7 @@ Un réticule au centre de l'écran affiche le nom de l'objet visé, sa masse et 
 
 ### 9.2 Mode dev
 
-Bouton « Mode dev » de l'écran titre : une partie de test à part, avec sa propre sauvegarde. L'argent est infini et le centre ne ferme jamais. **F2** ouvre les outils : horloge (normale, ×4, arrêtée), météo, événement, fin de journée, client, client au poids suspect, tas, trouvaille, objets à casser, bennes pleines, site vidé, tout débloquer, machines, robots, ligne montée, niveau, modules, premiers pas, astuces, remise à zéro. Le panneau de debug (F3) reste disponible partout.
+Bouton « Mode dev » de l'écran titre : une partie de test à part, avec sa propre sauvegarde. L'argent est infini et le centre ne ferme jamais. **F2** ouvre les outils : horloge (normale, ×4, arrêtée), météo, événement, fin de journée, client, client au poids suspect, file de 4 clients, tas, trouvaille, objets à casser, bennes pleines, site vidé, tout débloquer, machines, robots, ligne montée, niveau, modules, premiers pas, astuces, remise à zéro. Le panneau de debug (F3) reste disponible partout.
 
 ## 10. Direction artistique
 
@@ -453,7 +490,7 @@ Bouton « Mode dev » de l'écran titre : une partie de test à part, avec sa pr
 - Le terrain : une cour bétonnée, des bennes que l'on place où l'on veut, des emplacements pour les bennes déposées, une zone de déchargement marquée au sol, la fosse de décharge, le bureau (cabane de chantier avec écran).
 - **Sons** : tous générés par le code (WebAudio), aucun fichier. Ils sont spatialisés : on entend d'où vient le bruit.
   - Chocs : chaque objet a une famille de son (métal plein, tôle, tube, canettes, câble, bois, plastique, caoutchouc, sac, carton, gravats…). Le volume suit la force du choc et le poids de l'objet. Un choc est repéré par un brusque changement de vitesse de l'objet.
-  - Joueur : pas (plus lourds en portant), réception d'un saut, prise, lâcher, lancer, charge du lancer qui monte, balai qui racle.
+  - Joueur : pas (plus lourds en portant), réception d'un saut, prise, lâcher, lancer, charge du lancer qui monte, balai qui racle, masse (sifflement, coup sourd, puis la matière touchée).
   - Tri : quand un objet que le joueur vient de manipuler tombe dans la bonne benne, un « ding » dont la note monte à chaque bon tri enchaîné en moins de 5 s ; un buzz en cas d'erreur. Les objets arrivés par la ligne ou poussés au hasard font seulement un bruit de chute dans la benne.
   - Machines : ronronnement des tapis (venant de la machine la plus proche), roulement du plateau quand il avance, jet d'air des trieuses, claquement de l'aimant.
   - Véhicules : moteur dont le régime suit la vitesse, bip de recul des fourgons et camions, vérins du porte-benne.
@@ -651,12 +688,13 @@ Chaque étape doit rester jouable et testable.
 - [x] Contrats sur plusieurs jours (§ 4.4)
 - [x] Progression du robot joueur : expérience, modules, défis, note du jour, premiers pas (§ 3.5, 3.6, 9.1)
 - [x] Astuces au bon moment et carnet de bord (§ 3.5), mode dev (§ 9.2)
+- [x] Accueil à l'entrée : barrière, dialogue avec les clients, interphone, robot d'accueil (§ 4.6)
 - [x] Pesée à juger au pont-bascule (§ 4.6) et réputation du centre (§ 4.7)
 - [x] Trouvailles et vitrine (§ 5.5), événements du jour et météo (§ 3.6)
 - [x] Camion de collecte (§ 8.8)
 - Incinérateur, particules et filtres
 - Déchets toxiques et conteneur spécial ; bennes spéciales à acheter, dont une cuve à huile avec mini-physique de liquide (bidons à vider, § 6.3)
-- [x] Objets mixtes à casser sur le bloc de casse (§ 5.6)
+- [x] Objets mixtes à casser à la masse (§ 5.6)
 - [x] Sons et retours visuels plus riches
 
 ### v0.3 — Gestion

@@ -158,6 +158,38 @@ export class Voices {
     }
   }
 
+  /** The sledgehammer cuts the air. */
+  swing(k: number): void {
+    const s = this.start('sfx', 0.4);
+    if (!s) return;
+    this.burst(s.o, s.t, 0.16 + 0.05 * k, 0.16 + 0.22 * k, { type: 'bandpass', freq: 260, q: 1.4, freqEnd: 900 + 500 * k }, false, 0.07);
+  }
+
+  /** The sledgehammer lands: the weight behind the blow, then what it met. The item's own cracking is `crash`. */
+  hammer(on: 'item' | 'composite' | 'ground' | 'solid', k: number, pos: Vec3): void {
+    const s = this.start('sfx', 1.2, pos);
+    if (!s) return;
+    const { o, t } = s, a = 0.45 + 0.55 * k;
+    // The weight: a low thump, felt more than heard.
+    this.tone(o, t, 88, 0.16 + 0.08 * k, 0.6 * a, 'sine', 40);
+    this.burst(o, t, 0.05, 0.35 * a, { type: 'lowpass', freq: 900 });
+    if (on === 'ground') {
+      this.burst(o, t, 0.14, 0.35 * a, { type: 'bandpass', freq: 520, q: 0.8, freqEnd: 240 }, true);
+      this.ring(o, t, rnd(560, 620), [1, 2.41, 4.1], 0.22, 0.1 * a);
+    } else if (on === 'solid') {
+      this.ring(o, t, rnd(300, 340), [1, 2.32, 3.86, 5.9], 0.6, 0.17 * a);
+      this.burst(o, t, 0.03, 0.25 * a, { type: 'bandpass', freq: 2600, q: 1 });
+    } else if (on === 'item') this.ring(o, t, rnd(420, 480), [1, 2.4], 0.14, 0.08 * a);
+  }
+
+  /** The piston of the hydraulic hammer fires. */
+  piston(pos: Vec3): void {
+    const s = this.start('sfx', 0.6, pos);
+    if (!s) return;
+    this.tone(s.o, s.t, 130, 0.12, 0.3, 'triangle', 46);
+    this.burst(s.o, s.t + 0.05, 0.3, 0.12, { type: 'highpass', freq: 2600 }, false, 0.02);
+  }
+
   /** Something landing in a bin: the bin body booms a little. */
   binThud(pos: Vec3, massKg: number): void {
     const s = this.start('sfx', 1, pos);
@@ -396,6 +428,58 @@ export class Voices {
     if (!s) return;
     const notes = k === 'ask' ? [660, 880] : k === 'right' ? [523, 784] : [330, 247];
     notes.forEach((hz, i) => this.tone(s.o, s.t + i * 0.16, hz, 0.3, 0.12, 'triangle'));
+  }
+
+  /**
+   * Somebody mumbles: `count` syllables at `rate` per second around `hz`, each one a buzz through two moving vowel
+   * filters. The pitch sinks at the end, or climbs for a question. `pos` null: a telephone voice, without bass.
+   */
+  mumble(hz: number, rate: number, count: number, question: boolean, pos: Vec3 | null): void {
+    const life = count / rate + 0.5;
+    const s = pos ? this.start('sfx', life, pos) : this.start('ui', life);
+    if (!s) return;
+    const ctx = this.e.ctx!, end = s.t + count / rate + 0.1;
+    const osc = ctx.createOscillator(), breath = ctx.createOscillator(), breathGain = ctx.createGain(), env = ctx.createGain(), out = ctx.createGain();
+    osc.type = 'sawtooth';
+    breath.type = 'sine';
+    breath.frequency.value = 5.5;
+    breathGain.gain.value = hz * 0.015;
+    breath.connect(breathGain).connect(osc.frequency);
+    env.gain.setValueAtTime(0.0001, s.t);
+    out.gain.value = pos ? 1.1 : 0.55;
+    const f1 = ctx.createBiquadFilter(), f2 = ctx.createBiquadFilter();
+    f1.type = f2.type = 'bandpass';
+    f1.Q.value = 5;
+    f2.Q.value = 9;
+    const cut = ctx.createBiquadFilter();
+    cut.type = pos ? 'lowpass' : 'highpass';
+    cut.frequency.value = pos ? 3200 : 700;
+    osc.connect(env);
+    env.connect(f1).connect(cut);
+    env.connect(f2).connect(cut);
+    cut.connect(out).connect(s.o);
+    // First two formants of a few vowels, a little higher for a higher voice.
+    const vowels = [[730, 1200], [420, 2000], [300, 2250], [480, 950], [340, 850], [560, 1650]], size = 0.88 + hz / 900;
+    let t = s.t;
+    for (let i = 0; i < count; i++) {
+      const d = (1 / rate) * rnd(0.75, 1.25), k = i / Math.max(1, count - 1);
+      const slope = k < 0.7 ? 1.05 - k * 0.12 : question ? 1 + (k - 0.7) * 1.1 : 0.96 - (k - 0.7) * 0.5;
+      const [a, b] = vowels[Math.floor(Math.random() * vowels.length)];
+      osc.frequency.linearRampToValueAtTime(hz * slope * rnd(0.94, 1.08), t + d * 0.4);
+      f1.frequency.linearRampToValueAtTime(a * size, t + d * 0.35);
+      f2.frequency.linearRampToValueAtTime(b * size, t + d * 0.35);
+      // A pause now and then, like between words.
+      const loud = i > 0 && i < count - 1 && Math.random() < 0.14 ? 0.02 : rnd(0.55, 0.9);
+      env.gain.linearRampToValueAtTime(loud, t + d * 0.3);
+      env.gain.linearRampToValueAtTime(0.06, t + d * 0.92);
+      t += d;
+      if (t > end) break;
+    }
+    env.gain.linearRampToValueAtTime(0.0001, t + 0.06);
+    for (const o of [osc, breath]) {
+      o.start(s.t);
+      o.stop(t + 0.1);
+    }
   }
 
   /** Closing countdown: `n` beeps. */

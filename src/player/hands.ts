@@ -27,6 +27,8 @@ export interface HandsPose {
   held: Item | null;
   /** Broom grips (world) when the broom is out. */
   broom: { top: THREE.Vector3; low: THREE.Vector3 } | null;
+  /** Sledgehammer grips (camera space) when it is out. */
+  hammer?: { right: THREE.Vector3; left: THREE.Vector3 } | null;
 }
 
 /**
@@ -37,6 +39,8 @@ export class Hands {
   private readonly arms: Arm[];
   private readonly shoulder = new THREE.Vector3(HANDS.shoulder.x, HANDS.shoulder.y, HANDS.shoulder.z);
   private bob = 0;
+  /** 0..1: how firmly the hands follow a tool that moves fast (they reach it first, then never let go). */
+  private lock = 0;
   /** Item size cache: half-width per item id. */
   private readonly halfWidth = new Map<number, number>();
 
@@ -105,10 +109,14 @@ export class Hands {
   update(pose: HandsPose, frameDt: number): void {
     const v = this.player.currentVelocity;
     this.bob += Math.hypot(v.x, v.z) * frameDt * HANDS.bobPerM * Math.PI * 2;
-    const k = Math.min(1, HANDS.followRate * frameDt);
+    this.lock = pose.hammer ? Math.min(1, this.lock + frameDt / HANDS.lockS) : 0;
+    const k = Math.max(this.lock, Math.min(1, HANDS.followRate * frameDt));
     this.camera.updateMatrixWorld();
 
-    if (pose.broom) {
+    if (pose.hammer) {
+      this.arms[1].target.copy(pose.hammer.right);
+      this.arms[0].target.copy(pose.hammer.left);
+    } else if (pose.broom) {
       // Right hand at the top of the handle, left hand lower down.
       this.toCamera(pose.broom.top, this.arms[1].target);
       this.toCamera(pose.broom.low, this.arms[0].target);
