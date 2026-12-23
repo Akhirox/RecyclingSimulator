@@ -300,7 +300,7 @@ Effet recherché : il vaut mieux vendre un peu de tout régulièrement que tout 
 
 Des objets rares se cachent parfois dans le chargement d'un client : 16 pièces, communes à légendaires. Un reflet doré les trahit.
 
-- **E** garde la trouvaille. La première de chaque sorte va dans la **vitrine** à côté du bureau ; les doubles sont vendus (40 à 600 €).
+- **E** garde la trouvaille. La première de chaque sorte va dans la **vitrine**, contre le mur ouest du bureau, dans son petit coin d'exposition (sol dallé, auvent éclairé, plantes) ; les doubles sont vendus (40 à 600 €).
 - Chaque pièce exposée attire des visiteurs : droits d'entrée +1 %.
 - La première arrive au 5e chargement. Ensuite, la chance est de 5 % par chargement et monte de 1,5 point à chaque chargement sans trouvaille. Une pièce manquante a deux fois plus de chances de sortir.
 - Une trouvaille oubliée au sol ne fait pas rater la journée ; oubliée dans une benne de client, elle est posée à côté. Une trouvaille qui finit dans une benne ou à la décharge (par la ligne, ou jetée par erreur) est abîmée : vendue 30 % de sa valeur, pas exposée. Les robots n'y touchent pas.
@@ -457,10 +457,11 @@ Achat à la boutique (onglet « Ligne de tri »). **Les pièces achetées vont d
 | Sortir / ranger le grand balai (clic gauche maintenu : au sol) | R |
 | Sortir / ranger la masse (clic gauche : frapper ; clic droit maintenu : grand coup) | T |
 | Interagir (bureau, boutons), régler une trieuse optique, parler à un client | E |
-| Déplacer une benne ou une machine | F |
+| Déplacer une benne, une machine ou une décoration | F |
 | Sortir une machine de l'inventaire pour la poser | 1 à 6 |
 | En posant une machine : l'inverser | G |
-| Ranger la machine visée dans l'inventaire | X |
+| Ranger la machine ou la décoration visée | X |
+| Sortir une décoration du stock (encore B : la suivante) | B |
 | Mon robot (modules, défis, trouvailles) | C |
 | Scanner, une fois installé | V |
 | Garder une trouvaille | E |
@@ -518,6 +519,8 @@ Bouton « Mode dev » de l'écran titre : une partie de test à part, avec sa pr
 - Véhicules : carrosseries aux profils arrondis avec passages de roue, feux, rétroviseurs ; vraies vitres transparentes sur une cabine creuse (tableau de bord, volant, sièges), avec un conducteur en volume tiré au hasard (visage, coiffure, tenue) et parfois un passager ; camions avec calandre chromée, gyrophares, réservoirs, pot d'échappement ; bras de levage et vérins du porte-benne.
 - Objets : détails sans coût physique (lattes d'un radiateur, cercles d'un fût, rayons, flasques en bois d'une bobine) ; surfaces dédiées (tissu, plastique, bois, caoutchouc, carton).
 - Décor : clôture en planches, gazon, haies et arbres autour, collines au loin, lampadaires, coins encombrés (conteneur maritime, palettes, fûts, cuve), traces de pneus au sol.
+- La cour a l'air utilisée : treillis fleuris, panneaux d'affichage, extincteurs, coffrets et outils sur la palissade ; chariot élévateur, pneus, tourets, sacs et cage à gaz dans les coins. Le bureau est meublé.
+- L'horizon donne une direction à chaque côté : viaduc et train au nord, grue et immeubles à l'est, château au sud, pylône radio et éoliennes à l'ouest. Des voitures passent sur la route, des pigeons picorent et s'envolent quand on approche.
 - Code couleur strict par matériau, partagé par les objets et les bennes (§ 5.1). Chaque benne est peinte de sa couleur, avec le nom du matériau sur ses flancs.
 - Une lumière directionnelle chaude, une lumière d'ambiance et des ombres simples.
 - Le terrain : une cour bétonnée, des bennes que l'on place où l'on veut, des emplacements pour les bennes déposées, une zone de déchargement marquée au sol, la fosse de décharge, le bureau (cabane de chantier avec écran).
@@ -595,6 +598,18 @@ Quand les machines font tourner le centre, le joueur l'agrandit et dirige son é
 - **Benne tout-venant** : livrée avec le quai 2 (1 000 kg). Son évacuation coûte 0,12 €/kg, mais ne remplit pas la décharge et n'ajoute pas d'impact.
 - **Équipe** : chaque robot a un numéro, un nom modifiable et de l'expérience, gagnée en triant (8 niveaux). Chaque niveau donne droit à une amélioration payante : moteurs, panier, bras renforcé, antenne ou télescope. Il y en a plus que de niveaux : il faut choisir. Le joueur règle le filtre et le poste de chaque robot, le matériau à ramasser en premier et la cadence de l'équipe (normale, turbo, éco). Un fanion affiche le nom et le niveau. Ranger une borne garde la progression.
 - **Contrat de collecte** (1 200 €, après « pros ») : un camion vient quand une benne atteint 85 % et vend celles remplies à au moins 50 %, contre 10 % du prix. Il peut être suspendu.
+
+### 8.9 Décorer son centre
+
+Onglet « Décoration » de la boutique : de quoi rendre le centre beau et vivant, à tous les prix (35 à 14 000 €).
+
+- **31 décorations** en 5 familles : jardin, vie du centre, fantaisie, lumières, sculptures et statues. Certaines se débloquent par le niveau, la réputation, les jours réussis, les tonnes triées ou les trouvailles.
+- **Elles vivent** : on s'assoit sur un banc, on se sert un café, on caresse le chat, on joue à la borne d'arcade, on allume la radio, le néon ou le danseur gonflable. La fontaine coule, les lampes s'allument le soir.
+- **Pose** : touche B, fantôme du vrai modèle, molette par huitièmes de tour. Partout dans la cour, sur la pelouse et le long de la palissade, sauf sur la route, dans l'allée d'entrée et devant la porte du bureau. 80 au plus. Reprise à 60 % du prix.
+- **Couleurs du centre** : palissade, bureau, marquages au sol, bras du robot, finition des bennes. Payées une fois, on en change librement. Le joueur peut mettre le **nom de son centre** sur le portail (350 €).
+- **6 grands travaux**, chacun à sa place : fresque, toit végétal, mare aux canards, ombrière solaire, totem lumineux, montgolfière.
+- **Charme** : chaque décoration en rapporte ; la deuxième du même genre compte pour 55 % de la première, et ainsi de suite. Six rangs, de « Terrain vague » à « Merveille de la région ».
+- **Effet** : la réputation se stabilise plus haut, de 20 points au plus (10 points à 70 de charme). Un visiteur sur trois fait une remarque aimable à partir du deuxième rang. Rien d'autre : décorer n'est jamais obligatoire.
 
 ## 12. Feuille de route
 
@@ -725,6 +740,7 @@ Chaque étape doit rester jouable et testable.
 - [x] Pesée à juger au pont-bascule (§ 4.6) et réputation du centre (§ 4.7)
 - [x] Trouvailles et vitrine (§ 5.5), événements du jour et météo (§ 3.6)
 - [x] Camion de collecte (§ 8.8)
+- [x] Décorations, couleurs, enseigne et grands travaux (§ 8.9)
 - Incinérateur, particules et filtres
 - Déchets toxiques et conteneur spécial ; bennes spéciales à acheter, dont une cuve à huile avec mini-physique de liquide (bidons à vider, § 6.3)
 - [x] Objets mixtes à casser à la masse (§ 5.6)
