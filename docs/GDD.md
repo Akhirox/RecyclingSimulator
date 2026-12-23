@@ -65,6 +65,17 @@ Le joueur organise son espace comme il veut : il regarde une benne de tri, appui
 - Le **préau** n'existe plus au départ : c'est une construction à acheter (§ 8.4).
 - Le **bureau** est une cabane où l'on entre. L'écran du PC affiche en direct l'heure, la caisse et les clients qui attendent ; cliquer dessus (ou E) ouvre l'interface en grand.
 
+### 3.5 Premiers pas
+
+Une nouvelle partie guide le joueur en 8 étapes, dans l'ordre : attraper, trier un métal, jeter un déchet, réussir un lancer de 4 m, enchaîner 3 bons tris, installer un module, vendre une benne, vider le site. Une carte à gauche de l'écran donne l'étape et la touche ; une flèche montre l'endroit quand c'est utile. Chaque étape donne de l'expérience, et la dernière 100 €. Une ancienne sauvegarde saute ces étapes.
+
+### 3.6 Des journées différentes
+
+- **Événement du jour** : 55 % des journées ont un événement, jamais deux fois le même de suite. Cours d'un métal qui flambe, grand nettoyage (plus de clients), lendemain de brocante (plus de trouvailles), taxe sur l'enfouissement, visite de l'inspecteur (prime si 2 erreurs au plus), journée calme.
+- **Annonce la veille** : le bilan et la boutique annoncent l'événement du lendemain. On peut donc garder son cuivre pour demain.
+- **Météo** : soleil, nuages, pluie ou brume. Elle ne change que l'ambiance.
+- **Note du jour** (S, A, B, C ou D) : site vidé (55 points), peu d'erreurs de tri (30 points, à 0 pour 12 % d'erreurs), site vidé en avance (15 points, au complet avec 90 min d'avance). Une bonne note donne de l'expérience.
+
 ## 4. Les clients et le planning
 
 ### 4.1 La route et les véhicules
@@ -114,9 +125,15 @@ Certains clients viennent en **camion porte-benne**. Ils **déposent leur benne 
 
 Pourquoi ça marche : c'est un rush court et lisible. Il récompense la vitesse et la qualité du geste (pilier 1), et il crée des arbitrages (« je vide la benne du client ou je trie d'abord le tas de ferraille que j'ai payé ? »).
 
-### 4.4 Contrats de fond (plus tard)
+### 4.4 Contrats sur plusieurs jours
 
-*Plus tard* : des contrats sur plusieurs jours, du type « Mairie : garantir un taux de recyclage ≥ 70 % sur 5 jours » ou « Fonderie : livrer 300 kg de cuivre avant vendredi, à +20 % du cours ». Ils orientent la semaine et donnent des objectifs à moyen terme.
+Chaque matin à partir du jour 2, l'onglet **Contrats** de l'ordinateur propose 3 contrats, valables ce jour-là. On peut en mener 2 à la fois.
+
+- **Livraison** : vendre X kg d'un métal à une pureté minimale (80 à 95 %) en 2 à 4 jours. Les ventes comptent toutes seules, et restent payées au cours du jour. La quantité demandée suit ce que le centre vend d'habitude (0,75 à 1,25 fois).
+- **Site propre** : vider le site plusieurs jours de suite.
+- **Tri à la main** : trier un nombre d'objets à la main en 1 à 3 jours.
+
+La récompense (argent et expérience) tombe dès que la cible est atteinte. Un contrat manqué ne coûte rien.
 
 ### 4.5 Le rythme de la journée
 
@@ -199,6 +216,15 @@ Exemple : 10 % d'erreurs entraînent −20 % sur la vente. Bien trier compte don
 - L'écran de vente montre, pour chaque matériau, le cours actuel, sa tendance (flèche) et une jauge de saturation.
 
 Effet recherché : il vaut mieux vendre un peu de tout régulièrement que tout miser sur le cuivre. Les lots « Câbles » restent rentables, mais il faut étaler les ventes.
+
+### 5.5 Trouvailles
+
+Des objets rares se cachent parfois dans le chargement d'un client : 16 pièces, communes à légendaires. Un reflet doré les trahit.
+
+- **E** garde la trouvaille. La première de chaque sorte va dans la **vitrine** à côté du bureau ; les doubles sont vendus (40 à 600 €).
+- Chaque pièce exposée attire des visiteurs : droits d'entrée +1 %.
+- La première arrive au 5e chargement. Ensuite, la chance est de 10 % par chargement et monte de 3,5 points à chaque chargement sans trouvaille. Une pièce manquante a deux fois plus de chances de sortir.
+- Une trouvaille qui finit dans une benne ou à la décharge (par la ligne, ou jetée par erreur) est abîmée : vendue 30 % de sa valeur, pas exposée. Les robots n'y touchent pas.
 
 ## 6. Élimination des déchets
 
@@ -318,6 +344,9 @@ Achat à la boutique (onglet « Ligne de tri »). **Les pièces achetées vont d
 | Sortir une machine de l'inventaire pour la poser | 1 à 6 |
 | En posant une machine : l'inverser | G |
 | Ranger la machine visée dans l'inventaire | X |
+| Mon robot (modules, défis, trouvailles) | C |
+| Scanner, une fois installé | V |
+| Garder une trouvaille | E |
 | Debug | F3 |
 | Pause, ou fermer le menu ouvert (ordinateur, boutique) | Échap |
 
@@ -330,6 +359,27 @@ Achat à la boutique (onglet « Ligne de tri »). **Les pièces achetées vont d
 **Stabilité** : l'objet porté perd de la force dès qu'il touche d'autres objets (il pousse un tas sans le faire exploser), et la vitesse des objets libres est plafonnée juste au-dessus du lancer le plus fort.
 
 Un réticule au centre de l'écran affiche le nom de l'objet visé, sa masse et son matériau (une couleur de contour selon le matériau).
+
+### 9.1 Mon robot : expérience, modules, défis (touche C)
+
+- **Expérience** : chaque bon tri à la main rapporte (2 + 0,12 par kg), multiplié par la série (+10 % par tri, jusqu'à ×3), avec un bonus pour les lancers de plus de 5 m et +25 % depuis l'abri du préau. Le reste du travail compte aussi un peu (clients servis, ventes, journée réussie), pour qu'un centre automatisé fasse encore progresser le joueur.
+- **Série** : deux bons tris à moins de 8 s d'écart s'enchaînent. Tous les 10, une prime en argent (5 à 25 €). Une erreur remet la série à zéro.
+- **Un niveau = un module à installer**, au choix parmi 9, sur 3 niveaux chacun :
+
+| Module | Effet par niveau |
+|---|---|
+| Bras renforcés | force et lancer +15 %, charges lourdes moins lentes |
+| Jambes à ressorts | vitesse +8 % |
+| Pince grappe | porte un objet de plus du même matériau, 40 kg au total |
+| Paume magnétique | attrape 1,3 m plus loin |
+| Processeur de cadence | 2 s de plus pour enchaîner |
+| Scanner (V) | marque les objets autour de la couleur de leur matériau (9 m, puis +5 m) |
+| Module accueil | droits d'entrée +5 % |
+| Module négociant | ventes +3 % |
+| Flair | chance de trouvaille +30 % |
+
+- **Pince grappe** : en gardant le clic gauche, passer le viseur sur un autre objet du même matériau l'ajoute à la prise. Tout part ensemble au lancer.
+- **Défis** : des cibles sur toute la partie (objets triés, plus longue série, plus long lancer, ventes, trouvailles…), payées une fois en expérience et en argent.
 
 ## 10. Direction artistique
 
@@ -402,7 +452,7 @@ Les deux chemins se valent sur 30 jours : les robots arrivent plus tôt et coût
 - **Achat** : boutique, onglet Robots, 1 500 € et 12 €/jour une fois posé. Le robot arrive dans l'inventaire avec sa **borne de recharge** (touche 7). On pose la borne comme une machine (F pour la déplacer, X pour la ranger), n'importe où dans la cour.
 - **Travail** : aux heures d'ouverture, le robot cherche l'objet le plus proche qui est posé au sol et immobile, à moins de **12 m de sa borne** et de **30 kg** au plus. Il va le chercher, l'attrape avec son bras, le porte à la **bonne benne** (le tout-venant à la décharge) et le lâche dedans. Les bennes le comptent comme n'importe quel objet. Il ne se trompe jamais. Quand il n'a plus rien à faire, il rentre à sa borne.
 - **Réglage** : E sur la borne ou sur le robot choisit ce qu'il ramasse : **tout**, les **métaux** ou le **tout-venant**. On peut ainsi se partager le travail entre robots, ou avec le joueur.
-- **Après la ligne : les trappes de débord.** E sur le plateau de réception ouvre ses trappes, au bout de ses deux parois latérales. Quand la ligne est pleine (l'entonnoir déborde), le plateau ne s'arrête plus : sur ses derniers 1,8 m, un détecteur pousse les **métaux** vers une trappe et les fait tomber au sol à côté, où les robots les prennent. Le tout-venant se regroupe au milieu et continue vers la ligne, qui l'emmène à la décharge. Les trappes s'ouvrent du côté où une borne de robot est à moins de 12 m (chaque borne compte pour la trappe la plus proche), ou des deux côtés s'il n'y en a aucune. La ligne garde la priorité : les trappes ne servent que quand elle est pleine. Mesuré : avec deux robots à côté d'une trappe, la cour traite environ deux fois plus d'objets que la ligne seule.
+- **Après la ligne : les trappes de débord.** E sur le plateau de réception ouvre ses trappes, au bout de ses deux parois latérales. Quand la ligne est pleine (l'entonnoir déborde), le plateau ne s'arrête plus : sur ses derniers 1,8 m, un détecteur pousse les **métaux** vers une trappe et les fait tomber au sol à côté, où les robots les prennent. Le tout-venant se regroupe au milieu et continue vers la ligne, qui l'emmène à la décharge. Les trappes s'ouvrent du côté où une borne de robot est à moins de 12 m (chaque borne compte pour la trappe la plus proche), ou des deux côtés s'il n'y en a aucune. La ligne garde la priorité : les trappes ne servent que quand elle est pleine. Mesuré à lots identiques (3 tirages, 4 minutes, plateau toujours chargé, deux robots à côté d'une trappe) : 180 à 231 objets traités trappes ouvertes, contre 95 à 107 trappes fermées. Le gain vient surtout du plateau qui ne s'arrête plus.
 - **Limites** : il ne prend rien sur une machine (sauf, par-dessus le bord, ce qui est posé sur le fond d'un plateau de réception arrêté), ni dans une benne, ni sur les emplacements des bennes déposées, ni sur le passage des véhicules. Si une benne est pleine, il laisse ces objets et l'écran de sa borne affiche « Bennes pleines ». À la fermeture, il lâche ce qu'il porte et rentre.
 - **Déplacement** : il calcule son chemin sur une grille de la cour (bennes, machines, poteaux du préau, décharge, passage des véhicules). Il ne prend que les objets qu'il peut porter jusqu'à une benne ou à la décharge par un chemin libre : une ligne peut couper la cour en deux. Il attend le joueur qui lui barre la route, contourne un autre robot arrêté sur son chemin, et passe au travers des objets au sol au lieu de les pousser. Deux robots ne vont pas chercher au même endroit d'un tas.
 - **Écran de la borne** : numéro du robot (R-01…), ce qu'il fait, son réglage, les objets et les kilos triés dans la journée. Le viseur sur la borne ou le robot affiche les mêmes informations.

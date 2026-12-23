@@ -4,7 +4,7 @@
 
 ### Trappes de débord : les robots après la ligne
 - **Nouveau : les trappes de débord du plateau de réception** (E sur le plateau). Quand la ligne est pleine, le plateau ne s'arrête plus : un détecteur fait sortir les **métaux** en trop par une trappe sur le côté, au sol, où les robots les prennent et les portent aux bennes. Le tout-venant continue vers la ligne. Les trappes s'ouvrent du côté où une borne de robot est posée.
-- **Mesuré dans le navigateur** : sur trois lots, la cour traite environ deux fois plus d'objets avec deux robots à côté de la trappe (143 objets en 3 minutes, contre 74 pour la ligne seule). Les robots n'ont fait aucune erreur.
+- **Mesuré dans le navigateur** (mesure refaite à lots identiques, la première comparait des lots de tailles différentes) : ligne complète et deux robots, plateau toujours chargé, 4 minutes, 3 tirages. Trappes fermées : 97, 107 et 95 objets traités. Trappes ouvertes : 180, 231 et 203. Le gain vient surtout du plateau qui ne s'arrête plus : les robots eux-mêmes portent 31 à 34 objets.
 - **Robots plus malins** : ils ne prennent plus un objet qu'ils ne peuvent porter nulle part (benne pleine, ou benne de l'autre côté d'une ligne qui coupe la cour). Deux robots ne vont plus chercher au même endroit d'un tas. Deux robots qui se touchent ne s'attendent plus l'un l'autre indéfiniment.
 - **Modèle économique** : le joueur moyen achète la ligne complète vers le jour 25, se retrouve débordé, achète deux robots (jours 26 et 28) et vide de nouveau son centre au jour 30. 101 tests.
 
