@@ -55,6 +55,16 @@ export class HandRun {
     return { own: true, combo: this.combo, throwM: l.thrown ? Math.hypot(e.position.x - l.x, e.position.z - l.z) : 0 };
   }
 
+  /** Breaking a composite item takes a moment: the combo's time does not run meanwhile. */
+  hold(dt: number): void {
+    if (this.combo > 0) this.lastCorrect = Math.min(this.time, this.lastCorrect + dt);
+  }
+
+  /** A break gives the whole time again, to sort the pieces. */
+  refresh(): void {
+    if (this.combo > 0) this.lastCorrect = this.time;
+  }
+
   get current(): number {
     return this.combo;
   }

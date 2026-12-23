@@ -3,6 +3,7 @@ import { UPGRADES } from '../data/shop';
 import { bookDropoff, freePad } from './dropoffs';
 import type { GameState, OrderOffer, Request } from '../state/gameState';
 import { expectedValuePerKg, drawLot } from './lots';
+import { compositesAllowed } from './composites';
 import { currentPrices } from './market';
 import { pickWeighted, randRange, type RngState } from './rng';
 import type { ItemId } from '../data/items';
@@ -198,7 +199,7 @@ export function startUnloading(state: GameState, id: string, dock = 0): ItemId[]
     state.money += r.price;
     state.ledger.fees += r.price;
   }
-  return maybeHideFind(state, drawLot(r.category, r.nominalKg, state));
+  return maybeHideFind(state, drawLot(r.category, r.nominalKg, state, compositesAllowed(state)));
 }
 
 export function finishUnloading(state: GameState, id: string): void {

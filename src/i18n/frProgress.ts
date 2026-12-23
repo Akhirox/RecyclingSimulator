@@ -55,6 +55,7 @@ export const frProgress = {
       soldEur: (t: number) => `Vendre pour ${n(t)} €`,
       clients: (t: number) => `Servir ${t} clients`,
       finds: (t: number) => (t === 16 ? 'Compléter la collection' : `Exposer ${t} trouvaille${s(t)}`),
+      broken: (t: number) => `Casser ${t} objets mixtes`,
       contracts: (t: number) => `Honorer ${t} contrat${s(t)}`,
     } as Record<string, (t: number) => string>,
   },

@@ -5,7 +5,7 @@ import { ITEMS, type ItemDef, type ItemId, type PartShape } from '../data/items'
 import { SPAWN } from '../data/carry';
 import { PHYSICS } from '../data/physics';
 import { ITEM_GROUPS } from '../physics/groups';
-import { itemMesh, itemVariants } from './itemModels';
+import { itemGeometry, itemMesh, itemVariants } from './itemModels';
 import type { LooseItem } from '../state/gameState';
 
 /** A physical item in the world. */
@@ -103,6 +103,21 @@ export class ItemManager {
       }
     }
     return false;
+  }
+
+  /** Whether an item put there would be inside another one, or inside anything fixed (ground, walls, bins). */
+  blocked(defId: ItemId, pos: { x: number; y: number; z: number }, rot: THREE.Quaternion): boolean {
+    const R = this.physics.rapier;
+    for (const c of this.template(ITEMS[defId]).colliders) {
+      const p = _at.copy(c.pos).applyQuaternion(rot).add(_t.set(pos.x, pos.y, pos.z));
+      if (this.physics.world.intersectionWithShape(p, _q.copy(rot).multiply(c.rot), colliderDesc(R, c.shape).shape, R.QueryFilterFlags.EXCLUDE_DYNAMIC, ITEM_GROUPS)) return true;
+    }
+    return this.overlaps(defId, pos, rot);
+  }
+
+  /** Shows a composite item cracked (1) or nearly broken (2). */
+  setDamage(item: Item, damage: number): void {
+    (item.object.children[0] as THREE.Mesh).geometry = itemGeometry(item.def.id, item.id % itemVariants(item.def.id), damage);
   }
 
   /** A copy of an item's model alone, not in the world (display case, pictures). */

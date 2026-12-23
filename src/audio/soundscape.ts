@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { AUDIO, IMPACT, PLAYER_SOUND, DAY_SOUND, VEHICLE_SOUND, ITEM_SOUND, COMBO_SCALE } from '../data/audio';
 import { PHYSICS } from '../data/physics';
 import { MACHINES } from '../data/machines';
+import type { CrashSound } from '../data/composites';
 import type { GameState } from '../state/gameState';
 import type { ItemManager, Item } from '../entities/items';
 import type { CarrySystem } from '../player/carry';
@@ -117,6 +118,11 @@ export class Soundscape {
   /** Level gained, challenge or contract done, rare find. */
   fanfare(kind: 'level' | 'small' | 'find'): void {
     this.v.arpeggio(kind === 'level' ? [0, 4, 7, 12, 16] : kind === 'find' ? [0, 7, 11, 14, 19, 23] : [0, 7, 12], kind === 'find' ? 0.11 : 0.08);
+  }
+
+  /** A composite item cracks, or bursts. */
+  crash(kind: CrashSound, burst: boolean, pos: Vec3): void {
+    this.v.crash(kind, burst, pos);
   }
 
   scan(): void {

@@ -179,7 +179,7 @@ export function newProgress(): PlayerProgress {
     xp: 0, skills: {}, milestones: [], curve: 2, tutorial: 0,
     stats: {
       sorted: 0, sortedKg: 0, wasteSorted: 0, bestCombo: 0, bestThrow: 0, soldEur: 0, cleanDays: 0, bestStreak: 0,
-      clients: 0, finds: 0, contracts: 0, perfectDays: 0,
+      clients: 0, finds: 0, contracts: 0, perfectDays: 0, broken: 0,
     },
   };
 }
@@ -402,6 +402,8 @@ export function deserializeState(json: string): GameState {
   } as GameState;
   // A save from before the guided first steps: that player already knows how to play.
   if (!data.player) state.player.tutorial = TUTORIAL.steps.length;
+  // Counters added since that save start at 0.
+  if (data.player) state.player.stats = { ...base.player.stats, ...data.player.stats };
   // The level curve got steeper: the player keeps the level they reached.
   if (data.player && data.player.curve !== 2) {
     state.player.xp = convertOldXp(data.player.xp);

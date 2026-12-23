@@ -3,6 +3,7 @@ import { ROBOT, ROBOT_FILTERS, type RobotFilter } from '../data/robots';
 import { DOCKS } from '../data/docks';
 import { WORLD } from '../data/world';
 import type { MaterialId } from '../data/materials';
+import type { ItemDef } from '../data/items';
 import type { GameState, MachineState } from '../state/gameState';
 import { binFootprint, overlaps, shelterPosts, type Rect } from './layout';
 import { noBuildAreas, openDocks } from './docks';
@@ -531,6 +532,11 @@ export function ejects(m: MachineState, material: MaterialId): boolean {
   if (m.kind === 'magnet') return material === 'steel';
   if (m.kind === 'sorter') return material === (m.target ?? SORTER_TARGETS[1]);
   return false;
+}
+
+/** Whether a separator takes this item out. Never a composite: a line can't open it, it rides on to the end. */
+export function ejectsItem(m: MachineState, def: ItemDef): boolean {
+  return !def.composite && !def.find && ejects(m, def.material);
 }
 
 /** World direction (unit, horizontal) toward a separator's chute. */

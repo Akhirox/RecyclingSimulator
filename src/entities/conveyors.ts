@@ -3,7 +3,7 @@ import type { ItemManager, Item } from './items';
 import type { GameState, MachineState } from '../state/gameState';
 import { LINE, MACHINES, isLinePiece } from '../data/machines';
 import { GHOST_ITEM_GROUPS, ITEM_GROUPS } from '../physics/groups';
-import { machineFrame, overflowSides, sampleBelt, beltVelocity, beltYawRate, ejects, ejectDirection, type MachineFrame, type BeltSample } from '../systems/machines';
+import { machineFrame, overflowSides, sampleBelt, beltVelocity, beltYawRate, ejectsItem, ejectDirection, type MachineFrame, type BeltSample } from '../systems/machines';
 
 const _v = new THREE.Vector3();
 const _q = new THREE.Quaternion();
@@ -156,7 +156,7 @@ export class ConveyorSystem {
           }
         }
       }
-      if (s.inEjectZone && ejects(frame.m, it.def.material)) {
+      if (s.inEjectZone && ejectsItem(frame.m, it.def)) {
         const d = ejectDirection(frame);
         body.setLinvel({ x: d.x * LINE.ejectSide + s.ax * 0.3, y: LINE.ejectUp, z: d.z * LINE.ejectSide + s.az * 0.3 }, true);
         this.ejecting.set(it.id, { f: frame, until: this.time + LINE.ejectMaxS });

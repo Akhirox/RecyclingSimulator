@@ -6,6 +6,7 @@ import { emptyMass } from '../state/gameState';
 // Circular with layout.ts and machines.ts, but only used inside functions.
 import { binFootprint, canPlaceBin, findFreeSpot, overlaps, shelterFootprint, type Rect } from './layout';
 import { machineRects } from './machines';
+import { breakBlockRect } from './composites';
 
 /** Unloading docks (GDD § 8.8): which are open, what they reserve in the yard. Pure. */
 
@@ -19,7 +20,7 @@ export function openDocks(state: GameState): DockDef[] {
 
 /** Where nothing can be placed today. */
 export function noBuildAreas(state: GameState): Rect[] {
-  return [...WORLD.layout.noBuild, ...openDocks(state).slice(1).map((d) => d.noBuild)];
+  return [...WORLD.layout.noBuild, breakBlockRect(), ...openDocks(state).slice(1).map((d) => d.noBuild)];
 }
 
 /** Where robots never drive today. */

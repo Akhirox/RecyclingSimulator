@@ -1,5 +1,5 @@
 import type { GameState, BinState, MaterialMass, RecyclingTally } from '../state/gameState';
-import type { MaterialId } from '../data/materials';
+import { MATERIAL_IDS, type MaterialId } from '../data/materials';
 import { CONTAINERS } from '../data/bins';
 import { dayEvent } from './dayEvents';
 
@@ -13,6 +13,8 @@ export interface DepositResult {
   kg: number;
   /** True if the material belongs in this container (waste → landfill, metal → matching bin). */
   correct: boolean;
+  /** A composite item thrown in whole (always wrong): what it was made of (kg). */
+  mixed?: MaterialMass;
 }
 
 export function totalMass(m: MaterialMass): number {
@@ -40,6 +42,33 @@ export function deposit(state: GameState, containerId: string, material: Materia
     if (!correct) t.errors++;
   }
   return { containerId, material, kg, correct };
+}
+
+/**
+ * A composite item (GDD § 5.6) enters a container whole: its mass goes to its several materials, and it counts as one
+ * mistake. In a bin, purity drops; in the landfill, everything is lost.
+ */
+export function depositMixed(state: GameState, containerId: string, split: MaterialMass): DepositResult {
+  let to: MaterialMass;
+  if (containerId === LANDFILL_ID) {
+    to = state.landfill.today;
+    state.landfill.usedKg += totalMass(split);
+  } else {
+    const bin = state.bins.find((b) => b.id === containerId);
+    if (!bin) throw new Error(`Unknown container ${containerId}`);
+    to = bin.contents;
+  }
+  let material: MaterialId = 'waste';
+  for (const m of MATERIAL_IDS) {
+    to[m] += split[m];
+    if (split[m] > split[material]) material = m;
+  }
+  const kg = totalMass(split);
+  for (const t of [state.recycling, state.ledger.recycling]) {
+    t.totalKg += kg;
+    t.errors++;
+  }
+  return { containerId, material, kg, correct: false, mixed: split };
 }
 
 export interface BinSale {

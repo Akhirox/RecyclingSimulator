@@ -67,6 +67,9 @@ export const XP = {
   longThrowPerM: 0.4,
   /** Sorting from under the shelter. */
   shelterFactor: 1.25,
+  /** Composite item broken by the player (its pieces are then sorted as usual), and in a single hit. */
+  breakItem: 3,
+  cleanBreak: 3,
   /** The rest of the job counts too, so that a big automated center keeps the player growing. */
   clientServed: 3,
   perEuroSold: 0.03,
@@ -86,7 +89,7 @@ export const COMBO = {
 /** Lifetime counters shown and used by the challenges. */
 export type StatId =
   | 'sorted' | 'sortedKg' | 'wasteSorted' | 'bestCombo' | 'bestThrow' | 'soldEur' | 'cleanDays' | 'bestStreak'
-  | 'clients' | 'finds' | 'contracts' | 'perfectDays';
+  | 'clients' | 'finds' | 'contracts' | 'perfectDays' | 'broken';
 
 export interface MilestoneDef {
   id: string;
@@ -105,6 +108,7 @@ export const MILESTONES: MilestoneDef[] = [
   ...tiers('sortedKg', [[500, 20, 30], [3000, 80, 100], [15000, 250, 300]]),
   ...tiers('bestCombo', [[5, 20, 0], [15, 40, 40], [30, 100, 100], [60, 250, 250]]),
   ...tiers('bestThrow', [[8, 20, 0], [12, 60, 50], [18, 180, 150]]),
+  ...tiers('broken', [[5, 20, 0], [40, 80, 100], [200, 250, 300]]),
   ...tiers('cleanDays', [[1, 20, 0], [7, 100, 100], [25, 300, 400]]),
   ...tiers('bestStreak', [[3, 40, 50], [10, 200, 250]]),
   ...tiers('perfectDays', [[1, 40, 50], [10, 250, 300]]),

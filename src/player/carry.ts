@@ -96,7 +96,7 @@ export class CarrySystem {
   /** The item under the crosshair would stick to the one held. */
   get canCluster(): boolean {
     const h = this.held, a = this.aimed;
-    if (!h || !a || this.cluster <= h.extras.length || a.def.find || h.item.def.find) return false;
+    if (!h || !a || this.cluster <= h.extras.length || a.def.find || h.item.def.find || a.def.composite || h.item.def.composite) return false;
     return a.def.material === h.item.def.material && this.heldKg + a.def.massKg <= this.clusterMaxKg;
   }
 
@@ -250,6 +250,7 @@ export class CarrySystem {
 
   /** Cluster grip: one more item of the same material sticks around the first one. */
   private stick(h: Held, item: Item): void {
+    if (item.def.composite || h.item.def.composite) return;
     if (h.extras.length >= this.cluster || item.def.material !== h.item.def.material || this.heldKg + item.def.massKg > this.clusterMaxKg) return;
     const slotId = CARRY.clusterSlots.findIndex((_, i) => !h.extras.some((e) => e.slotId === i));
     if (slotId < 0) return;

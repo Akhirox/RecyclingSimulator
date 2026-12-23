@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { ITEMS, ITEM_IDS, type ItemPart } from '../src/data/items';
+import { COMPOSITE_IDS } from '../src/data/composites';
 import { FIND_IDS } from '../src/data/findShapes';
 import { itemGeometry, itemVariants } from '../src/entities/itemModels';
 import { MATERIALS } from '../src/data/materials';
@@ -11,10 +12,10 @@ import { shapeVolume } from '../src/entities/items';
 const WASTE_IDS = ITEM_IDS.filter((id) => !ITEMS[id].find);
 
 describe('item data', () => {
-  it('has the 34 items and 16 finds with valid material, mass and parts', () => {
-    expect(WASTE_IDS).toHaveLength(34);
+  it('has the 34 plain items, 5 composites and 16 finds with valid material, mass and parts', () => {
+    expect(WASTE_IDS).toHaveLength(34 + COMPOSITE_IDS.length);
     expect(FIND_IDS).toHaveLength(16);
-    expect(ITEM_IDS).toHaveLength(50);
+    expect(ITEM_IDS).toHaveLength(55);
     for (const id of ITEM_IDS) {
       const d = ITEMS[id];
       expect(d.id).toBe(id);
@@ -47,8 +48,8 @@ describe('item models', () => {
       const box = new THREE.Box3();
       for (const p of ITEMS[id].parts) box.union(partBox(p));
       box.expandByScalar(0.09);
-      for (let v = 0; v < itemVariants(id); v++) {
-        const g = itemGeometry(id, v);
+      for (let k = 0; k < itemVariants(id) * (ITEMS[id].composite ? 3 : 1); k++) {
+        const g = itemGeometry(id, k % itemVariants(id), Math.floor(k / itemVariants(id)));
         expect([...g.attributes.position.array].every(Number.isFinite), id).toBe(true);
         expect([...g.attributes.normal.array].every(Number.isFinite), id).toBe(true);
         const tris = g.index!.count / 3;

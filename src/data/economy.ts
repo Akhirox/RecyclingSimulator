@@ -23,27 +23,30 @@ export interface Category {
   table: Partial<Record<ItemId, number>>;
 }
 
-/** Load categories (GDD § 4.2). The content is described vaguely to the player. */
+/**
+ * Load categories (GDD § 4.2). The content is described vaguely to the player. Composites (GDD § 5.6) are 5 to 8 % of
+ * the items; the washing machine (a motor inside: 14 kg of copper) stays rare in the everyday loads.
+ */
 export const CATEGORIES: Record<CategoryId, Category> = {
   toutVenant: {
     id: 'toutVenant', feePerKg: 0.3,
-    table: { trashBag: 6, plank: 3, tire: 1, drum: 0.8, canBag: 0.6, bikeWheel: 0.4, crumpledSheet: 0.5, copperPipe: 0.1, cardboardBox: 3, bucket: 1.5, plasticChair: 1, cookingPot: 0.8, wireCoil: 0.15, woodenChair: 1, pvcPipe: 0.8, pallet: 0.6 },
+    table: { trashBag: 6, plank: 3, tire: 1, drum: 0.8, canBag: 0.6, bikeWheel: 0.4, crumpledSheet: 0.5, copperPipe: 0.1, cardboardBox: 3, bucket: 1.5, plasticChair: 1, cookingPot: 0.8, wireCoil: 0.15, woodenChair: 1, pvcPipe: 0.8, pallet: 0.6, washingMachine: 0.02, crtTv: 0.4, officeChair: 0.35, deskFan: 0.35 },
   },
   encombrants: {
     id: 'encombrants', feePerKg: 0.32,
-    table: { tire: 4, plank: 4, drum: 2, rim: 1, bikeWheel: 1.5, trashBag: 2, mattress: 1.5, carpetRoll: 1.5, gardenChair: 1.2, plasticChair: 1.5, radiator: 0.8, ladder: 0.6, toolbox: 0.5, sofa: 1, woodenChair: 1.2, pallet: 1, barbecue: 0.6, bikeFrame: 0.6 },
+    table: { tire: 4, plank: 4, drum: 2, rim: 1, bikeWheel: 1.5, trashBag: 2, mattress: 1.5, carpetRoll: 1.5, gardenChair: 1.2, plasticChair: 1.5, radiator: 0.8, ladder: 0.6, toolbox: 0.5, sofa: 1, woodenChair: 1.2, pallet: 1, barbecue: 0.6, bikeFrame: 0.6, washingMachine: 0.05, crtTv: 0.7, officeChair: 0.5, glazedWindow: 0.2, deskFan: 0.3 },
   },
   ferraille: {
     id: 'ferraille', feePerKg: 0.06,
-    table: { beam: 2, crumpledSheet: 5, drum: 5, bikeWheel: 4, rim: 2, canBag: 2, windowProfile: 2, cableReel: 0.6, copperPipe: 1, trashBag: 1.5, tire: 1, plank: 1.5, radiator: 2, cookingPot: 2.5, toolbox: 1.5, scaffoldTube: 1.5, gardenChair: 1, hotWaterTank: 0.3, bucket: 1, barbecue: 1, fencePanel: 1.5, bikeFrame: 1, electricMotor: 0.4 },
+    table: { beam: 2, crumpledSheet: 5, drum: 5, bikeWheel: 4, rim: 2, canBag: 2, windowProfile: 2, cableReel: 0.6, copperPipe: 1, trashBag: 1.5, tire: 1, plank: 1.5, radiator: 2, cookingPot: 2.5, toolbox: 1.5, scaffoldTube: 1.5, gardenChair: 1, hotWaterTank: 0.3, bucket: 1, barbecue: 1, fencePanel: 1.5, bikeFrame: 1, washingMachine: 0.35, crtTv: 0.6, officeChair: 0.4, glazedWindow: 0.5, deskFan: 0.7 },
   },
   demolition: {
     id: 'demolition', feePerKg: 0.18,
-    table: { beam: 4, crumpledSheet: 4, windowProfile: 4, copperPipe: 1.5, plank: 6, trashBag: 2, drum: 1, scaffoldTube: 2.5, radiator: 1.5, ladder: 1, carpetRoll: 1, cardboardBox: 1.5, hotWaterTank: 0.4, rubbleBag: 4, pallet: 2, pvcPipe: 2, fencePanel: 1 },
+    table: { beam: 4, crumpledSheet: 4, windowProfile: 3, copperPipe: 1.5, plank: 6, trashBag: 2, drum: 1, scaffoldTube: 2.5, radiator: 1.5, ladder: 1, carpetRoll: 1, cardboardBox: 1.5, hotWaterTank: 0.3, rubbleBag: 4, pallet: 2, pvcPipe: 2, fencePanel: 1, washingMachine: 0.2, glazedWindow: 2.3 },
   },
   cables: {
     id: 'cables', feePerKg: 0.06,
-    table: { cableReel: 3, copperPipe: 2, drum: 1, crumpledSheet: 3, canBag: 1, trashBag: 2.5, windowProfile: 1, tire: 0.5, wireCoil: 2.5, hotWaterTank: 0.6, cardboardBox: 1.5, bucket: 0.8, electricMotor: 1.5, pvcPipe: 0.8 },
+    table: { cableReel: 3, copperPipe: 2, drum: 1, crumpledSheet: 3, canBag: 1, trashBag: 2.5, windowProfile: 1, tire: 0.5, wireCoil: 2.5, hotWaterTank: 0.6, cardboardBox: 1.5, bucket: 0.8, electricMotor: 1.2, pvcPipe: 0.8, washingMachine: 0.3, crtTv: 0.6, deskFan: 0.5 },
   },
 };
 

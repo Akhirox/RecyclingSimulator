@@ -1,5 +1,6 @@
 import type { MaterialId } from './materials';
 import { FIND_IDS, FIND_SHAPES, type FindId } from './findShapes';
+import { COMPOSITES, type CompositeDef, type CompositeId } from './composites';
 
 /**
  * Colliders of the items (GDD § 5.2): assemblies of primitives. The visible shapes are sculpted to fit them in
@@ -31,6 +32,7 @@ export type ItemId =
   | 'mattress' | 'plasticChair' | 'cardboardBox' | 'bucket' | 'carpetRoll'
   | 'pallet' | 'woodenChair' | 'rubbleBag' | 'pvcPipe' | 'sofa'
   | 'barbecue' | 'fencePanel' | 'bikeFrame' | 'electricMotor'
+  | CompositeId
   | FindId;
 
 export interface ItemDef {
@@ -47,6 +49,8 @@ export interface ItemDef {
   angularDamping?: number;
   /** A rare find (data/findShapes.ts, GDD § 5.5): in no lot table, never sorted, the player keeps it. */
   find?: true;
+  /** Made of several materials (data/composites.ts, GDD § 5.6). Its `material` is then where a line takes it: waste. */
+  composite?: CompositeDef;
 }
 
 /** Angular damping of round items (they would roll forever otherwise). */
@@ -288,6 +292,40 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     parts: [
       { shape: { kind: 'cylinder', r: 0.14, h: 0.32 }, rotDeg: [0, 0, 90] },
       { shape: { kind: 'box', w: 0.3, h: 0.04, d: 0.24 }, pos: [0, -0.14, 0] },
+    ],
+  },
+
+  // --- Composites: several materials, to be broken first ---
+  washingMachine: {
+    id: 'washingMachine', material: 'waste', massKg: 26, ccd: true, composite: COMPOSITES.washingMachine,
+    parts: [{ shape: { kind: 'box', w: 0.58, h: 0.82, d: 0.56 } }],
+  },
+  crtTv: {
+    id: 'crtTv', material: 'waste', massKg: 14, ccd: true, composite: COMPOSITES.crtTv,
+    parts: [
+      { shape: { kind: 'box', w: 0.62, h: 0.46, d: 0.22 }, pos: [0, 0, 0.11] },
+      { shape: { kind: 'box', w: 0.46, h: 0.36, d: 0.24 }, pos: [0, -0.02, -0.12] },
+    ],
+  },
+  officeChair: {
+    id: 'officeChair', material: 'waste', massKg: 8, ccd: true, composite: COMPOSITES.officeChair,
+    parts: [
+      { shape: { kind: 'box', w: 0.5, h: 0.1, d: 0.48 } },
+      { shape: { kind: 'box', w: 0.46, h: 0.52, d: 0.09 }, pos: [0, 0.36, -0.24], rotDeg: [-8, 0, 0] },
+      { shape: { kind: 'cylinder', r: 0.05, h: 0.34 }, pos: [0, -0.2, 0] },
+      { shape: { kind: 'cylinder', r: 0.31, h: 0.12 }, pos: [0, -0.4, 0] },
+    ],
+  },
+  glazedWindow: {
+    id: 'glazedWindow', material: 'waste', massKg: 10, ccd: true, composite: COMPOSITES.glazedWindow,
+    parts: [{ shape: { kind: 'box', w: 1.05, h: 0.9, d: 0.08 } }],
+  },
+  deskFan: {
+    id: 'deskFan', material: 'waste', massKg: 6, ccd: true, angularDamping: ROLLING_DAMPING, composite: COMPOSITES.deskFan,
+    parts: [
+      { shape: { kind: 'cylinder', r: 0.23, h: 0.2 }, pos: [0, 0.12, 0], rotDeg: [90, 0, 0] },
+      { shape: { kind: 'box', w: 0.08, h: 0.16, d: 0.1 }, pos: [0, -0.18, -0.03] },
+      { shape: { kind: 'cylinder', r: 0.15, h: 0.06 }, pos: [0, -0.28, 0] },
     ],
   },
 

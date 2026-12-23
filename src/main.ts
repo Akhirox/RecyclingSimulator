@@ -13,6 +13,9 @@ import { ItemManager } from './entities/items';
 import { ContainerSystem } from './entities/containers';
 import { Traffic } from './entities/traffic';
 import { Untangler } from './entities/untangle';
+import { Breakage } from './entities/breakage';
+import { BreakBlock } from './entities/breakBlock';
+import { rewardBreak } from './systems/composites';
 import { OfficePc } from './entities/officePc';
 import { BinField } from './entities/bins';
 import { LayoutTool } from './player/layoutTool';
@@ -262,7 +265,22 @@ async function bootstrap(): Promise<void> {
     onHeavyImpact: (p, k) => dust.spawn(p, k),
   });
   const run = new HandRun();
-  conveyors.onTaken = (id) => run.forget(id);
+  // Composite items: they burst when thrown hard enough (GDD § 5.6).
+  const breakage = new Breakage({
+    items, block: new BreakBlock(renderer.scene, physics), isHeld: carry.isHeld,
+    inContainer: (p) => containers.isInside(p),
+    onHit: (e) => {
+      if (e.effect === 'none') return popups.spawn(e.position, fr.composite.soft, 'neutral');
+      sound?.crash(e.crash, e.effect === 'broken', e.position);
+      dust.spawn(e.position, e.effect === 'broken' ? 1 : 0.4);
+      run.refresh();
+      if (e.effect !== 'broken') return popups.spawn(e.position, fr.composite[e.effect], 'neutral', true);
+      const xp = rewardBreak(state, e.clean);
+      hudBar.xpGain(xp);
+      popups.spawn(e.position, (e.clean ? fr.composite.clean : fr.composite.broken)(String(Math.round(xp))), 'good', true);
+    },
+  });
+  conveyors.onTaken = (id) => { run.forget(id); breakage.forget(id); };
   robots.onTaken = (id) => run.forget(id);
   const marks = new Marks(renderer.scene, items);
   renderer.aoHidden.push(...marks.objects);
@@ -274,6 +292,8 @@ async function bootstrap(): Promise<void> {
     onCollection: () => showcase.sync(state),
     refreshScreen: () => session.refreshScreen(),
   });
+  const letGo = carry.onLetGo;
+  carry.onLetGo = (item, thrown) => { letGo?.(item, thrown); breakage.onLetGo(item, thrown); };
   hudBar.onToast = () => sound?.toast();
   hud.refreshVolume();
   let screenWasOpen = false;
@@ -287,7 +307,10 @@ async function bootstrap(): Promise<void> {
       conveyors.fixedUpdate(dt);
       robots.fixedUpdate(dt);
       untangler.fixedUpdate(dt);
+      breakage.beforeStep();
       physics.step();
+      breakage.afterStep(dt);
+      if (breakage.busy || carry.heldItem?.def.composite) run.hold(dt);
       rescueFallen();
       sound?.fixedUpdate(dt);
       containers.fixedUpdate(dt);
@@ -397,7 +420,7 @@ async function bootstrap(): Promise<void> {
 
   if (import.meta.env.DEV) {
     (window as unknown as { __game: unknown }).__game = {
-      state, physics, player, input, renderer, items, carry, broom, hands, machineField, conveyors, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, shelter, billboard, sound, dust, hudBar, robots, progress, run, marks, showcase, untangler,
+      state, physics, player, input, renderer, items, carry, broom, hands, machineField, conveyors, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, shelter, billboard, sound, dust, hudBar, robots, progress, run, marks, showcase, untangler, breakage,
     };
   }
 }

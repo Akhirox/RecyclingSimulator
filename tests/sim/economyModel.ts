@@ -1,9 +1,10 @@
 import { createInitialState, type GameState, type SaleRecord, type MachineState } from '../../src/state/gameState';
 import { beginDay, closeDay, startNextDay, GAME_MIN_PER_S } from '../../src/systems/day';
-import { deposit, LANDFILL_ID } from '../../src/systems/containers';
+import { deposit, depositMixed, LANDFILL_ID } from '../../src/systems/containers';
 import { sellBin } from '../../src/systems/market';
 import { buyUpgrade, nextPrice, isAvailable, padCount, zoneLimitKg } from '../../src/systems/shop';
 import { drawLot } from '../../src/systems/lots';
+import { compositesAllowed, compositeSplit, rewardBreak } from '../../src/systems/composites';
 import { dailyClientCount } from '../../src/systems/requests';
 import { addXp, canInstall, collectMilestones, levelInfo, comboWindowS, installSkill, rewardHandSort } from '../../src/systems/progress';
 import { acceptContract, countSale, payContracts } from '../../src/systems/contracts';
@@ -49,6 +50,8 @@ const GEAR = {
   /** Trolley: heavy items (over this mass) cost this share of their time. */
   trolleyHeavyKg: 10,
   trolleyFactor: 0.8,
+  /** Breaking a composite item takes this many times the sorting of a metal one; its pieces are then sorted. */
+  breakFactor: 1.2,
   /** Each extra bin: closer bins, metal items cost this share. */
   extraBinFactor: 0.95,
   /** Walk to the office to sell, without the tablet (real seconds per day). */
@@ -203,8 +206,11 @@ export function simulate(o: SimOptions): SimResult {
 
   for (let d = 0; d < o.days && !state.gameOver; d++) {
     const startMoney = state.money;
-    const handCost = (id: ItemId) => {
+    /** A composite item: carried to the breaking block and thrown at it (1 to 2 throws). */
+    const breakCost = p.secMetal * GEAR.breakFactor;
+    const handCost = (id: ItemId): number => {
       const it = ITEMS[id];
+      if (it.composite) return breakCost + it.composite.pieces.reduce((a, x) => a + handCost(x), 0);
       if (it.material === 'waste') return p.secWaste;
       let s = p.secMetal * Math.pow(GEAR.extraBinFactor, state.upgrades.extraBin ?? 0);
       if (it.massKg > GEAR.trolleyHeavyKg && (state.upgrades.trolley ?? 0) > 0) s *= GEAR.trolleyFactor;
@@ -224,10 +230,10 @@ export function simulate(o: SimOptions): SimResult {
       deposit(state, target, it.material, it.massKg);
       return !wrong;
     };
-    const value = (id: ItemId) => (ITEMS[id].material === 'waste' ? 0 : ITEMS[id].massKg * MATERIAL_VALUE[ITEMS[id].material]);
+    const value = (id: ItemId): number => (ITEMS[id].composite ? ITEMS[id].composite.pieces.reduce((a, x) => a + value(x), 0) : ITEMS[id].material === 'waste' ? 0 : ITEMS[id].massKg * MATERIAL_VALUE[ITEMS[id].material]);
     const lineTakesAll = line !== 'none';
     /** With the magnet line only, aluminium and copper ride to the landfill unless the player picks them first. */
-    const lineSorts = (id: ItemId) => line === 'full' || (line === 'magnet' && ITEMS[id].material !== 'aluminium' && ITEMS[id].material !== 'copper');
+    const lineSorts = (id: ItemId) => !ITEMS[id].composite && (line === 'full' || (line === 'magnet' && ITEMS[id].material !== 'aluminium' && ITEMS[id].material !== 'copper'));
 
     // The day, second by second (real time).
     const zone: ItemId[] = [...carry];
@@ -254,7 +260,7 @@ export function simulate(o: SimOptions): SimResult {
         const r = queue.find((x) => x.status === 'queued' &&
           (x.kind === 'dropoff' ? pads.length < padCount(state) : zoneKg() <= zoneLimitKg(state) * docks.length));
         if (r) {
-          const items = maybeHideFind(state, drawLot(r.category, r.nominalKg, state)).filter((id) => {
+          const items = maybeHideFind(state, drawLot(r.category, r.nominalKg, state, compositesAllowed(state))).filter((id) => {
             if (!isFind(id)) return true;
             if (pseudo() < FINDS_SEEN) collectFind(state, id);
             else damagedFind(state, id);
@@ -282,7 +288,8 @@ export function simulate(o: SimOptions): SimResult {
           const id = zone.shift()!;
           if (lineSorts(id)) put(id, LINE_MODEL.errorRate);
           else {
-            deposit(state, LANDFILL_ID, ITEMS[id].material, ITEMS[id].massKg);
+            if (ITEMS[id].composite) depositMixed(state, LANDFILL_ID, compositeSplit(ITEMS[id]));
+            else deposit(state, LANDFILL_ID, ITEMS[id].material, ITEMS[id].massKg);
             lost++;
           }
         }
@@ -294,7 +301,7 @@ export function simulate(o: SimOptions): SimResult {
         robotAcc += (crewPace * (lineTakesAll ? ROBOT_MODEL.overflowPerMin : ROBOT_MODEL.itemsPerMin)) / 60;
         while (robotAcc >= 1) {
           const ok = zone.map((id, i) => ({ id, i }))
-            .filter((x) => ITEMS[x.id].massKg <= ROBOT_MODEL.maxMassKg && (!lineTakesAll || ITEMS[x.id].material !== 'waste'));
+            .filter((x) => !ITEMS[x.id].composite && ITEMS[x.id].massKg <= ROBOT_MODEL.maxMassKg && (!lineTakesAll || ITEMS[x.id].material !== 'waste'));
           if (ok.length === 0) { robotAcc = Math.min(robotAcc, 1); break; }
           const first = ok.find((x) => lineTakesAll && !lineSorts(x.id)) ?? ok[ok.length - 1];
           robotAcc--;
@@ -315,6 +322,9 @@ export function simulate(o: SimOptions): SimResult {
         if (lineTakesAll && manual.length > 0) {
           const best = manual.reduce((a, b) => (value(b.id) > value(a.id) ? b : a));
           pick = { from: zone, i: best.i };
+        } else if (robots > 0 && zone.some((id) => ITEMS[id].composite)) {
+          // The robots sort the rest: the player breaks what they leave, before it fills the zone.
+          pick = { from: zone, i: zone.findIndex((id) => ITEMS[id].composite) };
         } else if (pads.length > 0) pick = { from: pads[0].items, i: 0 };
         else if (zone.length > (lineTakesAll ? LINE_MODEL.itemsPerMin * (line2 ? 2 : 1) : 0)) {
           // Without a line, or when the floor holds more than a minute of the line's work: sort by hand too.
@@ -330,6 +340,14 @@ export function simulate(o: SimOptions): SimResult {
         }
         idleAt = idleS;
         const [id] = pick.from.splice(pick.i, 1);
+        const mixed = ITEMS[id].composite;
+        if (mixed) {
+          // Broken first; its pieces are then sorted like the rest.
+          work -= breakCost;
+          rewardBreak(state, false);
+          pick.from.unshift(...mixed.pieces);
+          continue;
+        }
         work -= handCost(id);
         const right = put(id, p.errorRate);
         combo = right ? (handCost(id) / p.usefulShare <= comboWindowS(state) ? combo + 1 : 1) : 0;

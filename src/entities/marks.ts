@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { COMPOSITE_COLOR } from '../data/composites';
 import type { ItemManager } from './items';
 import { MATERIALS } from '../data/materials';
 import { SCANNER } from '../data/progress';
@@ -91,7 +92,7 @@ export class Marks {
       const size = (it.def.find ? 2 : 1) * fade;
       _m.compose(_p, _q, _s.set(size, size * 1.4, size));
       this.diamonds.setMatrixAt(n, _m);
-      this.diamonds.setColorAt(n, _c.setHex(it.def.find ? SCANNER.finds : MARK_COLOR[it.def.material]));
+      this.diamonds.setColorAt(n, _c.setHex(it.def.find ? SCANNER.finds : it.def.composite ? COMPOSITE_COLOR : MARK_COLOR[it.def.material]));
       n++;
     }
     for (; g < this.glints.length; g++) this.glints[g].visible = false;

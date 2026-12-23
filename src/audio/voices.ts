@@ -1,4 +1,5 @@
 import type { ImpactSound } from '../data/audio';
+import type { CrashSound } from '../data/composites';
 import { setPannerPos, type AudioEngine, type Bus, type Vec3 } from './engine';
 
 /**
@@ -122,6 +123,38 @@ export class Voices {
         this.burst(o, t, 0.25, 0.6 * a, { type: 'lowpass', freq: 600 }, true);
         for (let i = 0; i < 6; i++) this.burst(o, t + rnd(0, 0.12), 0.02, 0.12 * a, { type: 'highpass', freq: 2500 });
         break;
+    }
+  }
+
+  /**
+   * A composite item cracks (`burst` false) or bursts. Kept short, low-passed and soft: it is heard all day. The hit
+   * itself already has its own sound.
+   */
+  crash(kind: CrashSound, burst: boolean, pos: Vec3): void {
+    const s = this.start('sfx', 1.3, pos);
+    if (!s) return;
+    const { o, t } = s, a = burst ? 1 : 0.5;
+    if (kind === 'glass') {
+      // A dull crack, then a few shards tinkling down.
+      this.burst(o, t, 0.09, 0.32 * a, { type: 'bandpass', freq: 2400, q: 0.7, freqEnd: 1300 });
+      this.tone(o, t, 170, 0.09, 0.3 * a, 'sine', 90);
+      for (let i = 0; i < (burst ? 9 : 3); i++) {
+        const ti = t + 0.03 + rnd(0, 0.42) * (burst ? 1 : 0.4);
+        this.tone(o, ti, rnd(1700, 3600), rnd(0.07, 0.18), rnd(0.02, 0.05) * a, 'sine');
+      }
+      if (burst) this.burst(o, t + 0.05, 0.4, 0.07, { type: 'bandpass', freq: 3600, q: 0.8, freqEnd: 2200 }, false, 0.02);
+    } else if (kind === 'sheet') {
+      // Tin crumpling: a low rumble, two or three rattles.
+      this.burst(o, t, burst ? 0.4 : 0.2, 0.4 * a, { type: 'bandpass', freq: 900, q: 0.8, freqEnd: 330 });
+      this.ring(o, t, rnd(130, 160), [1, 1.72, 2.6], burst ? 0.5 : 0.25, 0.16 * a);
+      for (let i = 1; i < (burst ? 4 : 2); i++) this.ring(o, t + i * rnd(0.08, 0.12), rnd(230, 380), [1, 2.4], 0.13, 0.07 * a);
+    } else {
+      // Plastic snapping: dry clicks over a hollow knock.
+      this.tone(o, t, rnd(230, 280), 0.09, 0.35 * a, 'sine', 140);
+      for (let i = 0; i < (burst ? 5 : 2); i++) {
+        this.burst(o, t + i * rnd(0.025, 0.055), 0.035, (0.3 * a) / (1 + i * 0.4), { type: 'bandpass', freq: rnd(1100, 1900), q: 1.6 });
+      }
+      if (burst) this.burst(o, t, 0.2, 0.18, { type: 'lowpass', freq: 500 }, true);
     }
   }
 

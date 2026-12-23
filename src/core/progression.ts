@@ -160,7 +160,8 @@ export class Progression {
     const hand = run.deposit(e);
     sound.deposit(e, hand);
     let text = fr.popup.deposit(fr.kg(e.kg), fr.materialsLower[e.material]);
-    if (!e.correct) text += ` — ${e.containerId === LANDFILL_ID ? fr.popup.lost : fr.popup.wrongBin}`;
+    if (e.mixed) text = fr.composite.binned(fr.kg(e.kg));
+    else if (!e.correct) text += ` — ${e.containerId === LANDFILL_ID ? fr.popup.lost : fr.popup.wrongBin}`;
     else if (hand.own && e.material !== 'waste') text += fr.popup.value(fr.eur(e.kg * currentPrice(state.market, e.material)));
     if (hand.own && e.correct) {
       const r = rewardHandSort(state, { material: e.material, kg: e.kg, combo: hand.combo, throwM: hand.throwM, sheltered: this.sheltered() });

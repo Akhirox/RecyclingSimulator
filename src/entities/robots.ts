@@ -284,7 +284,8 @@ export class RobotSystem {
     const out: ItemView[] = [];
     for (const it of this.items.all()) {
       // Rare finds are for the player (GDD § 5.5).
-      if (it.def.find || this.isHeld(it) || this.isCarried(it.id)) continue;
+      // Rare finds and composites (robots can't take those apart) are left to the player.
+      if (it.def.find || it.def.composite || this.isHeld(it) || this.isCarried(it.id)) continue;
       const p = it.body.translation(), v = it.body.linvel();
       out.push({ id: it.id, x: p.x, y: p.y, z: p.z, speed: it.body.isSleeping() ? 0 : Math.hypot(v.x, v.y, v.z), massKg: it.def.massKg, material: it.def.material });
     }

@@ -9,8 +9,9 @@ import { WORLD } from '../data/world';
 import { MATERIALS, MATERIAL_IDS, type MaterialId } from '../data/materials';
 import { debrisMaterial } from '../render/debrisTexture';
 import { CONTAINERS } from '../data/bins';
-import { deposit, canDeposit, landfillCostToday, landfillRemainingKg, totalMass, LANDFILL_ID } from '../systems/containers';
+import { deposit, depositMixed, canDeposit, landfillCostToday, landfillRemainingKg, totalMass, LANDFILL_ID } from '../systems/containers';
 import { previewSale } from '../systems/market';
+import { compositeSplit } from '../systems/composites';
 import { isFind } from '../systems/finds';
 import { fr } from '../i18n/fr';
 
@@ -141,9 +142,15 @@ export class ContainerSystem {
         }
         continue;
       }
-      const res = deposit(this.state, zone.id, item.def.material, item.def.massKg);
+      const res = item.def.composite
+        ? depositMixed(this.state, zone.id, compositeSplit(item.def))
+        : deposit(this.state, zone.id, item.def.material, item.def.massKg);
       const view = this.bins.find((v) => v.zone.id === zone.id);
-      if (view && !view.order.includes(res.material)) view.order.push(res.material);
+      if (view) {
+        for (const m of MATERIAL_IDS) {
+          if ((m === res.material || (res.mixed?.[m] ?? 0) > 0) && !view.order.includes(m)) view.order.push(m);
+        }
+      }
       this.items.despawn(item);
       this.inside.delete(item.id);
       this.dirty = true;
@@ -211,6 +218,11 @@ export class ContainerSystem {
   markDirty(): void {
     for (const v of this.bins) v.order = v.order.filter((m) => v.state.contents[m] > 0);
     this.dirty = true;
+  }
+
+  /** Whether a point is inside a bin, or in the landfill's pit. */
+  isInside(p: { x: number; y: number; z: number }): boolean {
+    return this.zoneAt(p.x, p.y, p.z) !== null;
   }
 
   private zoneAt(x: number, y: number, z: number): Zone | null {

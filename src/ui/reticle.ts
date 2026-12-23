@@ -1,5 +1,6 @@
 import { fr } from '../i18n/fr';
 import { MATERIALS } from '../data/materials';
+import { COMPOSITE_COLOR } from '../data/composites';
 import type { ItemDef } from '../data/items';
 import { RARITIES } from '../data/finds';
 import { isFind, rarityOf } from '../systems/finds';
@@ -61,10 +62,10 @@ export class Reticle {
       return;
     }
     const rarity = isFind(def.id) ? RARITIES[rarityOf(def.id)] : null;
-    const color = `#${(rarity?.color ?? MATERIALS[def.material].color).toString(16).padStart(6, '0')}`;
-    const kind = isFind(def.id) ? fr.finds.rarity[rarityOf(def.id)] : fr.materials[def.material];
+    const color = `#${(rarity?.color ?? (def.composite ? COMPOSITE_COLOR : MATERIALS[def.material].color)).toString(16).padStart(6, '0')}`;
+    const kind = isFind(def.id) ? fr.finds.rarity[rarityOf(def.id)] : def.composite ? fr.composite.kind : fr.materials[def.material];
     const heavy = !canCarry(def.massKg);
-    const hint = def.find ? (held ? fr.finds.keepHint : fr.finds.grabHint) : held ? fr.carry.heldHint : heavy ? fr.carry.tooHeavy : fr.carry.grabHint;
+    const hint = def.find ? (held ? fr.finds.keepHint : fr.finds.grabHint) : heavy && !held ? fr.carry.tooHeavy : def.composite ? fr.composite.hint : held ? fr.carry.heldHint : fr.carry.grabHint;
     this.el.style.borderLeftColor = color;
     this.el.innerHTML =
       `<div class="name">${esc(fr.items[def.id])}</div>` +
