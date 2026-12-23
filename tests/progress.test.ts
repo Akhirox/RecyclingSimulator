@@ -15,7 +15,7 @@ import { DAY_EVENTS } from '../src/data/dayEvents';
 import { FINDS, FIND_RULES } from '../src/data/finds';
 
 const game = (seed = 1): GameState => { const s = createInitialState(seed); beginDay(s); return s; };
-const sort = { material: 'steel' as const, kg: 10, combo: 1, throwM: 0, sheltered: false };
+const sort = { material: 'steel' as const, kg: 10, combo: 1, throwM: 0 };
 
 describe('levels and modules', () => {
   it('turns XP into levels', () => {
@@ -49,11 +49,10 @@ describe('levels and modules', () => {
     expect(skillPoints(s)).toBe(0);
   });
 
-  it('pays more XP for a combo, a long throw and a sheltered sort', () => {
+  it('pays more XP for a combo and a long throw', () => {
     const xp = (o: Partial<typeof sort>) => rewardHandSort(game(), { ...sort, ...o }).xp;
     expect(xp({ combo: 8 })).toBeGreaterThan(xp({}));
     expect(xp({ throwM: XP.longThrowM + 3 })).toBeGreaterThan(xp({}));
-    expect(xp({ sheltered: true })).toBeGreaterThan(xp({}));
     expect(xp({ combo: 500 })).toBeLessThanOrEqual(Math.ceil(xp({}) * XP.comboMax) + 1);
   });
 

@@ -3,14 +3,13 @@ import type { PhysicsWorld } from '../physics/physicsWorld';
 import type { Input } from '../core/input';
 import type { FpsController } from './fpsController';
 import type { BinField } from '../entities/bins';
-import type { Shelter } from '../entities/shelter';
 import type { MachineField } from '../entities/machines';
 import type { GameState, MachineState } from '../state/gameState';
 import { LOCAL_PLAYER_ID, type CommandBus } from '../core/commands';
 import { WORLD } from '../data/world';
 import { PLAYER } from '../data/player';
 import { MACHINES, MACHINE_ORDER, LINE, isLinePiece, type MachineKind } from '../data/machines';
-import { binFootprint, canPlaceBin, moveBin, snap, shelterFootprint, shelterPosts, canPlaceShelter, moveShelter, type Rect } from '../systems/layout';
+import { binFootprint, canPlaceBin, moveBin, snap, type Rect } from '../systems/layout';
 import { openDocks } from '../systems/docks';
 import { profileOf } from '../systems/team';
 import { fr } from '../i18n/fr';
@@ -19,8 +18,8 @@ import {
   stockOf, receiverPose, toWorld,
 } from '../systems/machines';
 
-/** What can be moved: a bin, the shelter, a placed machine, or a new piece taken from the inventory. */
-type Target = { type: 'bin'; id: string } | { type: 'shelter' } | { type: 'machine'; id: string } | { type: 'new'; kind: MachineKind };
+/** What can be moved: a bin, a placed machine, or a new piece taken from the inventory. */
+type Target = { type: 'bin'; id: string } | { type: 'machine'; id: string } | { type: 'new'; kind: MachineKind };
 
 interface Moving {
   target: Target;
@@ -41,7 +40,7 @@ const _dir = new THREE.Vector3();
 export const HOTBAR_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7'];
 
 /**
- * Yard layout (GDD § 3.4): look at a bin, the shelter or a machine, F to pick it up; it follows the aim on a grid,
+ * Yard layout (GDD § 3.4): look at a bin or a machine, F to pick it up; it follows the aim on a grid,
  * the wheel rotates it by quarter turns, left click places it (green footprint), right click or F cancels.
  * Machines come from the inventory (keys 1–6), snap onto each other's ends, G mirrors them, X puts them back in the
  * inventory; E sets an optical sorter. The receiving floor has a single spot, on the unloading zone.
@@ -65,7 +64,6 @@ export class LayoutTool {
     private readonly input: Input,
     private readonly player: FpsController,
     private readonly bins: BinField,
-    private readonly shelter: Shelter,
     private readonly machines: MachineField,
     private readonly state: GameState,
     private readonly commands: CommandBus,
@@ -96,9 +94,6 @@ export class LayoutTool {
         const b = this.state.bins.find((x) => x.id === c.binId)!;
         this.bins.setPose(b.id, b.x, b.z, b.rot);
       }
-    });
-    commands.register('moveShelter', (c) => {
-      if (moveShelter(this.state, c.x, c.z, c.rot)) this.shelter.syncFromState(this.state);
     });
     commands.register('moveMachine', (c) => {
       if (moveMachine(this.state, c.machineId, c.x, c.z, c.rot, c.mirror)) this.onMachinesChanged();
@@ -135,10 +130,6 @@ export class LayoutTool {
   /** Whether something movable is under the crosshair (and not being moved). */
   get aimed(): boolean {
     return this.aimedTarget !== null;
-  }
-
-  get aimedIsShelter(): boolean {
-    return this.aimedTarget?.type === 'shelter';
   }
 
   /** The machine under the crosshair, if any. */
@@ -210,12 +201,7 @@ export class LayoutTool {
     let f: Rect;
     let height = WORLD.bins.rimHeight;
     let kind: MachineKind | null = null;
-    if (t.type === 'shelter') {
-      f = shelterFootprint(m.x, m.z, m.rot);
-      m.valid = canPlaceShelter(this.state, m.x, m.z, m.rot) && !shelterPosts(m.x, m.z, m.rot).some((p) => this.playerInside(p));
-      this.shelter.previewPose(m.x, m.z, m.rot);
-      height = 0.02;
-    } else if (t.type === 'bin') {
+    if (t.type === 'bin') {
       f = binFootprint(m.x, m.z, m.rot);
       m.valid = canPlaceBin(this.state, t.id, m.x, m.z, m.rot) && !this.playerInside(f);
       // The bin itself stays put (solid, its pit closed) until it is dropped: the ghost shows where it will go.
@@ -255,8 +241,7 @@ export class LayoutTool {
     this.arrowMat.color.setHex(m.linked ? 0x6fe3ff : 0xffffff);
 
     if (inp.wasButtonPressed(0) && m.valid) {
-      if (t.type === 'shelter') this.commands.dispatch({ type: 'moveShelter', playerId: LOCAL_PLAYER_ID, x: m.x, z: m.z, rot: m.rot });
-      else if (t.type === 'bin') this.commands.dispatch({ type: 'moveBin', playerId: LOCAL_PLAYER_ID, binId: t.id, x: m.x, z: m.z, rot: m.rot });
+      if (t.type === 'bin') this.commands.dispatch({ type: 'moveBin', playerId: LOCAL_PLAYER_ID, binId: t.id, x: m.x, z: m.z, rot: m.rot });
       else if (t.type === 'machine') this.commands.dispatch({ type: 'moveMachine', playerId: LOCAL_PLAYER_ID, machineId: t.id, x: m.x, z: m.z, rot: m.rot, mirror: m.mirror });
       else {
         this.commands.dispatch({ type: 'placeMachine', playerId: LOCAL_PLAYER_ID, kind: t.kind, x: m.x, z: m.z, rot: m.rot, mirror: m.mirror });
@@ -273,12 +258,11 @@ export class LayoutTool {
     }
   }
 
-  /** Puts the bin (or the shelter) back where it was (new day, screen opened...). Machines never left. */
+  /** Puts the bin back where it was (new day, screen opened...). Machines never left. */
   cancel(): void {
     const m = this.moving;
     if (!m) return;
-    if (m.target.type === 'shelter') this.shelter.setPose(m.orig.x, m.orig.z, m.orig.rot);
-    else if (m.target.type === 'bin') this.bins.setPose(m.target.id, m.orig.x, m.orig.z, m.orig.rot);
+    if (m.target.type === 'bin') this.bins.setPose(m.target.id, m.orig.x, m.orig.z, m.orig.rot);
     this.finish();
   }
 
@@ -292,19 +276,15 @@ export class LayoutTool {
 
   private start(t: Target): void {
     if (t.type === 'new') return;
-    const b = t.type === 'shelter' ? this.state.shelter!
-      : t.type === 'bin' ? this.state.bins.find((x) => x.id === t.id)!
-        : this.state.machines.find((x) => x.id === t.id)!;
+    const b = t.type === 'bin' ? this.state.bins.find((x) => x.id === t.id)!
+      : this.state.machines.find((x) => x.id === t.id)!;
     const mirror = t.type === 'machine' ? (b as MachineState).mirror : false;
     this.moving = { target: t, orig: { x: b.x, z: b.z, rot: b.rot }, x: b.x, z: b.z, rot: b.rot, mirror, valid: true, linked: false };
-    if (t.type === 'shelter') this.shelter.setCollidersEnabled(false);
   }
 
   private finish(): void {
     const m = this.moving!;
-    if (m.target.type === 'shelter') {
-      this.shelter.syncFromState(this.state);
-    } else if (m.target.type === 'bin') {
+    if (m.target.type === 'bin') {
       const id = m.target.id;
       const b = this.state.bins.find((x) => x.id === id)!;
       this.bins.setPose(b.id, b.x, b.z, b.rot);
@@ -365,7 +345,6 @@ export class LayoutTool {
     const hit = this.physics.world.castRay(ray, WORLD.layout.pickReach, true, undefined, undefined, this.player.playerCollider);
     if (!hit) return null;
     const h = hit.collider.handle;
-    if (this.shelter.isCollider(h)) return { type: 'shelter' };
     const machine = this.machines.fromCollider(h);
     if (machine) return { type: 'machine', id: machine };
     const bin = this.bins.fromCollider(h);

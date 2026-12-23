@@ -62,7 +62,7 @@ export interface SessionDeps {
   play(): void;
   /** Drops whatever the player carries. */
   dropHeld(): void;
-  /** Rebuilds what the state's bins and upgrades show in the world (bins, shelter, pads, billboard...). */
+  /** Rebuilds what the state's bins and upgrades show in the world (bins, pads, billboard...). */
   syncWorld(): void;
 }
 
@@ -387,7 +387,7 @@ export class Session {
     s.ledger.clients.total++;
   }
 
-  /** Office computer: clients, sales and closing. Time is paused while it is open. */
+  /** Office computer: clients, sales and closing. The day goes on behind it. */
   openOffice(): void {
     if (this.state.phase !== 'work') return;
     const cmd = this.d.commands;
@@ -419,8 +419,10 @@ export class Session {
 
   /** Redraws the office or robot window after an action done in it. */
   refreshScreen(): void {
-    if (this.d.screens.current === 'robot') this.openRobot();
-    else if (this.d.screens.current === 'office') this.openOffice();
+    const open = this.d.screens.current;
+    if (open === 'robot') this.openRobot();
+    else if (open === 'office') this.openOffice();
+    else if (open === 'shop' && this.state.phase === 'work') this.openShop();
   }
 
   /**

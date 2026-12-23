@@ -165,7 +165,7 @@ export class Progression {
     else if (!e.correct) text += ` — ${e.containerId === LANDFILL_ID ? fr.popup.lost : fr.popup.wrongBin}`;
     else if (hand.own && e.material !== 'waste') text += fr.popup.value(fr.eur(e.kg * currentPrice(state.market, e.material)));
     if (hand.own && e.correct) {
-      const r = rewardHandSort(state, { material: e.material, kg: e.kg, combo: hand.combo, throwM: hand.throwM, sheltered: this.sheltered() });
+      const r = rewardHandSort(state, { material: e.material, kg: e.kg, combo: hand.combo, throwM: hand.throwM });
       if (r.longThrow) text += fr.sort.longThrow(hand.throwM);
       this.d.hudBar.xpGain(r.xp);
       if (r.comboEur > 0) {
@@ -180,13 +180,6 @@ export class Progression {
     popups.spawn(e.position, text, kind, hand.own);
     if (hand.own) reticle.hit(e.correct, hand.combo);
     if (e.containerId !== LANDFILL_ID) this.d.pulseBin(e.containerId);
-  }
-
-  private sheltered(): boolean {
-    const s = this.d.state.shelter, p = this.d.player.position;
-    if (!s) return false;
-    const turned = s.rot % 2 === 1, w = WORLD.shelter.w / 2, d = WORLD.shelter.d / 2;
-    return Math.abs(p.x - s.x) <= (turned ? d : w) && Math.abs(p.z - s.z) <= (turned ? w : d);
   }
 
   /** The find held or aimed at, if any. */

@@ -9,6 +9,7 @@ export const fr = {
   ...frClients,
   gameTitle: 'Centre de recyclage',
   clickToPlay: 'Cliquer pour reprendre',
+  freePointer: 'Cliquez pour reprendre les commandes',
   paused: 'Pause',
   sound: {
     volume: 'Volume',
@@ -27,7 +28,7 @@ export const fr = {
     ['R', 'Sortir / ranger le grand balai (clic gauche maintenu : balai au sol, pour pousser)'],
     ['E', 'Agir : ordinateur, machine, robot, client à l\'entrée'],
     ['T', 'Interphone : répondre au client de l\'entrée (une fois acheté)'],
-    ['F', 'Déplacer une benne, le préau ou une machine (en la regardant)'],
+    ['F', 'Déplacer une benne ou une machine (en la regardant)'],
     ['1 – 7', 'Sortir une machine ou un robot de l\'inventaire pour le poser'],
     ['G', 'En posant une machine : l\'inverser'],
     ['X', 'Ranger la machine visée dans l\'inventaire'],
@@ -324,7 +325,6 @@ export const fr = {
       dropoffs: 'Location de bennes de chantier',
       demolition: 'Gravats de démolition',
       cables: 'Câbles et électrique',
-      shelter: 'Préau',
       intercom: 'Interphone',
       agent: 'Robot d\'accueil',
       pad: 'Emplacement de dépose P3',
@@ -344,7 +344,6 @@ export const fr = {
       cables: 'Des lots de câbles et de tuyaux riches en cuivre, et des livraisons de câbles à commander. +1 client par jour.',
       intercom: 'Répondre au client de l\'entrée de n\'importe où (touche T).',
       agent: 'Un robot tient l\'accueil : il fait entrer les clients et facture les menteurs. Parlez au client avant lui pour garder la main, et les pourboires.',
-      shelter: 'Un toit sur 4 poteaux au-dessus d\'une zone de tri (déplaçable avec F). Trier depuis son abri donne 25 % d\'expérience en plus.',
       pad: 'Un 3e porte-benne peut déposer sa benne en même temps.',
       dock2: 'Une deuxième zone de déchargement, à l\'est de la cour : deux véhicules déchargent en même temps. Livrée avec une benne tout-venant ; le plateau de réception s\'y pose aussi. Les bennes qui gênent sont déplacées. +3 clients par jour.',
       collect: 'Un camion passe dès qu\'une benne est presque pleine et vend les bennes à moitié pleines ou plus, contre 10 % du prix. À suspendre quand vous voulez dans l\'onglet Ventes.',
@@ -360,7 +359,6 @@ export const fr = {
       dropoffs: '',
       demolition: '',
       cables: '',
-      shelter: '',
       intercom: 'les allers-retours à la barrière',
       agent: 'ouvrir la barrière à chaque client',
       pad: 'les porte-bennes qui attendent un emplacement',
@@ -527,7 +525,6 @@ export const fr = {
   },
   layout: {
     pick: 'F : déplacer la benne',
-    pickShelter: 'F : déplacer le préau',
     moving: 'Clic gauche : poser · Molette : tourner · Clic droit ou F : annuler',
   },
   toast: {

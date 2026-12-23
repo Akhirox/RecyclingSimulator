@@ -82,15 +82,6 @@ export const WORLD = {
     validColor: 0x5fd35a, invalidColor: 0xff5b4b,
   },
 
-  /**
-   * Shelter (GDD § 8.4, bought): a roof on 4 posts over a sorting area. Only the posts are solid; bins can stand
-   * under it. Size along local X (w) and Z (d).
-   */
-  shelter: {
-    w: 10, d: 8, height: 4.3, post: 0.3, roofThickness: 0.25,
-    postColor: 0x6e7378, roofColor: 0x8a929b,
-  },
-
   /** Billboard by the road (GDD § 8.4, bought), facing the yard. */
   billboard: {
     x: 8, z: 44, w: 7, h: 3.2, bottom: 2.6,

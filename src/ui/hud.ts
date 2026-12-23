@@ -20,6 +20,7 @@ export interface SoundControl {
 export class Hud {
   private readonly overlay: HTMLDivElement;
   private readonly crosshair: HTMLDivElement;
+  private readonly free: HTMLDivElement;
   private readonly volumeVal: HTMLSpanElement;
   private readonly slider: HTMLInputElement;
 
@@ -27,6 +28,11 @@ export class Hud {
     this.crosshair = document.createElement('div');
     this.crosshair.className = 'crosshair hidden';
     root.appendChild(this.crosshair);
+
+    this.free = document.createElement('div');
+    this.free.className = 'free-pointer hidden';
+    this.free.textContent = fr.freePointer;
+    root.appendChild(this.free);
 
     this.overlay = document.createElement('div');
     this.overlay.className = 'overlay interactive';
@@ -58,9 +64,10 @@ export class Hud {
     this.volumeVal.textContent = muted ? '—' : `${Math.round(volume * 100)} %`;
   }
 
-  /** The pause overlay shows when the pointer is free and no screen is open. */
-  update(playing: boolean, screenOpen: boolean): void {
-    this.overlay.classList.toggle('hidden', playing || screenOpen);
+  /** `playing`: the pointer drives the robot; `paused`: the game is stopped. Neither: it runs, waiting for the pointer. */
+  update(playing: boolean, paused: boolean, screenOpen: boolean): void {
+    this.overlay.classList.toggle('hidden', !paused || screenOpen);
     this.crosshair.classList.toggle('hidden', !playing);
+    this.free.classList.toggle('hidden', playing || paused || screenOpen);
   }
 }

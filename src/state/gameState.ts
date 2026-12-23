@@ -3,7 +3,7 @@ import { MATERIAL_IDS, type MaterialId } from '../data/materials';
 import { BIN_DEFS } from '../data/bins';
 import { WORLD } from '../data/world';
 import type { CategoryId, VehicleKind } from '../data/economy';
-import type { UpgradeId } from '../data/shop';
+import { SHOP, type UpgradeId } from '../data/shop';
 import type { MachineKind } from '../data/machines';
 import type { RobotFilter } from '../data/robots';
 import type { WeatherId } from '../data/look';
@@ -325,8 +325,6 @@ export interface GameState {
   recycling: RecyclingTally;
   /** Upgrades and expansions bought at the shop (GDD § 8.4): level per upgrade, 0 = not bought. */
   upgrades: Record<UpgradeId, number>;
-  /** The shelter, once bought. */
-  shelter: Placement | null;
   /** Sorting line pieces bought and placed (GDD § 8.5). */
   machines: MachineState[];
   /** Bought pieces not placed (or put away): how many of each kind. */
@@ -372,7 +370,7 @@ export const STATE_VERSION = 9;
 export function noUpgrades(): Record<UpgradeId, number> {
   return {
     ads: 0, pros: 0, dropoffs: 0, demolition: 0, cables: 0,
-    tablet: 0, binSize: 0, extraBin: 0, zone: 0, trolley: 0, shelter: 0, pad: 0, intercom: 0, agent: 0,
+    tablet: 0, binSize: 0, extraBin: 0, zone: 0, trolley: 0, pad: 0, intercom: 0, agent: 0,
     dock2: 0, collect: 0,
   };
 }
@@ -399,7 +397,6 @@ export function createInitialState(seed = Date.now() | 0): GameState {
     streak: 0,
     recycling: emptyTally(),
     upgrades: noUpgrades(),
-    shelter: null,
     machines: [],
     inventory: {},
     machineSeq: 0,
@@ -443,9 +440,9 @@ export function deserializeState(json: string): GameState {
     player: { ...base.player, ...data.player, stats: { ...base.player.stats, ...data.player?.stats } },
   } as GameState;
   // The checking gantry became the reception robot, which comes after the interphone.
-  const old = state.upgrades as Record<string, number>;
-  if (old.gantry > 0) state.upgrades.intercom = state.upgrades.agent = 1;
-  delete old.gantry;
+  const ups = state.upgrades as Record<string, number>;
+  if (ups.gantry > 0) state.upgrades.intercom = state.upgrades.agent = 1;
+  delete ups.gantry;
   // A save from before the guided first steps: that player already knows how to play.
   if (!data.player) state.player.tutorial = TUTORIAL.steps.length;
   // The level curve got steeper: the player keeps the level they reached.
@@ -455,5 +452,10 @@ export function deserializeState(json: string): GameState {
   }
   // No sales history in that save: a starter's figures, so that the first contracts are not trivial.
   if (!data.soldKg) for (const m of MATERIAL_IDS) state.soldKg[m] = CONTRACTS.deliver.startKgPerDay[m] * Math.max(0, state.day - 1);
+  // The shelter is gone from the game: its price is given back.
+  const old = data as { shelter?: unknown; upgrades?: Record<string, number> };
+  if (old.upgrades?.shelter) state.money += SHOP.shelterRefund;
+  delete (state as { shelter?: unknown }).shelter;
+  delete (state.upgrades as Record<string, number>).shelter;
   return state;
 }

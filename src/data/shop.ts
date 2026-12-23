@@ -7,7 +7,7 @@ import type { CategoryId, VehicleKind } from './economy';
 
 export type UpgradeId =
   | 'ads' | 'pros' | 'dropoffs' | 'demolition' | 'cables'
-  | 'tablet' | 'binSize' | 'extraBin' | 'zone' | 'trolley' | 'shelter' | 'pad' | 'intercom' | 'agent'
+  | 'tablet' | 'binSize' | 'extraBin' | 'zone' | 'trolley' | 'pad' | 'intercom' | 'agent'
   | 'dock2' | 'collect';
 
 export interface UpgradeDef {
@@ -38,13 +38,14 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'zone', group: 'gear', prices: [400] },
   { id: 'trolley', group: 'gear', prices: [300] },
   { id: 'pad', group: 'gear', prices: [700], requires: 'dropoffs' },
-  { id: 'shelter', group: 'gear', prices: [800] },
   { id: 'intercom', group: 'gear', prices: [350] },
   { id: 'agent', group: 'gear', prices: [900], requires: 'intercom' },
   { id: 'collect', group: 'gear', prices: [1200], requires: 'pros' },
 ];
 
 export const SHOP = {
+  /** Given back for the shelter, which the game no longer has (€). */
+  shelterRefund: 800,
   /** Bin capacity × (1 + this × level). */
   binSizeStep: 0.5,
   /** Unloading-zone saturation threshold (kg) with the bigger zone. */

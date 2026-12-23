@@ -4,7 +4,7 @@ import { ROBOT } from '../data/robots';
 import type { GameState, MachineState } from '../state/gameState';
 import { emptyMass } from '../state/gameState';
 // Circular with layout.ts and machines.ts, but only used inside functions.
-import { binFootprint, canPlaceBin, findFreeSpot, overlaps, shelterFootprint, type Rect } from './layout';
+import { binFootprint, canPlaceBin, findFreeSpot, overlaps, type Rect } from './layout';
 import { machineRects } from './machines';
 import { breakBlockRect } from './composites';
 
@@ -28,12 +28,11 @@ export function robotNoGo(state: GameState): Rect[] {
   return [...ROBOT.noGo, ...openDocks(state).slice(1).map((d) => d.noGo)];
 }
 
-/** What stands where the second dock would open and must be moved by the player: machines, the shelter. */
-export function dockBlockers(state: GameState): { machines: MachineState[]; shelter: boolean } {
-  const area = DOCKS[1].noBuild, sh = state.shelter;
+/** What stands where the second dock would open and must be moved by the player. */
+export function dockBlockers(state: GameState): { machines: MachineState[] } {
+  const area = DOCKS[1].noBuild;
   return {
     machines: state.machines.filter((m) => machineRects(m.kind, m.x, m.z, m.rot, m.mirror, true).some((r) => overlaps(r, area))),
-    shelter: !!sh && overlaps(shelterFootprint(sh.x, sh.z, sh.rot), area),
   };
 }
 

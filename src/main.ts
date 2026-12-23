@@ -25,7 +25,6 @@ import { OfficePc } from './entities/officePc';
 import { BinField } from './entities/bins';
 import { LayoutTool } from './player/layoutTool';
 import { DropContainers } from './entities/dropContainers';
-import { Shelter } from './entities/shelter';
 import { Billboard } from './entities/billboard';
 import { Broom } from './player/broom';
 import { Hands } from './player/hands';
@@ -54,7 +53,6 @@ import { addXp, levelInfo, playerPerks } from './systems/progress';
 import { pickWeighted } from './systems/rng';
 import { FINDS, type FindId } from './data/finds';
 import type { WeatherId } from './data/look';
-import { setShelterRoof } from './render/weather';
 import { createInitialState } from './state/gameState';
 import { LANDFILL_ID } from './systems/containers';
 import { drawLot } from './systems/lots';
@@ -83,7 +81,6 @@ async function bootstrap(): Promise<void> {
   const untangler = new Untangler(physics, items, carry.isHeld);
   const binField = new BinField(renderer.scene, physics, state);
   const containers = new ContainerSystem(renderer.scene, items, carry, state, events, binField);
-  const shelter = new Shelter(renderer.scene, physics);
   const billboard = new Billboard(renderer.scene);
   const docks = new DockMarkings(renderer.scene);
   const machineField = new MachineField(renderer.scene, physics);
@@ -102,7 +99,7 @@ async function bootstrap(): Promise<void> {
     for (const m of changed) conveyors.clearFootprint(m);
   };
   let hudBarRef: HudBar | null = null;
-  const layout = new LayoutTool(renderer.scene, physics, input, player, binField, shelter, machineField, state, commands, (toast) => {
+  const layout = new LayoutTool(renderer.scene, physics, input, player, binField, machineField, state, commands, (toast) => {
     syncMachines();
     if (toast) hudBarRef?.toast(toast);
   });
@@ -129,25 +126,25 @@ async function bootstrap(): Promise<void> {
   };
 
   let sound: Soundscape | null = null;
-  const play = () => { sound?.unlock(); input.requestLock(); };
+  /** Stopped by Échap (or by leaving the page). Windows of the working day do not stop the game. */
+  let paused = false;
+  const play = () => { sound?.unlock(); paused = false; input.capture(); };
+  const pause = () => { paused = true; input.stopCapture(); };
   const hud = new Hud(uiRoot, play, {
     get: () => sound?.engine.settings ?? { volume: 1, muted: false },
     setVolume: (v) => sound?.engine.setVolume(v),
   });
   const hudBar = new HudBar(uiRoot);
   hudBarRef = hudBar;
-  // Échap on the pause screen resumes (windows handle their own Échap).
+  // Échap: the browser frees the pointer, which pauses; again to resume. Windows handle their own Échap.
+  input.onLockChange((locked) => {
+    if (locked) paused = false;
+    else if (!screens.isOpen && state.phase === 'work') pause();
+  });
   window.addEventListener('keydown', (e) => {
     if (e.code !== 'Escape' || e.repeat || screens.isOpen || state.phase !== 'work' || !input.escapeCanResume) return;
-    const hint = document.querySelector('.overlay:not(.hidden) .resume-hint');
-    if (!hint) return;
-    sound?.unlock();
-    // If the browser refuses, the "click to resume" button flashes.
-    input.requestLock(() => {
-      hint.classList.remove('flash');
-      void (hint as HTMLElement).offsetWidth;
-      hint.classList.add('flash');
-    });
+    if (paused) play();
+    else pause();
   });
   const reticle = new Reticle(uiRoot);
   const popups = new Popups(uiRoot);
@@ -158,9 +155,7 @@ async function bootstrap(): Promise<void> {
   const syncWorld = () => {
     binField.syncFromState(state);
     containers.resync();
-    shelter.syncFromState(state);
     billboard.sync(state);
-    setShelterRoof(state.shelter);
     docks.sync(state);
     drops.syncPads(state);
     syncMachines();
@@ -249,7 +244,7 @@ async function bootstrap(): Promise<void> {
       if (m.kind === 'receiver') return fr.machines.pickReceiver(!!m.overflow);
       return fr.machines.pick(fr.machines.names[m.kind]);
     }
-    return layout.aimedIsShelter ? fr.layout.pickShelter : fr.layout.pick;
+    return fr.layout.pick;
   };
 
   /** Safety net: speed limits on loose items, and whatever fell through the world comes back to the yard. */
@@ -277,7 +272,10 @@ async function bootstrap(): Promise<void> {
   const broom = new Broom(physics, renderer.scene, player, input);
   const hands = new Hands(renderer.scene, renderer.camera, player);
   const gripTop = new THREE.Vector3(), gripLow = new THREE.Vector3();
-  const playing = () => input.isLocked && !screens.isOpen;
+  /** The player drives the robot. */
+  const playing = () => input.isLocked && !paused && !screens.isOpen;
+  /** The day goes on (also behind a window, or while the pointer comes back). */
+  const running = () => state.phase === 'work' && !paused && !screens.stopsGame;
   sound = new Soundscape({
     state, items, carry, player, broom, conveyors, traffic, robots, commands, camera: renderer.camera,
     onHeavyImpact: (p, k) => dust.spawn(p, k),
@@ -315,10 +313,11 @@ async function bootstrap(): Promise<void> {
   hudBar.onToast = () => sound?.toast();
   hud.refreshVolume();
   let screenWasOpen = false;
+  let liveT = 0;
   let wasCleared = false;
   const loop = new GameLoop({
     fixedUpdate(dt) {
-      if (!playing()) return;
+      if (!running()) return;
       player.fixedUpdate(dt);
       carry.fixedUpdate(dt);
       broom.fixedUpdate(dt);
@@ -337,7 +336,13 @@ async function bootstrap(): Promise<void> {
     },
     render(frameDt, alpha) {
       if (input.wasPressed('F3')) debug.toggle();
-      const isPlaying = playing();
+      const isPlaying = playing(), isRunning = running();
+      if (screens.isOpen) input.stopCapture();
+      // A window opened with something in hand: it is put down.
+      if (screens.isOpen && isRunning && carry.heldItem) commands.dispatch({ type: 'release', playerId: LOCAL_PLAYER_ID });
+      // Windows show the day going on.
+      liveT += frameDt;
+      if (isRunning && screens.isOpen && liveT > 1 && !screens.isBusy) { liveT = 0; session.refreshScreen(); }
       if (isPlaying) player.frameUpdate(frameDt);
       else player.frameUpdate(0);
       physics.syncMeshes();
@@ -349,17 +354,17 @@ async function bootstrap(): Promise<void> {
       }
       // Reception first: while its card is open, the digits are its own.
       traffic.viewer.copy(renderer.camera.position);
-      const deskPrompt = desk?.frameUpdate(frameDt, isPlaying && state.phase === 'work' && !layout.isActive, renderer.camera) ?? null;
+      const deskPrompt = desk?.frameUpdate(isRunning ? frameDt : 0, isPlaying && state.phase === 'work' && !layout.isActive, renderer.camera) ?? null;
       if (isPlaying && !broom.active) layout.frameUpdate(state.phase === 'work' && !carry.heldItem);
       else layout.cancel();
       if (isPlaying && !layout.isActive && !broom.active) carry.frameUpdate(renderer.camera, frameDt);
       else carry.aimed = null; // Nothing is aimed at with the broom out: no stale target.
       broom.frameUpdate(renderer.camera, frameDt);
-      if (isPlaying) {
+      if (isRunning) {
         const recs = state.machines.filter((m) => m.kind === 'receiver');
         machineField.frameUpdate(frameDt, recs.length === 0 || recs.some((r) => conveyors.floorRunning(r.id)), recs.some((r) => r.overflow));
       }
-      robots.frameUpdate(isPlaying ? frameDt : 0);
+      robots.frameUpdate(isRunning ? frameDt : 0);
       hands.update({
         held: carry.heldItem,
         broom: broom.grips(gripTop, gripLow) ? { top: gripTop, low: gripLow } : null,
@@ -386,13 +391,13 @@ async function bootstrap(): Promise<void> {
           else hudBar.toast(fr.sort.scanWait);
         }
       }
-      marks.frameUpdate(isPlaying ? frameDt : 0, isPlaying ? progress?.tutorialTarget() ?? null : null);
+      marks.frameUpdate(isRunning ? frameDt : 0, isPlaying ? progress?.tutorialTarget() ?? null : null);
       pc.update(state, frameDt);
       drops.update(state, carry.isHeld, frameDt);
 
       containers.frameUpdate();
       popups.update(renderer.camera, frameDt);
-      dust.update(isPlaying ? frameDt : 0);
+      dust.update(isRunning ? frameDt : 0);
       binField.frameUpdate(frameDt);
       // Sound: M mutes; windows open and close; the day's goal gets its stamp.
       if (input.wasPressed('KeyM') && sound) {
@@ -406,9 +411,9 @@ async function bootstrap(): Promise<void> {
       const cleared = state.phase === 'work' && state.ledger.clearedAtMin !== null;
       if (cleared && !wasCleared) hudBar.banner(fr.goal.bannerTitle, fr.goal.bannerSub);
       wasCleared = cleared;
-      sound?.frameUpdate(frameDt, isPlaying);
-      hud.update(input.isLocked, screens.isOpen);
-      hudBar.setVisible(state.phase === 'work' && !screens.isOpen);
+      sound?.frameUpdate(frameDt, isRunning);
+      hud.update(isPlaying, paused || state.phase !== 'work', screens.isOpen);
+      hudBar.setVisible(state.phase === 'work' && !paused && !screens.isOpen);
       hudBar.update(state, zoneKg(), wasteKg());
       hudBar.updateProgress(state, run.current, run.comboLeft);
       hudBar.updateHelp(state, isPlaying ? frameDt : 0, () => (isPlaying ? takeTip(state, {
@@ -448,7 +453,7 @@ async function bootstrap(): Promise<void> {
 
   if (import.meta.env.DEV) {
     (window as unknown as { __game: unknown }).__game = {
-      state, physics, player, input, renderer, items, carry, broom, hands, machineField, conveyors, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, shelter, billboard, sound, dust, hudBar, robots, progress, run, marks, showcase, untangler, breakage, dev, desk,
+      state, physics, player, input, renderer, items, carry, broom, hands, machineField, conveyors, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, billboard, sound, dust, hudBar, robots, progress, run, marks, showcase, untangler, breakage, dev, desk,
     };
   }
 }

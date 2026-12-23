@@ -17,7 +17,6 @@ export type Command =
   | { type: 'rotateHeld'; playerId: number; steps: number }
   | { type: 'sellBin'; playerId: number; binId: string }
   | { type: 'moveBin'; playerId: number; binId: string; x: number; z: number; rot: number }
-  | { type: 'moveShelter'; playerId: number; x: number; z: number; rot: number }
   | { type: 'buyUpgrade'; playerId: number; upgrade: UpgradeId; material?: MaterialId }
   | { type: 'buyMachine'; playerId: number; kind: MachineKind }
   | { type: 'moveMachine'; playerId: number; machineId: string; x: number; z: number; rot: number; mirror: boolean }

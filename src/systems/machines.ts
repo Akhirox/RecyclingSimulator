@@ -5,7 +5,7 @@ import { WORLD } from '../data/world';
 import type { MaterialId } from '../data/materials';
 import type { ItemDef } from '../data/items';
 import type { GameState, MachineState } from '../state/gameState';
-import { binFootprint, overlaps, shelterPosts, type Rect } from './layout';
+import { binFootprint, overlaps, type Rect } from './layout';
 import { noBuildAreas, openDocks } from './docks';
 import { newProfile, robotToSell, robotUpkeep, takeFromPool, upgradeRefund } from './team';
 
@@ -160,7 +160,7 @@ export function machineFootprints(state: GameState, exceptId?: string, withOverh
 }
 
 /**
- * Inside the yard, off the reserved areas, not on a bin, another machine or a shelter post. A chute's overhang may
+ * Inside the yard, off the reserved areas, not on a bin or another machine. A chute's overhang may
  * be above a bin, not above another machine.
  */
 export function canPlaceMachine(state: GameState, id: string, kind: MachineKind, x: number, z: number, rot: number, mirror: boolean): boolean {
@@ -179,8 +179,6 @@ export function canPlaceMachine(state: GameState, id: string, kind: MachineKind,
   if (reach.some((a) => noBuild.some((r) => overlaps(a, r)))) return false;
   const bins = state.bins.map((b) => binFootprint(b.x, b.z, b.rot));
   if (fs.some((a) => bins.some((b) => overlaps(a, b)))) return false;
-  const sh = state.shelter;
-  if (sh && shelterPosts(sh.x, sh.z, sh.rot).some((p) => reach.some((a) => overlaps(a, p)))) return false;
   const others = machineFootprints(state, id, true);
   return reach.every((a) => others.every((o) => !overlaps(a, o)));
 }
