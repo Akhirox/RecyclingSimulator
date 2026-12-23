@@ -216,7 +216,7 @@ export class CarrySystem {
       const c = body.collider(i);
       // Neighbours first, then the contacts: no call back into the physics from inside its own callback.
       const near: RAPIER.Collider[] = [];
-      world.contactPairsWith(c, (o) => near.push(o));
+      world.contactPairsWith(c, (o: RAPIER.Collider | null) => { if (o) near.push(o); });
       for (const o of near) {
         const it = this.items.fromCollider(o.handle);
         const other = o.parent();

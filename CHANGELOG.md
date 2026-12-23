@@ -27,6 +27,7 @@
 - **Corrigé** : bandeau de niveau coupé ; objets encastrés l'un dans l'autre, qui se séparent maintenant seuls ; sauts de caméra dus aux pics de la souris, filtrés (compteur dans F3).
 - **Sons** : pas du robot, bips de recul, chocs et robots adoucis et moins fréquents.
 - **Interface** : le cadre de niveau ne recouvre plus les jauges quand il y a deux quais.
+- **Corrigé** : le jeu pouvait se figer quand un robot, une machine ou une benne retirait un objet touchant celui qu'on porte.
 
 ### Décisions (pesée et réputation)
 - L'excuse d'un menteur ne tient jamais debout et celle d'un honnête toujours : le joueur peut avoir raison à chaque fois.

@@ -68,7 +68,8 @@ export class Untangler {
     const near = new Set<Item>();
     for (let i = 0; i < it.body.numColliders(); i++) {
       const found: RAPIER.Collider[] = [];
-      world.contactPairsWith(it.body.collider(i), (o) => found.push(o));
+      // Rapier keeps a pair until the next step: the other one may have been removed since (null, whatever its types say).
+      world.contactPairsWith(it.body.collider(i), (o: RAPIER.Collider | null) => { if (o) found.push(o); });
       for (const o of found) {
         const other = this.items.fromCollider(o.handle);
         if (other && other !== it) near.add(other);
