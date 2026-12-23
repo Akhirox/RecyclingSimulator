@@ -18,7 +18,8 @@ import { LANDFILL_ID } from '../systems/containers';
 import { realSecondsLeft } from '../systems/day';
 import { machineFrame, toWorld } from '../systems/machines';
 import { AudioEngine, type Vec3 } from './engine';
-import { Voices, type Loop } from './voices';
+import { Voices, type DecorSound, type Loop } from './voices';
+import { RADIO } from '../data/audio';
 
 export interface SoundscapeDeps {
   state: GameState;
@@ -81,7 +82,16 @@ export class Soundscape {
         case 'buyMachine':
         case 'buyRobot':
         case 'placeOrder':
+        case 'buyDecor':
+        case 'buyLandmark':
           return () => (d.state.money < before ? this.v.buy() : this.v.denied());
+        case 'sellDecor':
+          return () => this.v.cash();
+        case 'placeDecor':
+        case 'moveDecor':
+          return () => this.v.decor('down', { x: cmd.x, y: 0.3, z: cmd.z });
+        case 'storeDecor':
+          return () => this.v.machineUp();
         case 'placeMachine':
         case 'moveMachine':
         case 'moveBin':
@@ -209,6 +219,7 @@ export class Soundscape {
     this.machines(world);
     this.trafficSounds(dt, world);
     this.robotSounds(world);
+    this.decorSounds(dt, world);
     this.day(playing);
     if (playing) this.birds(dt);
   }
@@ -314,7 +325,7 @@ export class Soundscape {
       seen.add(s.id);
       let vs = this.vehicles.get(s.id);
       if (!vs) {
-        vs = { engine: this.v.engineLoop({ x: s.x, y: 0.8, z: s.z }), hyd: null, beepT: 0 };
+        vs = { engine: VEHICLE_SOUND.silent.includes(s.kind) ? null : this.v.engineLoop({ x: s.x, y: 0.8, z: s.z }), hyd: null, beepT: 0 };
         this.vehicles.set(s.id, vs);
       }
       const pos = { x: s.x, y: 0.8, z: s.z };
@@ -323,7 +334,7 @@ export class Soundscape {
       vs.engine?.set('hz', VEHICLE_SOUND.idleHz + sp * VEHICLE_SOUND.hzPerMps);
       vs.engine?.set('load', Math.min(1, sp / 5 + (s.hydraulics ? 0.4 : 0)));
       vs.engine?.level((s.idle && sp < 0.1 ? 0.45 : 0.8) * world, 0.25);
-      if (s.hydraulics && !vs.hyd) vs.hyd = this.v.hydraulicLoop(pos);
+      if (s.hydraulics && !vs.hyd && !VEHICLE_SOUND.silent.includes(s.kind)) vs.hyd = this.v.hydraulicLoop(pos);
       vs.hyd?.at(pos);
       vs.hyd?.level(s.hydraulics ? world : 0, 0.15);
       if (world && s.v < -0.15 && VEHICLE_SOUND.beeper.includes(s.kind)) {
@@ -360,6 +371,44 @@ export class Soundscape {
     }
     for (const m of this.d.robots.armMoves.splice(0)) if (world) this.v.servo(m, m.up);
     for (const c of this.d.robots.chirps.splice(0)) if (world) this.v.chirp(c, c.kind);
+  }
+
+  /** A decoration answers. */
+  decor(k: DecorSound, pos: Vec3): void {
+    this.v.decor(k, pos);
+  }
+
+  private water: Loop | null = null;
+  private radioT = 0;
+  private radioStep = 0;
+
+  /** The nearest fountain and radio; the arcade machine while somebody plays. */
+  private decorSounds(dt: number, world: number): void {
+    const near = (kind: 'fountain' | 'radio') => this.d.state.decor.placed.filter((p) => p.kind === kind && p.on)
+      .sort((a, b) => (a.x - _pos.x) ** 2 + (a.z - _pos.z) ** 2 - (b.x - _pos.x) ** 2 - (b.z - _pos.z) ** 2)[0];
+    const f = near('fountain');
+    if (f) {
+      this.water ??= this.v.waterLoop({ x: f.x, y: 0.8, z: f.z });
+      this.water?.at({ x: f.x, y: 0.8, z: f.z });
+      this.water?.level(world, 0.3);
+    } else if (this.water) {
+      this.water.stop();
+      this.water = null;
+    }
+    const r = near('radio');
+    if (!r || !world || Math.hypot(r.x - _pos.x, r.z - _pos.z) > RADIO.heardM) return;
+    this.radioT -= dt;
+    if (this.radioT > 0) return;
+    // An endless easy tune: four chords, a bass, a wandering melody that rests every other bar.
+    const n = this.radioStep++, step = n % 8, bar = Math.floor(n / 8), chord = RADIO.chords[bar % RADIO.chords.length], at = { x: r.x, y: 0.9, z: r.z };
+    this.radioT += RADIO.stepS * (step % 2 ? 0.86 : 1.14);
+    if (this.radioT < 0) this.radioT = 0;
+    const hz = (semi: number) => 220 * 2 ** (semi / 12);
+    if (step % 2 === 1) this.v.radioNote(0, 0.05, 'hat', at);
+    if (step === 0 || step === 5) this.v.radioNote(hz(chord[0]), 0.5, 'bass', at);
+    if (step === 0 || step === 3) for (const c of chord) this.v.radioNote(hz(c + 12), step ? 0.5 : 0.9, 'chord', at);
+    const m = RADIO.melody[(n + Math.floor(bar / 8) * 5) % RADIO.melody.length];
+    if (bar % 4 !== 3 && m !== null) this.v.radioNote(hz(m + 12), 0.42, 'lead', at);
   }
 
   private day(playing: boolean): void {

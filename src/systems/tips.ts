@@ -33,6 +33,7 @@ export function tipDue(state: GameState, id: TipId, c: TipContext): boolean {
     case 'dropoff': return state.dropoffs.some((d) => d.status === 'onPad');
     case 'machine': return stockTotal(state) > 0;
     case 'robot': return state.team.robots.length > 0;
+    case 'decor': return Object.values(state.decor.stock).some((n) => (n ?? 0) > 0);
     case 'impact': return state.impact >= TIPS.impact;
     case 'closing': return realSecondsLeft(state) <= TIPS.closingS && c.wasteKg > 0;
     case 'contracts': return state.contracts.offers.length > 0;

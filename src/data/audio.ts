@@ -58,7 +58,9 @@ export const VEHICLE_SOUND = {
   hzPerMps: 9,
   beepEveryS: 0.9,
   /** Vehicles with a reverse beeper (pros' vehicles). */
-  beeper: ['van', 'dumpTruck', 'hookTruck'] as string[],
+  beeper: ['van', 'dumpTruck', 'hookTruck', 'flatbed'] as string[],
+  /** No engine, no pump. */
+  silent: ['cargoTrike'] as string[],
 };
 
 export type ImpactSound =
@@ -102,6 +104,29 @@ export const ITEM_SOUND: Record<ItemId, ImpactSound> = {
   cardboardBox: 'cardboard',
   rubbleBag: 'rubble',
   washingMachine: 'metalHollow',
+  shoppingTrolley: 'metalPipe',
+  gasBottle: 'metalHollow',
+  wheelbarrow: 'metalSheet',
+  bathtub: 'metalSolid',
+  tinCan: 'cans',
+  satelliteDish: 'metalSheet',
+  roadSign: 'metalSheet',
+  keg: 'metalHollow',
+  coffeePot: 'cans',
+  ventDuct: 'metalSheet',
+  copperCauldron: 'metalHollow',
+  tapSet: 'metalPipe',
+  heatCoil: 'wire',
+  suitcase: 'cardboard',
+  gardenGnome: 'rubble',
+  skateboard: 'wood',
+  teddyBear: 'soft',
+  toilet: 'rubble',
+  parasol: 'wood',
+  guitar: 'wood',
+  microwave: 'metalSheet',
+  miniFridge: 'metalHollow',
+  bicycle: 'metalPipe',
   crtTv: 'plastic',
   officeChair: 'plastic',
   glazedWindow: 'wood',
@@ -136,4 +161,12 @@ export const CHIRPS: Record<Chirp, [number, number, number][]> = {
   level: [[620, 640, 0.08], [780, 800, 0.08], [930, 950, 0.08], [1240, 1260, 0.2]],
   sad: [[560, 480, 0.14], [430, 330, 0.2]],
   sleep: [[620, 420, 0.2], [420, 300, 0.28]],
+};
+
+/** The site radio's tune: chords (semitones from A3), one bar each, and the melody (one note per step, null: rest). */
+export const RADIO = {
+  stepS: 0.3,
+  heardM: 32,
+  chords: [[-4, 0, 3, 7], [-7, -4, 0, 3], [1, 5, 8, 12], [-2, 2, 5, 8]],
+  melody: [15, null, 12, 10, null, 8, 10, null, 12, null, null, 8, 5, null, 3, null, 8, 10, 12, null, 17, null, 15, 12, null, 10, null, 8, null, null, null, null] as (number | null)[],
 };

@@ -4,8 +4,11 @@ import { MATERIALS } from '../data/materials';
 import { SCENERY } from '../data/scenery';
 import { WORLD } from '../data/world';
 import { fr } from '../i18n/fr';
+import { findsCorner } from './findsCorner';
+import { sceneryDetails } from './sceneryDetails';
 import { Kit, drawRecycleMark, paintedMaterial } from '../render/kit';
 import { windUniforms, type PlantSpot } from '../render/vegetation';
+import { surface } from '../render/textures';
 import type { YardLights } from './yardLights';
 
 /** Details that make the place lived in: entrance gate, fence posters, office equipment, the staff's corner. */
@@ -14,8 +17,11 @@ type Solid = (x: number, y: number, z: number, w: number, h: number, d: number) 
 const STEEL = 0x8b939a, DARK = 0x3a4046, BLUE = 0x2f6f9a, AMBER = 0xf0a52e;
 const FONT = 'Bahnschrift, "Arial Narrow", system-ui, sans-serif';
 
+/** The board over the entry gate: the centre's name can be changed (GDD § 8.9). */
+export const gateSign: { draw(name: string): void } = { draw: () => undefined };
+
 export interface Dressing {
-  bushes: PlantSpot[];
+  bushes: PlantSpot[]; sprigs: PlantSpot[];
   flowers: PlantSpot[];
 }
 
@@ -25,11 +31,13 @@ export function dressYard(root: THREE.Object3D, physics: PhysicsWorld, lights: Y
     physics.world.createCollider(R.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(x, y, z).setFriction(0.8));
   };
   const kit = new Kit();
-  const out: Dressing = { bushes: [], flowers: [] };
+  const out: Dressing = { bushes: [], sprigs: [], flowers: [] };
   entrance(kit, lights, out);
   posters(kit);
   office(kit, solid, lights, out);
+  findsCorner(kit, solid, lights, out);
   staffCorner(root, kit, solid, out);
+  sceneryDetails(kit, solid, out);
   lamps(kit, lights);
   kit.build(root, true);
   return out;
@@ -59,7 +67,9 @@ function entrance(kit: Kit, lights: YardLights, out: Dressing): void {
   shape.lineTo(bw / 2, 0);
   shape.lineTo(bw / 2, bh);
   shape.quadraticCurveTo(0, bh + rise * 2, -bw / 2, bh);
-  const mat = paintedMaterial(1024, 200, (ctx) => {
+  let board!: CanvasRenderingContext2D;
+  const paintBoard = (name: string) => {
+    const ctx = board;
     ctx.fillStyle = '#2f6f9a';
     ctx.fillRect(0, 0, 1024, 200);
     ctx.fillStyle = '#f0a52e';
@@ -70,8 +80,10 @@ function entrance(kit: Kit, lights: YardLights, out: Dressing): void {
     ctx.font = `800 84px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(fr.site.name, 512, 116, 640);
-  });
+    ctx.fillText(name, 512, 116, 640);
+  };
+  const mat = paintedMaterial(1024, 200, (ctx) => { board = ctx; paintBoard(fr.site.name); });
+  gateSign.draw = (name) => { paintBoard(name); mat.map!.needsUpdate = true; };
   for (const f of [1, -1]) {
     const geo = new THREE.ShapeGeometry(shape, 14);
     const pos = geo.attributes.position as THREE.BufferAttribute, uv = geo.attributes.uv as THREE.BufferAttribute;
@@ -182,7 +194,7 @@ function posters(kit: Kit): void {
 
 function office(kit: Kit, solid: Solid, lights: YardLights, out: Dressing): void {
   const o = WORLD.office, s = SCENERY.office;
-  const z0 = o.z - o.d / 2, x0 = o.x - o.w / 2;
+  const z0 = o.z - o.d / 2;
   // Solar panels on both slopes of the roof.
   const slope = Math.atan2(o.roof.rise, o.w / 2);
   for (const sgn of [-1, 1]) {
@@ -197,8 +209,9 @@ function office(kit: Kit, solid: Solid, lights: YardLights, out: Dressing): void
     });
   }
   // Air conditioner, aerial, gutters, meter box.
-  kit.box('paint', 0xe6e6e0, x0 - 0.2, 1.9, o.z + 0.9, 0.38, 0.65, 0.95);
-  kit.cyl('paint', DARK, x0 - 0.4, 1.9, o.z + 0.9, 0.24, 0.24, 0.02, 16, 0, 0, Math.PI / 2);
+  const zb = o.z + o.d / 2;
+  kit.box('paint', 0xe6e6e0, o.x + 1.6, 1.9, zb + 0.2, 0.95, 0.65, 0.38);
+  kit.cyl('paint', DARK, o.x + 1.6, 1.9, zb + 0.4, 0.24, 0.24, 0.02, 16, Math.PI / 2);
   kit.cyl('paint', STEEL, o.x + 0.4, o.height + o.roof.rise + 0.9, o.z + 1.6, 0.025, 0.02, 1.8, 6);
   for (const [y, w] of [[1.7, 0.7], [1.45, 0.5], [1.2, 0.9]]) kit.box('paint', STEEL, o.x + 0.4, o.height + o.roof.rise + y - 0.05, o.z + 1.6, w, 0.03, 0.03);
   for (const sgn of [-1, 1]) {
@@ -213,7 +226,11 @@ function office(kit: Kit, solid: Solid, lights: YardLights, out: Dressing): void
   lights.halo(lx, 1.92, z0 - 0.2, 0.75);
   lights.pool(lx, z0 - 1.1, 2.6);
   const wx = o.x + o.window.offsetX, wy = o.window.bottom + o.window.height + 0.28;
-  for (let i = 0; i < 8; i++) kit.box('fabric', i % 2 ? 0xf4efe2 : 0xd2573a, wx + (i - 3.5) * 0.32, wy, z0 - 0.38, 0.32, 0.04, 0.8, 0, 0.42);
+  for (let i = 0; i < 8; i++) {
+    if (i % 2) kit.box('fabric', 0xf4efe2, wx + (i - 3.5) * 0.32, wy, z0 - 0.38, 0.32, 0.04, 0.8, 0, 0.42);
+    // Its own material: the office's colors can be changed (entities/siteThemes).
+    else kit.geo(surface('fabric', { color: 0xd2573a }), 0xffffff, new THREE.BoxGeometry(0.32, 0.04, 0.8), new THREE.Matrix4().makeRotationX(0.42).setPosition(wx + (i - 3.5) * 0.32, wy, z0 - 0.38), false);
+  }
 
   // Planters in front, drinks machine and bench beside.
   for (const p of s.planters) {

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { ItemManager } from './items';
 import type { ItemId } from '../data/items';
 import type { VehicleKind } from '../data/economy';
+import { SCENERY } from '../data/scenery';
 import { VEHICLE_LOOK } from '../data/vehicles';
 import { WORLD } from '../data/world';
 import { buildVehicle, buildContainerMesh, type VehicleModel } from './vehicleModels';
@@ -90,10 +91,10 @@ export class Traffic {
 
   constructor(private readonly scene: THREE.Scene, private readonly items: ItemManager) {}
 
-  /** A new client shows up at the far end of the road and joins the queue. */
-  arrive(id: string, kind: VehicleKind, aboard?: number): void {
+  /** A new client shows up at the far end of the road and joins the queue. `onShow`: what is seen on an open vehicle. */
+  arrive(id: string, kind: VehicleKind, aboard?: number, onShow?: ItemId[]): void {
     const t = WORLD.traffic;
-    const model = buildVehicle(kind, aboard === undefined ? 'any' : aboard > 1 ? 'two' : 'alone');
+    const model = buildVehicle(kind, aboard === undefined ? 'any' : aboard > 1 ? 'two' : 'alone', onShow);
     // Behind the last one, if several come at once.
     const last = this.queue.length > 0 ? this.vehicles.get(this.queue[this.queue.length - 1])!.model.root.position.x : -Infinity;
     model.root.position.set(Math.max(t.spawnX, last + t.queueSpacing), 0, t.inLaneZ);
@@ -253,6 +254,15 @@ export class Traffic {
   /** The collection truck (GDD § 8.8) comes in, stops on the weighbridge (`onCollect`) and leaves. One at a time. */
   collect(id: string, onCollect: () => void): void {
     if (!this.collecting) this.callers.push({ id, pad: null, onCollect });
+  }
+
+  /** A vehicle is on the public road's far lane, before the entrance: passing cars hold (sceneryTraffic). */
+  get farLaneBusy(): boolean {
+    for (const v of this.vehicles.values()) {
+      const p = v.model.root.position;
+      if (p.z > SCENERY.passing.z - 2.6 && p.x > SCENERY.passing.holdX) return true;
+    }
+    return false;
   }
 
   /** A collection truck is on its way or on the site. */

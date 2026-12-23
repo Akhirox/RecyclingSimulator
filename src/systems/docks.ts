@@ -6,6 +6,7 @@ import { emptyMass } from '../state/gameState';
 // Circular with layout.ts and machines.ts, but only used inside functions.
 import { binFootprint, canPlaceBin, findFreeSpot, overlaps, type Rect } from './layout';
 import { machineRects } from './machines';
+import { clearDecor } from './decor';
 
 /** Unloading docks (GDD § 8.8): which are open, what they reserve in the yard. Pure. */
 
@@ -41,6 +42,7 @@ export function dockBlockers(state: GameState): { machines: MachineState[] } {
  */
 export function openSecondDock(state: GameState): boolean {
   const area = DOCKS[1].noBuild;
+  clearDecor(state, [area]);
   for (const b of state.bins) {
     if (!overlaps(binFootprint(b.x, b.z, b.rot), area)) continue;
     const spot = findFreeSpot((x, z) => canPlaceBin(state, b.id, x, z, b.rot), b);

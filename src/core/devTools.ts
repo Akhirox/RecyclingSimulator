@@ -16,6 +16,7 @@ import { WORLD } from '../data/world';
 import { dropPile } from '../entities/spawn';
 import { buyMachine } from '../systems/machines';
 import { buyRobot } from '../systems/team';
+import { buildDecorYard, giveAllDecor } from '../systems/decor';
 import { buildDemoLine } from '../systems/demoLine';
 import { buyUpgrade, EXTRA_BIN_MATERIALS } from '../systems/shop';
 import { refreshBoost } from '../systems/dayEvents';
@@ -110,6 +111,8 @@ export class DevTools {
       case 'machines': for (const k of MACHINE_ORDER) buyMachine(state, k); break;
       case 'robots': for (let i = 0; i < 3; i++) buyRobot(state); this.d.syncWorld(); break;
       case 'demo': buildDemoLine(state); this.d.syncWorld(); break;
+      case 'decor': giveAllDecor(state); this.d.syncWorld(); break;
+      case 'decorYard': buildDecorYard(state); this.d.syncWorld(); break;
       case 'level': { const l = levelInfo(state.player.xp); addXp(state, l.need - l.into); break; }
       case 'modules': for (const s of SKILLS) state.player.skills[s.id] = s.maxLevel; this.d.syncWorld(); break;
       case 'tutorial': state.player.tutorial = 0; break;

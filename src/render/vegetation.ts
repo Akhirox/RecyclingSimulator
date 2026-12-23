@@ -360,6 +360,13 @@ export function addBushes(root: THREE.Object3D, spots: PlantSpot[], seed: number
   instances(root, geo, leafMaterial(), spots.map((s) => ({ ...s, yaw: s.yaw ?? rnd() * 6.28 })), LEAF_COLORS.bush, rnd, castShadow);
 }
 
+/** Instanced sprigs: one clump of leaves about 1 m wide at scale 1, for climbers and pots. A quarter of a bush's triangles. */
+export function addSprigs(root: THREE.Object3D, spots: PlantSpot[], seed: number): void {
+  if (!spots.length) return;
+  const rnd = seeded(seed);
+  instances(root, canopy(rnd, [{ x: 0, y: 0.42, z: 0, r: 0.45, sy: 0.9 }], 6, 0.5), leafMaterial(), spots.map((s) => ({ ...s, yaw: s.yaw ?? rnd() * 6.28 })), LEAF_COLORS.bush, rnd, false);
+}
+
 /** Grass tufts: a few bent blades, dark at the foot. */
 export function addTufts(root: THREE.Object3D, spots: PlantSpot[], seed: number): void {
   if (!spots.length) return;

@@ -11,7 +11,7 @@ import type { WeighbridgeDisplay } from '../entities/weighbridge';
 import type { Soundscape } from '../audio/soundscape';
 import { ReceptionView, type CardData } from '../ui/receptionView';
 import type { HudBar } from '../ui/hudBar';
-import { fr } from '../i18n/fr';
+import { fr, loadName } from '../i18n/fr';
 import { LOCAL_PLAYER_ID, type CommandBus } from './commands';
 import type { Input } from './input';
 
@@ -234,7 +234,7 @@ export class ReceptionDesk {
       if (!g.asked) answers.push({ key: '4', label: A.ask, kind: '' });
     }
     return {
-      name: this.name(p), sub: `${fr.vehicles[r.vehicle]} · ${fr.categories[r.category]} · ${fr.clients.personas[p.persona]}`,
+      name: this.name(p), sub: `${fr.vehicles[r.vehicle]} · ${loadName(r)} · ${fr.clients.personas[p.persona]}`,
       intercom: this.talk!.intercom, lines: this.said, facts, docks, answers,
     };
   }

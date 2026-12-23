@@ -26,6 +26,9 @@ export const PERSONA_WEIGHTS: Record<VehicleKind, Partial<Record<PersonaId, numb
   car: { chatty: 4, regular: 4, shy: 3, rushed: 3, grumpy: 2 },
   carTrailer: { chatty: 3, regular: 4, shy: 2, rushed: 2, grumpy: 3, craftsman: 1 },
   van: { craftsman: 6, rushed: 3, regular: 2, chatty: 1 },
+  pickup: { craftsman: 4, regular: 3, grumpy: 2, chatty: 2, shy: 1 },
+  flatbed: { craftsman: 6, rushed: 2, regular: 3 },
+  cargoTrike: { chatty: 5, regular: 3, shy: 2 },
   dumpTruck: { craftsman: 6, grumpy: 3, regular: 2 },
   hookTruck: { craftsman: 5, regular: 3, rushed: 2 },
 };

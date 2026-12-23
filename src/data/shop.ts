@@ -27,7 +27,7 @@ export interface UpgradeDef {
 
 export const UPGRADES: UpgradeDef[] = [
   { id: 'ads', group: 'growth', prices: [300, 650, 1100], clients: 2 },
-  { id: 'pros', group: 'growth', prices: [500], clients: 1, vehicles: ['van'] },
+  { id: 'pros', group: 'growth', prices: [500], clients: 1, vehicles: ['van', 'flatbed'] },
   { id: 'dropoffs', group: 'growth', prices: [600], clients: 1, vehicles: ['hookTruck'] },
   { id: 'demolition', group: 'growth', prices: [900], requires: 'pros', clients: 1, vehicles: ['dumpTruck'], categories: ['demolition'] },
   { id: 'cables', group: 'growth', prices: [1000], requires: 'pros', clients: 1, categories: ['cables'] },

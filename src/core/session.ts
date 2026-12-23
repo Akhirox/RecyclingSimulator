@@ -16,6 +16,7 @@ import { DOCKS } from '../data/docks';
 import type { TeamHandlers, RobotLive } from '../ui/teamView';
 import { collectBins, collectionDue } from '../systems/collection';
 import { applyToAll, buyRobot, cleanName, robotById, robotResale, sellRobot, setJob, upgradeRobot } from '../systems/team';
+import type { DecorHandlers } from '../ui/decorView';
 import type { Screens } from '../ui/screens';
 import type { HudBar } from '../ui/hudBar';
 import type { CommandBus } from './commands';
@@ -23,7 +24,8 @@ import { LOCAL_PLAYER_ID } from './commands';
 import { sellBin } from '../systems/market';
 import { beginDay, advanceClock, canEndDay, closeDay, startNextDay, isCleared } from '../systems/day';
 import { spawnArrivals, nextToGate, nextToUnload, queuedCount, startUnloading, finishUnloading, placeOrder, makeClient, arrivalWeights } from '../systems/requests';
-import { fr } from '../i18n/fr';
+import { fr, loadName } from '../i18n/fr';
+import { ON_SHOW } from '../data/themes';
 import { buyUpgrade } from '../systems/shop';
 import { buyMachine, canBuyMachine, sellStock } from '../systems/machines';
 import { MACHINE_ORDER } from '../data/machines';
@@ -60,6 +62,8 @@ export interface SessionDeps {
   onClientServed(): void;
   /** Reception (GDD § 4.6): a client stopped at the barrier, was greeted, answered the question, or was settled. */
   onGate(r: Request, what: 'here' | 'greeted' | 'asked' | GateResult): void;
+  /** The decoration tab of the shop (GDD § 8.9). */
+  decor: DecorHandlers;
   installSkill(id: SkillId): void;
   acceptContract(id: string): void;
   /** Requests pointer lock (must be called from a user gesture). */
@@ -181,6 +185,12 @@ export class Session {
     });
   }
 
+  /** After a purchase made elsewhere (decorations): saved in the evening, the window redrawn. */
+  bought(): void {
+    this.saveEvening();
+    this.redraw();
+  }
+
   /** Redraws the open window after an order. */
   private redraw(): void {
     if (!this.d.screens.isOpen) return;
@@ -268,8 +278,8 @@ export class Session {
     if (s.phase !== 'work') return;
     this.keepRich();
     for (const r of spawnArrivals(s)) {
-      this.d.traffic.arrive(r.id, r.vehicle, r.weighing?.aboard);
-      const what = `${fr.categories[r.category]} ${fr.offers.approxKg(r.nominalKg)}`;
+      this.d.traffic.arrive(r.id, r.vehicle, r.weighing?.aboard, r.onShow?.slice(0, ON_SHOW[r.vehicle]?.items));
+      const what = `${loadName(r)} ${fr.offers.approxKg(r.nominalKg)}`;
       this.d.hudBar.toast(r.kind === 'order' ? fr.toast.orderArrived(what)
         : r.kind === 'dropoff' ? fr.toast.dropoffArrived(what, fr.eur0(r.price))
           : fr.toast.clientArrived(fr.vehicles[r.vehicle], what, fr.eur0(r.price)));
@@ -507,6 +517,7 @@ export class Session {
     this.window = 'shop';
     this.d.screens.showShop(s, {
       team: this.teamHandlers(),
+      decor: this.d.decor,
       buy: (upgrade, material) => cmd.dispatch({ type: 'buyUpgrade', playerId: LOCAL_PLAYER_ID, upgrade, material }),
       buyMachine: (kind) => cmd.dispatch({ type: 'buyMachine', playerId: LOCAL_PLAYER_ID, kind }),
       robot: () => this.openRobot(),

@@ -9,6 +9,7 @@ import { MACHINES, LINE } from '../data/machines';
 import { DOCKS } from '../data/docks';
 import { TEAM, type TeamPriority } from '../data/team';
 import { dockCount, robotNoGo } from './docks';
+import { decorObstacles } from './decor';
 import { canDeposit, LANDFILL_ID } from './containers';
 
 /**
@@ -30,7 +31,7 @@ export interface NavGrid {
 
 /** Obstacles for a robot's body: the no-go areas, bins (and their pits), machines. */
 export function robotObstacles(state: GameState): Rect[] {
-  const rects: Rect[] = robotNoGo(state);
+  const rects: Rect[] = [...robotNoGo(state), ...decorObstacles(state)];
   for (const b of state.bins) rects.push(binFootprint(b.x, b.z, b.rot));
   for (const m of state.machines) {
     // Robots duck under the middle of a straight belt: only its legs, at both ends, stand in the way.

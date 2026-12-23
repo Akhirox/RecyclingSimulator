@@ -20,6 +20,7 @@ export const frHelp = {
       wrongBin: 'Une erreur de tri', composite: 'Un objet mixte', zoneFull: 'Quai saturé', broom: 'Le grand balai', heavy: 'Charge lourde', sellBin: 'Benne bien remplie',
       weighing: 'Pesée suspecte', reputation: 'Votre réputation', find: 'Un objet rare', dropoff: 'Benne déposée', machine: 'Poser une machine',
       robot: 'Votre robot trieur', gate: 'L\'accueil', intercom: 'L\'interphone', impact: 'Pollution', closing: 'Bientôt 19 h', contracts: 'Les contrats', orders: 'Encore du temps ?', untidy: 'Des restes d\'hier',
+      decor: 'Embellir le centre',
     } as Record<TipId, string>,
     text: {
       wrongBin: 'Un mauvais objet dans une benne fait baisser sa pureté, donc son prix de vente : 10 % d\'intrus, c\'est 20 % de moins. Le panneau de la benne affiche la pureté.',
@@ -41,6 +42,7 @@ export const frHelp = {
       contracts: 'Des clients proposent des contrats sur plusieurs jours : au bureau, onglet Contrats. Un contrat manqué ne coûte rien.',
       orders: 'Le site est vide ! Commandez un lot de ferraille au bureau pour gagner plus, ou fermez pour garder votre avance.',
       untidy: 'Les restes d\'hier occupent encore le quai. Débarrassez-les avant l\'arrivée des premiers clients.',
+      decor: 'Une décoration vous attend en stock : touche B pour la sortir, molette pour la tourner, clic pour la poser. Plus votre centre a de charme, plus votre réputation monte.',
     } as Record<TipId, string>,
   },
   reputation: {
@@ -64,7 +66,7 @@ export const frHelp = {
     actions: {
       endDay: 'Finir la journée', client: 'Faire venir un client', suspect: 'Client au poids suspect', queue: 'File de 4 clients', lot: 'Tas à trier', find: 'Trouvaille', composites: 'Objets à casser',
       clean: 'Vider le site', fillBins: 'Remplir les bennes', unlock: 'Tout débloquer', machines: 'Une machine de chaque', demo: 'Ligne de tri montée',
-      robots: '3 robots au travail', level: '+1 niveau', modules: 'Tous les modules', tutorial: 'Refaire les premiers pas', tips: 'Revoir les astuces', restart: 'Nouvelle partie de test',
+      robots: '3 robots au travail', decor: 'Toutes les décorations', decorYard: 'Centre tout décoré', level: '+1 niveau', modules: 'Tous les modules', tutorial: 'Refaire les premiers pas', tips: 'Revoir les astuces', restart: 'Nouvelle partie de test',
     },
     done: 'Fait',
   },

@@ -30,6 +30,8 @@ export const PLAYER = {
   characterMass: 30,
   spawn: { x: 6, y: 0.1, z: 10 },
   spawnYawDeg: 0,
+  /** Sitting down or getting up (1/s). */
+  sitRate: 3,
 };
 
 /** Lone mouse spikes reported by the browser while the pointer is locked (core/mouseFilter.ts). Pixels, ms. */

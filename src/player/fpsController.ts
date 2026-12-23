@@ -30,6 +30,10 @@ export class FpsController {
   private readonly velocity = new THREE.Vector3();
   private readonly prevPos = new THREE.Vector3();
   private readonly currPos = new THREE.Vector3();
+  /** Sitting (GDD § 8.9): only the eyes go there, the body waits where it stood. `seatK`: 0 standing, 1 seated. */
+  private seat: { x: number; y: number; z: number } | null = null;
+  private readonly seatAt = new THREE.Vector3();
+  private seatK = 0;
   private jumpBuffer = 0;
   private coyote = 0;
   /** Sudden height changes (a step, an item walked on) reach the eyes smoothly: what is left to catch up (m). */
@@ -71,7 +75,25 @@ export class FpsController {
 
   /** Eye position at the latest physics step. */
   eyePosition(out: THREE.Vector3): THREE.Vector3 {
-    return out.set(this.currPos.x, this.currPos.y + this.eyeOffset, this.currPos.z);
+    out.set(this.currPos.x, this.currPos.y + this.eyeOffset, this.currPos.z);
+    return this.seat ? out.copy(this.seatAt) : out;
+  }
+
+  get seated(): boolean {
+    return this.seat !== null;
+  }
+
+  /** Sits with the eyes at a point, looking towards `yaw`. Any move gets up. */
+  sit(eye: { x: number; y: number; z: number }, yaw: number): void {
+    this.seat = eye;
+    this.seatAt.set(eye.x, eye.y, eye.z);
+    this.yaw = yaw;
+    this.pitch = 0;
+    this.velocity.set(0, 0, 0);
+  }
+
+  standUp(): void {
+    this.seat = null;
   }
 
   /** Unit look direction from yaw/pitch. */
@@ -91,6 +113,7 @@ export class FpsController {
     this.yaw -= dx * PLAYER.mouseSensitivity;
     this.pitch = THREE.MathUtils.clamp(this.pitch - dy * PLAYER.mouseSensitivity, -MAX_PITCH, MAX_PITCH);
 
+    this.seatK = THREE.MathUtils.clamp(this.seatK + (this.seat ? 1 : -1) * frameDt * PLAYER.sitRate, 0, 1);
     if (this.input.isLocked && this.input.wasPressed('Space')) this.jumpBuffer = JUMP_BUFFER_S;
     else this.jumpBuffer = Math.max(0, this.jumpBuffer - frameDt);
   }
@@ -99,6 +122,12 @@ export class FpsController {
   fixedUpdate(dt: number): void {
     const inp = this.input;
     const active = inp.isLocked;
+    if (this.seat) {
+      if (active && ['KeyW', 'KeyS', 'KeyD', 'KeyA', 'Space'].some((k) => inp.isDown(k))) this.standUp();
+      this.jumpBuffer = 0;
+      this.prevPos.copy(this.currPos);
+      return;
+    }
 
     // Wish direction in the horizontal plane, from KeyboardEvent.code (layout independent).
     let fwd = 0, side = 0;
@@ -155,6 +184,7 @@ export class FpsController {
   applyToCamera(camera: THREE.Camera, alpha: number): void {
     camera.position.lerpVectors(this.prevPos, this.currPos, alpha);
     camera.position.y += this.eyeOffset + this.stepLag;
+    if (this.seatK > 0) camera.position.lerp(this.seatAt, THREE.MathUtils.smoothstep(this.seatK, 0, 1));
     camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
   }
 
@@ -168,6 +198,8 @@ export class FpsController {
     this.prevPos.copy(this.currPos);
     this.velocity.set(0, 0, 0);
     this.stepLag = 0;
+    this.seat = null;
+    this.seatK = 0;
     this.body.setTranslation(this.currPos, true);
   }
 }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { CompositeId } from '../data/composites';
 import type { ItemModel } from './itemModels';
 import { shade, tint, type Ink, type Sculpt } from '../render/sculpt';
-import { extrude, lathe, rng, softBox, torus, tube, type V2, type V3 } from '../render/geometry';
+import { ball, extrude, lathe, rng, rod, softBox, torus, tube, warp, type V2, type V3 } from '../render/geometry';
 
 /**
  * Composite items (GDD § 5.6): household things of several materials. Each has three states, `damage` 0 (whole),
@@ -291,6 +291,152 @@ export const COMPOSITE_MODELS: Record<CompositeId, ItemModel> = {
         });
       });
       s.add(tube([[0, -0.27, -0.13], [0.07, -0.285, -0.16], [0.14, -0.3, -0.09]], 0.007, 5, 3), 'rubber');
+    },
+  },
+
+  microwave: {
+    variants: 3,
+    build(s, v, dmg = 0) {
+      const shell = pick<Ink>([tint('white', 0xeceae2, { rough: 0.35, wear: 0.1 }), tint('black', 0x43464c, { rough: 0.4 }), tint('white', 0xc9584a, { rough: 0.35, wear: 0.1 })], v);
+      const dark = tint('black', 0x24272b, { rough: 0.3 }), W = 0.5, H = 0.29, D = 0.36;
+      // Case, its top dented by the hits.
+      s.add(softBox(W, H - 0.02, D, 0.018, dmg ? [3, 1, 2] : [1, 1, 1], (p) => {
+        if (!dmg || p.y < 0) return;
+        const d = Math.hypot(p.x - 0.1, p.z + 0.02);
+        if (d < 0.2) p.y -= 0.04 * dmg * (1 - d / 0.2);
+      }), shell, [0, 0.006, -0.012]);
+      s.sides((k) => { for (const z of [-0.14, 0.12]) s.rod('rubber', 0.018, 0.02, [k * 0.2, -H / 2 + 0.002, z], [0, 0, 0], 6); });
+      // Oven behind the door, seen once it hangs open: light walls, the glass plate.
+      const open = [0, 16, 42][dmg];
+      s.box(shade(shell, 0.8), W - 0.01, H - 0.035, 0.012, [0, 0.006, 0.168]);
+      s.box(tint('white', 0xbfc4c2, { rough: 0.3 }), 0.3, 0.2, 0.006, [-0.075, 0.006, 0.173]);
+      s.box(dark, 0.27, 0.17, 0.006, [-0.075, 0.006, 0.1745]);
+      s.box({ ...tint('lamp', 0xffd98a), glow: 0.1 }, 0.03, 0.02, 0.004, [0.035, 0.07, 0.178]);
+      s.add(lathe([[0, 0], [0.1, 0], [0.104, 0.008], [0, 0.004]], 14), 'glass', [-0.075, -0.07, 0.172], [0, 0, 0], [1, 1, 0.16]);
+      // Door on its left hinge, meshed window, handle.
+      s.group([-0.238, 0.006, 0.176], [0, -open * 0.35, dmg > 1 ? -6 : 0], () => {
+        const w = 0.335, h = H - 0.045;
+        s.add(softBox(w, h, 0.022, 0.009), shell, [w / 2, 0, 0]);
+        s.add(softBox(w - 0.08, h - 0.075, 0.008, 0.004), tint('black', 0x1c2226, { rough: 0.08, metal: 0.3 }), [w / 2 - 0.012, 0, 0.01]);
+        for (let i = 0; i < 5; i++) s.box(tint('black', 0x3d474d), w - 0.11, 0.004, 0.003, [w / 2 - 0.012, -0.055 + i * 0.0275, 0.0145], [0, 0, 0], 0);
+        s.box('steelLight', 0.014, h - 0.06, 0.018, [w - 0.018, 0, 0.0195]);
+        if (dmg) star(s, tint('white', 0xe4eef0), w / 2, 0.01, 0.0168, dmg > 1 ? 0.12 : 0.08, 7, 1, (x, y) => Math.abs(x - w / 2 + 0.012) < (w - 0.09) / 2 && Math.abs(y) < (h - 0.085) / 2);
+      });
+      // Panel: clock, keys, knob.
+      s.group([0.172, 0.006, 0.18], [0, 0, dmg > 1 ? 5 : 0], () => {
+        s.box(dark, 0.118, H - 0.05, 0.012);
+        s.box({ ...tint('black', dmg > 1 ? 0x20302a : 0x57e0a0), glow: dmg > 1 ? 0 : 0.18 }, 0.08, 0.03, 0.004, [0, 0.085, 0.008]);
+        for (let i = 0; i < 9; i++) s.box(i === 8 ? tint('white', 0x57a04a) : tint('white', 0xd8d6cc), 0.022, 0.014, 0.004, [-0.03 + (i % 3) * 0.03, 0.045 - Math.floor(i / 3) * 0.022, 0.008], [0, 0, 0], 0);
+        s.rod('steelLight', 0.026, 0.016, [0, -0.065, 0.012], [90, 0, 0], 12);
+        s.box(dark, 0.005, 0.02, 0.003, [0, -0.057, 0.021]);
+      });
+      // Vents, cord.
+      s.sides((k) => { for (let i = 0; i < 5; i++) s.box(dark, 0.004, 0.06, 0.008, [k * (W / 2 + 0.0005), 0.05, -0.13 + i * 0.022], [0, 0, 0], 0); });
+      s.add(tube([[0.12, -0.05, -0.19], [0.17, -0.09, -0.2], [0.1, -0.12, -0.2], [0.0, -0.1, -0.195]], 0.007, 5, 3), 'rubber');
+      if (dmg > 1) crack(s, 'black', [[-0.22, 0.1435, 0.02], [-0.14, 0.144, -0.03], [-0.16, 0.144, -0.09], [-0.08, 0.144, -0.14]], 0.007);
+    },
+  },
+
+  miniFridge: {
+    variants: 3,
+    build(s, v, dmg = 0) {
+      const enamel = tint('white', pick([0xf0eee6, 0x9cc7bd, 0xe5b04a], v), { rough: 0.28, wear: 0.08 + dmg * 0.18 }), inner = tint('white', 0xdfe8ea, { rough: 0.4 });
+      const W = 0.5, H = 0.8, D = 0.42;
+      const dent = (g: number) => (p: THREE.Vector3) => {
+        if (dmg < g) return;
+        const d = Math.hypot(p.x - W / 2, p.y - 0.12, p.z);
+        if (d < 0.26) p.x -= 0.07 * dmg * (1 - d / 0.26);
+      };
+      s.add(softBox(W, H, D, 0.03, dmg ? [3, 5, 3] : [1, 1, 1], dent(1)), enamel, [0, 0.01, -0.04]);
+      s.box(tint('black', 0x33363c), W - 0.05, 0.05, D - 0.06, [0, -0.395, -0.04]);
+      s.box(shade(inner, 0.7), W - 0.05, H - 0.06, 0.008, [0, 0.01, 0.172]);
+      // Door: round, chrome handle; it ends up ajar, a shelf showing with what was forgotten on it.
+      const open = [0, 9, 20][dmg];
+      if (dmg) {
+        s.box(shade(inner, 0.45), W - 0.11, H - 0.12, 0.008, [0, 0.01, 0.175]);
+        for (const y of [-0.16, 0.08]) s.box(inner, W - 0.11, 0.012, 0.012, [0, y, 0.18]);
+      }
+      s.group([-W / 2 + 0.01, 0.01, 0.182], [0, -open * 0.6, dmg > 1 ? -2 : 0], () => {
+        const w = W - 0.01;
+        s.add(softBox(w, H - 0.01, 0.06, 0.028, [2, 2, 1], (p) => { if (p.z > 0) p.z += 0.012 * Math.cos((p.x / w) * 3) * Math.cos((p.y / H) * 3); }), enamel, [w / 2, 0, 0.032]);
+        s.box('rubber', w - 0.03, H - 0.04, 0.01, [w / 2, 0, -0.001]);
+        s.box('chrome', 0.022, 0.17, 0.02, [w - 0.045, 0.14, 0.076], [0, 0, dmg > 1 ? 14 : 0], 0.008);
+        s.sides((k) => s.box('chrome', 0.02, 0.02, 0.03, [w - 0.045, 0.14 + k * 0.07, 0.064]));
+        s.box('chrome', 0.12, 0.022, 0.006, [0.1, 0.32, 0.0665]);
+        // Magnets and a child's drawing.
+        s.box('cream', 0.12, 0.15, 0.003, [0.19, 0.03, 0.0735], [0, 0, 5]);
+        s.rod(tint('white', 0xf2b632), 0.022, 0.004, [0.22, 0.065, 0.075], [90, 0, 0], 10);
+        s.add(extrude([[-0.03, -0.03], [0.03, -0.03], [0.03, 0.005], [0, 0.03], [-0.03, 0.005]], 0.003, 0), tint('white', 0xd9563c), [0.175, 0.005, 0.0755]);
+        for (const [x, y, c] of [[0.17, 0.105, 0xd9342b], [0.33, -0.1, 0x3f9a6d], [0.3, 0.24, 0x2f8fd0]]) s.rod(tint('white', c), 0.014, 0.01, [x, y, 0.075], [90, 0, 0], 10);
+      });
+      s.sides((k) => s.rod('steel', 0.012, 0.03, [-W / 2 + 0.012, 0.01 + k * 0.37, 0.19], [0, 0, 0], 8));
+      // Back: its copper grid and the black compressor.
+      const path: V3[] = [];
+      for (let i = 0; i < 7; i++) { const x = i % 2 ? 0.19 : -0.19, y = 0.32 - i * 0.075; path.push([x, y, -0.262], [-x, y, -0.262]); }
+      s.add(tube(path, 0.0065, 4), 'copper');
+      s.add(rod(0.075, 0.13, 14, 0.03), 'black', [0.05, -0.31, -0.2]);
+      s.add(tube([[0.05, -0.24, -0.2], [0.1, -0.2, -0.25], [0.19, -0.14, -0.262]], 0.0065, 5, 3), 'copper');
+      if (dmg > 1) crack(s, 'black', [[0.252, 0.25, 0.1], [0.235, 0.18, 0.04], [0.23, 0.12, 0.08], [0.236, 0.02, 0.0]], 0.008);
+    },
+  },
+
+  bicycle: {
+    variants: 3,
+    build(s, v, dmg = 0) {
+      const ink = tint('white', pick([0xd9442f, 0x3f9a8a, 0x3f6fb5], v), { rough: 0.3, metal: 0.15, wear: 0.15 }), lug = shade(ink, 0.75);
+      // Wheels: the front one buckles.
+      const wheel = (x: number, bent: number) => s.group([x, -0.15, 0], [90, 0, 0], () => {
+        const wob = (r: number) => (p: THREE.Vector3) => { if (bent) p.y += bent * 0.02 * Math.sin(Math.atan2(p.z, p.x) * 2) * (Math.hypot(p.x, p.z) / r); };
+        s.add(warp(torus(0.325, 0.017, 20, 4), wob(0.325)), 'rubber');
+        s.add(warp(torus(0.303, 0.009, 20, 3), wob(0.325)), 'aluBright');
+        for (let i = 0; i < 12; i++) {
+          if (bent > 1 && i % 5 === 1) continue;
+          const a = (i / 12) * TAU, b = a + (i % 2 ? 0.45 : -0.45), e = i % 2 ? 0.024 : -0.024;
+          s.bar('steelLight', [Math.cos(b) * 0.025, e, Math.sin(b) * 0.025], [Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3], 0.003, 3);
+        }
+        s.rod('steelLight', 0.022, 0.07, [0, 0, 0], [0, 0, 0], 7);
+      });
+      wheel(-0.53, 0);
+      wheel(0.53, dmg);
+      const bb: V3 = [-0.1, -0.17, 0], seat: V3 = [-0.22, 0.24, 0], head: V3 = [0.33, 0.26, 0], head2: V3 = [0.36, 0.14, 0], ax: V3 = [-0.53, -0.15, 0];
+      // A step-through frame for the second one.
+      if (v === 1) s.add(tube([[-0.17, 0.08, 0], [0.0, -0.02, 0], [0.18, 0.04, 0], head], 0.016, 6, 2), ink);
+      else s.bar(ink, seat, head, 0.016, 6);
+      s.bar(ink, bb, head2, 0.019, 6);
+      s.bar(ink, bb, [-0.24, 0.31, 0], 0.016, 6);
+      s.bar(lug, [0.32, 0.3, 0], [0.375, 0.1, 0], 0.021, 6);
+      s.sides((k) => {
+        s.add(tube([[bb[0], bb[1], k * 0.02], [-0.3, -0.16, k * 0.032], [ax[0], ax[1], k * 0.036]], 0.009, 4), ink);
+        s.add(tube([[seat[0], seat[1] - 0.02, k * 0.014], [-0.36, 0.06, k * 0.032], [ax[0], ax[1], k * 0.036]], 0.008, 4), ink);
+        s.add(tube([[0.375, 0.1, k * 0.028], [0.42, -0.02, k * 0.032], [0.53, -0.15, k * 0.036]], 0.011, 4), dmg > 1 ? 'rust' : ink);
+      });
+      // Saddle, handlebar (turned askew by the hits), bell, lamp.
+      s.bar('steelLight', [-0.235, 0.28, 0], [-0.255, 0.4, 0], 0.012, 7);
+      s.add(softBox(0.24, 0.045, 0.13, 0.02, [2, 1, 1], (p) => { p.z *= p.x > 0 ? 1 - p.x * 5.6 : 1; p.y += p.x < -0.05 ? 0.008 : 0; }), tint('rubber', 0x5b4030), [-0.24, 0.42, 0], [0, 0, dmg > 1 ? 14 : 0]);
+      s.group([0.315, 0.32, 0], [0, [0, 12, 30][dmg], 0], () => {
+        s.bar('steelLight', [0, -0.03, 0], [-0.01, 0.1, 0], 0.012, 7);
+        s.sides((k) => {
+          s.add(tube([[0.03, 0.1, 0], [0.045, 0.125, k * 0.08], [0.0, 0.135, k * 0.17], [-0.045, 0.13, k * 0.215]], 0.0095, 5, 1), 'steelLight');
+          s.bar('rubber', [-0.012, 0.135, k * 0.175], [-0.05, 0.13, k * 0.222], 0.015, 7);
+        });
+        s.bar('steelLight', [-0.01, 0.1, 0], [0.035, 0.1, 0], 0.012, 6);
+        s.add(ball(0.02, 0), 'chrome', [0.03, 0.135, -0.09]);
+        if (dmg < 2) { s.add(lathe([[0, -0.04], [0.02, -0.035], [0.034, 0.012], [0.03, 0.018]], 10), 'chrome', [0.075, 0.03, 0], [0, 0, -90]); s.rod('lamp', 0.029, 0.006, [0.091, 0.03, 0], [0, 0, 90], 10); }
+      });
+      // Drive: chainring, crank and pedals, chain (hanging once hit), rear cog.
+      s.add(torus(0.062, 0.007, 14, 3), 'steelDark', [bb[0], bb[1], 0.036], [90, 0, 0]);
+      for (let i = 0; i < 3; i++) s.group([bb[0], bb[1], 0.036], [0, 0, i * 60], () => s.box('steelDark', 0.12, 0.012, 0.005, [0, 0, 0], [0, 0, 0], 0));
+      s.sides((k) => { s.bar('steelLight', [bb[0], bb[1], k * 0.045], [bb[0] + k * 0.1, bb[1] - k * 0.09, k * 0.05], 0.008, 5); });
+      s.rod('steelLight', 0.018, 0.1, bb, [90, 0, 0], 7);
+      s.sides((k) => s.box('rubber', 0.07, 0.018, 0.035, [bb[0] + k * 0.1, bb[1] - k * 0.09, k * 0.052], [0, 0, 0], 0));
+      s.rod('steelDark', 0.032, 0.008, [ax[0], ax[1], 0.034], [90, 0, 0], 10);
+      s.bar('steelDark', [bb[0], bb[1] + 0.062, 0.036], [ax[0], ax[1] + 0.032, 0.036], 0.0045, 4);
+      s.add(tube(dmg ? [[bb[0], bb[1] - 0.062, 0.036], [-0.24, -0.3, 0.05], [-0.4, -0.29, 0.05], [ax[0], ax[1] - 0.032, 0.036]] : [[bb[0], bb[1] - 0.062, 0.036], [ax[0], ax[1] - 0.032, 0.036]], 0.0045, 4, dmg ? 3 : 0), 'steelDark');
+      // Mudguard; a rack or a basket.
+      s.add(torus(0.352, 0.012, 12, 4, Math.PI * 0.72), lug, [ax[0], ax[1], 0], [-90, 0, 0], [1, 2, 1]);
+      if (v !== 0) {
+        s.group([-0.52, 0.225, 0], [0, 0, dmg > 1 ? 10 : 0], () => { s.sides((k) => { s.bar('steelLight', [-0.14, 0, k * 0.05], [0.24, 0, k * 0.035], 0.006, 5); }); for (const x of [-0.13, -0.03, 0.07]) s.bar('steelLight', [x, 0, -0.05], [x, 0, 0.05], 0.005, 4); });
+      }
     },
   },
 };

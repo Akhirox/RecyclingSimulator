@@ -1,4 +1,4 @@
-import { fr } from '../i18n/fr';
+import { fr, loadName } from '../i18n/fr';
 import { MATERIALS } from '../data/materials';
 import type { GameState } from '../state/gameState';
 import type { DayReport } from '../systems/day';
@@ -15,6 +15,7 @@ import { MACHINES, MACHINE_ORDER, LINE_ORDER, type MachineKind } from '../data/m
 import { canBuyMachine, machineCount, stockOf, resaleValue } from '../systems/machines';
 import { ICONS, MACHINE_ICONS, hex, keycap } from './kit';
 import { controlsCard } from './hud';
+import { bindDecor, decorHtml, type DecorHandlers } from './decorView';
 import { logbookHtml, reputationTile } from './helpViews';
 import { devHtml, type DevAction, type DevLabels } from './devView';
 import { challengesHtml, collectionHtml, contractsHtml, levelBar, modulesHtml, moodHtml, contractText, rankName } from './progressViews';
@@ -59,11 +60,12 @@ export interface ShopHandlers {
   robot(): void;
   next(): void;
   team: TeamHandlers;
+  decor: DecorHandlers;
 }
 
 type OfficeTab = 'site' | 'sell' | 'contracts' | 'orders' | 'team';
 type RobotTab = 'modules' | 'challenges' | 'collection';
-type ShopTab = 'line' | 'robots' | 'gear' | 'growth';
+type ShopTab = 'line' | 'robots' | 'gear' | 'growth' | 'decor';
 
 interface WindowOpts {
   icon: string;
@@ -96,9 +98,9 @@ export class Screens {
   /** Which window is shown, to keep its scroll position when it is redrawn (after a sale, a purchase). */
   private shown = '';
   private lastHtml = '';
-  /** The last draw changed the page: its buttons need their handlers (they keep them otherwise). */
-  private fresh = false;
   private pressed = false;
+  /** The window was just (re)built: its buttons need their handlers. Unchanged, it keeps the ones it has. */
+  private fresh = false;
 
   constructor(root: HTMLElement) {
     this.el = document.createElement('div');
@@ -147,7 +149,7 @@ export class Screens {
   private showRaw(id: string, html: string, onEscape: (() => void) | null): void {
     const same = this.open && this.shown === id;
     // Drawn again while the game runs: nothing to do if nothing changed.
-    this.fresh = !same || html !== this.lastHtml;
+    this.fresh = !(same && html === this.lastHtml);
     if (!this.fresh) return;
     this.lastHtml = html;
     const prev = this.el.querySelector('.win-body')?.scrollTop ?? 0;
@@ -271,7 +273,7 @@ export class Screens {
       const edge = live ? 'var(--accent)' : r.status === 'done' ? 'var(--good)' : 'var(--line-2)';
       return `<div class="row-card plan ${r.status === 'done' ? 'done' : ''}" style="border-left-color:${edge}">
         <div class="time">${formatClock(r.arrivalMin)}</div>
-        <div><b>${fr.categories[r.category]} ${fr.offers.approxKg(r.nominalKg)}</b><div class="detail">${who}</div></div>
+        <div><b>${loadName(r)} ${fr.offers.approxKg(r.nominalKg)}</b><div class="detail">${r.theme ? `${fr.categories[r.category]} · ${who}` : who}</div></div>
         <div>${money}</div><div class="st ${live ? 'live' : ''}">${st}</div></div>`;
     }).join('');
     const dropRows = state.dropoffs.filter((d) => d.status === 'onPad' || d.status === 'pickup').map((d) => {
@@ -281,7 +283,7 @@ export class Screens {
       const st = d.status === 'pickup' && d.emptiedAtMin !== null ? fr.dropoff.rowPickup(n)
         : state.clockMin > d.deadlineMin ? `<span class="neg">${fr.dropoff.rowLate(n, Math.round((1 - f) * 100))}</span>`
           : fr.dropoff.rowOnPad(n, formatClock(d.deadlineMin));
-      return `<div class="row-card plan"><div class="time">P${n}</div><div><b>${fr.categories[r.category]} ${fr.offers.approxKg(r.nominalKg)}</b>
+      return `<div class="row-card plan"><div class="time">P${n}</div><div><b>${loadName(r)} ${fr.offers.approxKg(r.nominalKg)}</b>
         <div class="detail">${fr.vehicles[r.vehicle]}</div></div><div><span class="pos">${eur(d.fee * f)}</span></div><div class="st">${st}</div></div>`;
     }).join('');
     const arrived = state.requests.filter((r) => r.status !== 'scheduled').length;
@@ -449,6 +451,7 @@ export class Screens {
     if (tab === 'line') body = `<p class="help">${mt.intro}<br><b>${mt.howTo}</b></p><div class="cards">${machineCards(LINE_ORDER)}</div>`;
     else if (tab === 'robots') body = `<p class="help">${fr.robots.intro}<br><b>${fr.robots.howTo}</b></p>${buyRobotHtml(state)}${state.team.robots.length > 0 ? teamHtml(state, h.team.live) : ''}`;
     else if (tab === 'gear') body = `<p class="help">${t.gearIntro} ${t.intro}</p><div class="cards">${UPGRADES.filter((u) => u.group === 'gear').map(card).join('')}</div>`;
+    else if (tab === 'decor') body = decorHtml(state);
     else body = `<p class="help">${t.growthIntro}<br><b>${t.tomorrow(dailyClientCount(state))}</b></p><div class="cards">${UPGRADES.filter((u) => u.group === 'growth').map(card).join('')}</div>`;
     this.window('shop', {
       icon: ICONS.cart, title: day ? t.dayTitle : t.title(state.day + 1), sub: t.sub, money: state.money, closable: day,
@@ -457,6 +460,7 @@ export class Screens {
         { id: 'robots', label: fr.robots.title, icon: ICONS.robot },
         { id: 'gear', label: t.gearTitle, icon: ICONS.gear },
         { id: 'growth', label: t.growthTitle, icon: ICONS.grow },
+        { id: 'decor', label: fr.decor.title, icon: ICONS.flower },
       ],
       tab, body,
       foot: `<button data-act="robot">${ICONS.robot}${fr.robot.title}${canInstallAny(state) ? `<span class="badge">${skillPoints(state)}</span>` : ''}</button>
@@ -466,6 +470,7 @@ export class Screens {
       this.showShop(state, h);
     });
     if (tab === 'robots' && this.fresh) bindTeam(this.el, state, h.team, () => this.showShop(state, h));
+    if (tab === 'decor' && this.fresh) bindDecor(this.el, h.decor, () => this.showShop(state, h));
     this.on('[data-buy]', (b) => h.buy(b.dataset.buy as UpgradeId, b.dataset.mat as MaterialId | undefined));
     this.on('[data-machine]', (b) => h.buyMachine(b.dataset.machine as MachineKind));
     this.on('[data-sellstock]', (b) => h.sellStock(b.dataset.sellstock as MachineKind));

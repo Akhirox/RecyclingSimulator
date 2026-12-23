@@ -6,17 +6,37 @@ export const VEHICLE_LOOK = {
     { cab: 0x2f6db5, stripe: 0xf4f1e6, bed: 0x7f8c3f },
     { cab: 0xe0a21c, stripe: 0x2b2f35, bed: 0x8a5a3a },
     { cab: 0x3f8f5a, stripe: 0xf2c230, bed: 0x5b6a78 },
+    { cab: 0xb5483a, stripe: 0xf4f1e6, bed: 0x6a6f74 },
+    { cab: 0xe9e4d6, stripe: 0x3f78bd, bed: 0x3f78bd },
   ],
   hookFleets: [
     { cab: 0xe06a1f, stripe: 0xf4f1e6 },
     { cab: 0xf0ece0, stripe: 0x2f9d86 },
     { cab: 0xb83a35, stripe: 0xf2c230 },
+    { cab: 0x35677f, stripe: 0xf4f1e6 },
+    { cab: 0x6d8f3a, stripe: 0xf4f1e6 },
   ],
+  flatFleets: [
+    { cab: 0xf0ece0, stripe: 0xd9442f, bed: 0x8a3a30 },
+    { cab: 0x3f8f92, stripe: 0xf4f1e6, bed: 0x34555c },
+    { cab: 0xe3ae38, stripe: 0x2b2f35, bed: 0x4a4f55 },
+    { cab: 0x6f7f4a, stripe: 0xf2c230, bed: 0x4a4238 },
+  ],
+  trikes: [
+    { frame: 0xc2503c, box: 0xe9b64a },
+    { frame: 0x3f8f7a, box: 0xeae2cc },
+    { frame: 0x3f6fa8, box: 0xd9744a },
+  ],
+  /** Little things that make them somebody's: how often on the dashboard, at the mirror, a dog in the free seat, stickers behind, a mascot on a truck's grille. */
+  charms: { dash: 0.45, mirror: 0.4, dog: 0.14, stickers: 0.45, mascot: 0.3 },
   /** Emblem on the vans' flanks, with its stripe color. */
   vanLiveries: [
     { emblem: 'house', color: 0xf2b632 },
     { emblem: 'leaf', color: 0x5cb85c },
     { emblem: 'bolt', color: 0xe8553a },
+    { emblem: 'drop', color: 0x2f8fd0 },
+    { emblem: 'wrench', color: 0x4a5a78 },
+    { emblem: 'flower', color: 0xd9607a },
     { emblem: 'none', color: 0xffffff },
   ] as const,
   /** Tipper: the tailgate opens this many times the bed's angle (1 = it hangs straight down). */

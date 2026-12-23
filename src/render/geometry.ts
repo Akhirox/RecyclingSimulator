@@ -66,7 +66,7 @@ export function warp(g: THREE.BufferGeometry, fn: (v: THREE.Vector3) => void, cr
   return w;
 }
 
-/** Box with chamfered edges (44 triangles): flat faces, light catching on the edges. */
+/** Box with chamfered edges (44 triangles, 12 with `bevel` 0): flat faces, light catching on the edges. */
 export function bevelBox(w: number, h: number, d: number, bevel?: number): THREE.BufferGeometry {
   const half = [w / 2, h / 2, d / 2];
   const b = Math.min(bevel ?? 0.18 * Math.min(w, h, d), 0.48 * Math.min(w, h, d), 0.03 + (bevel ?? 0));
@@ -92,12 +92,13 @@ export function bevelBox(w: number, h: number, d: number, bevel?: number): THREE
     const u = (a + 1) % 3, v = (a + 2) % 3;
     const s = (sa: number, su: number, sv: number) => { const o = [0, 0, 0]; o[a] = sa; o[u] = su; o[v] = sv; return o; };
     for (const sa of [-1, 1]) quad(id(a, s(sa, -1, -1)), id(a, s(sa, 1, -1)), id(a, s(sa, 1, 1)), id(a, s(sa, -1, 1)));
+    if (b === 0) continue;
     // Chamfers along axis v, between the faces of a and u.
     for (const sa of [-1, 1]) for (const su of [-1, 1]) {
       quad(id(a, s(sa, su, -1)), id(a, s(sa, su, 1)), id(u, s(sa, su, 1)), id(u, s(sa, su, -1)));
     }
   }
-  for (let c = 0; c < 8; c++) tri(c, 8 + c, 16 + c);
+  if (b > 0) for (let c = 0; c < 8; c++) tri(c, 8 + c, 16 + c);
   return geometry(pos, nor, idx);
 }
 

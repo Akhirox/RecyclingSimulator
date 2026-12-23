@@ -13,6 +13,9 @@ import { ROOF_GLSL, roofUniforms } from './weather';
 
 const wetness = { value: 0 };
 
+/** Colors of the yard's painted markings (the player can change them, GDD § 8.9). */
+export const groundPaint = { white: { value: new THREE.Color(SCENERY.ground.white) }, yellow: { value: new THREE.Color(SCENERY.ground.yellow) } };
+
 /** 0..1: wet, darker and glossier ground, with bigger puddles. */
 export function setGroundWetness(v: number): void {
   wetness.value = v;
@@ -60,7 +63,7 @@ export function yardGroundMaterial(maps: YardMaps): THREE.MeshStandardMaterial {
   patch(mat, {
     uMasks: { value: maps.masks }, uTint: { value: maps.tint },
     uSlab: { value: slab.map }, uSlabN: { value: slab.normalMap }, uTar: { value: tar.map }, uTarN: { value: tar.normalMap },
-    uWhite: { value: new THREE.Color(g.white) }, uYellow: { value: new THREE.Color(g.yellow) },
+    uWhite: groundPaint.white, uYellow: groundPaint.yellow,
     uConcrete: { value: new THREE.Color(g.concreteTint) }, uAsphalt: { value: new THREE.Color(g.asphaltTint) },
     ...roofUniforms,
   }, /* glsl */ `

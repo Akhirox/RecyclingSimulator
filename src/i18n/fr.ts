@@ -1,6 +1,8 @@
 import { frProgress } from './frProgress';
 import { frHelp } from './frHelp';
 import { frRobots } from './frRobots';
+import { frDecor } from './frDecor';
+import { frContent } from './frContent';
 import { frHammer } from './frHammer';
 import { frClients } from './frClients';
 
@@ -9,6 +11,7 @@ export const fr = {
   ...frProgress,
   ...frHelp,
   ...frRobots,
+  ...frDecor,
   ...frHammer,
   ...frClients,
   gameTitle: 'Centre de recyclage',
@@ -33,10 +36,11 @@ export const fr = {
     ['T', 'Sortir / ranger la masse (clic gauche : frapper, clic droit maintenu : grand coup)'],
     ['E', 'Agir : ordinateur, machine, robot, client à l\'entrée'],
     ['I', 'Interphone : répondre au client de l\'entrée (une fois acheté)'],
-    ['F', 'Déplacer une benne ou une machine (en la regardant)'],
+    ['F', 'Déplacer une benne, une machine ou une décoration (en la regardant)'],
+    ['B', 'Sortir une décoration du stock pour la poser'],
     ['1 – 6', 'Sortir une machine de l\'inventaire pour la poser'],
     ['G', 'En posant une machine : l\'inverser'],
-    ['X', 'Ranger la machine visée dans l\'inventaire'],
+    ['X', 'Ranger la machine ou la décoration visée'],
     ['C', 'Mon robot : modules, défis, trouvailles'],
     ['V', 'Scanner (une fois installé)'],
     ['Tab', 'Tablette (une fois achetée)'],
@@ -104,6 +108,7 @@ export const fr = {
     officeChair: 'Chaise de bureau',
     glazedWindow: 'Fenêtre vitrée',
     deskFan: 'Ventilateur',
+    ...frContent.newItems,
     goldenGnome: 'Nain de jardin doré',
     vintageRadio: 'Radio ancienne',
     gramophone: 'Gramophone',
@@ -157,12 +162,15 @@ export const fr = {
   offers: {
     approxKg: (kg: number) => `~${kg.toLocaleString('fr-FR')} kg`,
   },
+  /** Themed loads (GDD § 4.2). */
+  themes: frContent.themes,
   vehicles: {
     car: 'Voiture',
     carTrailer: 'Voiture + remorque',
     van: 'Fourgonnette',
     dumpTruck: 'Camion-benne',
     hookTruck: 'Porte-benne',
+    ...frContent.newVehicles,
   } as Record<string, string>,
   dropoff: {
     screenTitle: (n: number) => `BENNE CLIENT P${n}`,
@@ -333,7 +341,7 @@ export const fr = {
       zone: 'Les véhicules déchargent jusqu\'à 700 kg dans la zone jaune (au lieu de 400 kg).',
       trolley: 'Les objets lourds ne ralentissent presque plus.',
       ads: '+2 clients par jour à chaque niveau (panneau au bord de la route).',
-      pros: 'Des fourgonnettes d\'artisans (200 à 500 kg). +1 client par jour.',
+      pros: 'Des fourgonnettes et des camions plateaux d\'artisans (200 à 500 kg). +1 client par jour.',
       dropoffs: 'Des porte-bennes déposent une benne pleine à vider avant l\'heure. +1 client par jour.',
       demolition: 'Des camions-bennes de chantier (500 à 1 200 kg) : poutrelles, profilés, bois. +1 client par jour.',
       cables: 'Des lots de câbles et de tuyaux riches en cuivre, et des livraisons de câbles à commander. +1 client par jour.',
@@ -551,3 +559,8 @@ export const fr = {
   yes: 'oui',
   no: 'non',
 };
+
+/** What a load is called: where it comes from if it tells a story, else its category. */
+export function loadName(r: { category: string; theme?: string }): string {
+  return (r.theme && (fr.themes as Record<string, string>)[r.theme]) || fr.categories[r.category];
+}

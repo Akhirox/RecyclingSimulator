@@ -268,7 +268,7 @@ export function simulate(o: SimOptions): SimResult {
         const r = queue.find((x) => x.status === 'queued' &&
           (x.kind === 'dropoff' ? pads.length < padCount(state) : zoneKg() <= zoneLimitKg(state) * docks.length));
         if (r) {
-          const items = maybeHideFind(state, drawLot(r.category, r.nominalKg, state, compositesAllowed(state))).filter((id) => {
+          const items = maybeHideFind(state, drawLot(r.category, r.nominalKg, state, compositesAllowed(state), r.theme, r.onShow)).filter((id) => {
             if (!isFind(id)) return true;
             if (pseudo() < FINDS_SEEN) collectFind(state, id);
             else damagedFind(state, id);

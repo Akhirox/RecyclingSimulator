@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MATERIALS, type MaterialId } from '../data/materials';
 import { WORLD } from '../data/world';
+import { BIN_FINISH } from '../data/decor';
 import { contrastText } from '../render/materials';
 import { Sculpt, sculptMaterial, shade, tint, type Ink } from '../render/sculpt';
 import { extrude, rng, rod, sheet, torus, tube } from '../render/geometry';
@@ -11,13 +12,13 @@ import type { ItemId } from '../data/items';
 /** Looks of the sorting bins (GDD § 10): the skip itself, its label, and the heap that grows inside. */
 
 /** A sorting skip in its pit, painted in its material's color. Origin: center of the bin on the ground. */
-export function binSculpt(material: MaterialId, kerbH: number): Sculpt {
+export function binSculpt(material: MaterialId, kerbH: number, finish = BIN_FINISH.used): Sculpt {
   const b = WORLD.bins;
   const s = new Sculpt();
   const t = b.wallThickness, L = b.length, W = b.width, top = b.rimHeight, bottom = top - b.height;
   const color = MATERIALS[material].color;
-  const paint = tint('white', color, { rough: 0.45, metal: 0.18, wear: 0.4 });
-  const rib = shade(paint, 0.84), inner = tint('white', new THREE.Color(color).multiplyScalar(0.6).getHex(), { rough: 0.8, metal: 0.1, wear: 0.4 });
+  const paint = tint('white', color, finish);
+  const rib = shade(paint, 0.84), inner = tint('white', new THREE.Color(color).multiplyScalar(0.6).getHex(), { rough: 0.8, metal: 0.1, wear: finish.wear });
   const h = b.height, y = (top + bottom) / 2;
   s.box(inner, L - 0.04, t, W - 0.04, [0, bottom + t / 2, 0]);
   s.sides((k) => {
