@@ -83,7 +83,9 @@ export class Traffic {
   arrive(id: string, kind: VehicleKind): void {
     const t = WORLD.traffic;
     const model = buildVehicle(kind);
-    model.root.position.set(t.spawnX, 0, t.inLaneZ);
+    // Behind the last one, if several come at once.
+    const last = this.queue.length > 0 ? this.vehicles.get(this.queue[this.queue.length - 1])!.model.root.position.x : -Infinity;
+    model.root.position.set(Math.max(t.spawnX, last + t.queueSpacing), 0, t.inLaneZ);
     model.root.rotation.y = -Math.PI / 2;
     this.scene.add(model.root);
     this.vehicles.set(id, this.vehicle(id, kind, model, 'queue'));
@@ -315,7 +317,8 @@ export class Traffic {
       let target = this.slotX(i);
       for (const w of this.vehicles.values()) {
         const p = w.model.root.position;
-        if (w.state === 'queue' || p.z > t.overtakeZ - 0.3 || p.x > o.position.x || p.z < t.inLaneZ - 4) continue;
+        if (w.state === 'queue' ? this.queue.indexOf(w.id) >= i : p.x > o.position.x) continue;
+        if (p.z > t.overtakeZ - 0.3 || p.z < t.inLaneZ - 4) continue;
         target = Math.max(target, p.x + t.kinds[w.kind].length / 2 + half + ROADS.queueGap);
       }
       if (o.position.x > target) o.position.x = Math.max(target, o.position.x - t.queueSpeed * dt * Math.min(1, 0.3 + (o.position.x - target) / 5));
