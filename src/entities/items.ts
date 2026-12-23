@@ -16,6 +16,8 @@ export interface Item {
   body: RAPIER.RigidBody;
   object: THREE.Object3D;
   link: BodyLink;
+  /** How long it has been barely moving (s): see PHYSICS.settle. */
+  slowS?: number;
 }
 
 interface Template {

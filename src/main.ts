@@ -262,6 +262,11 @@ async function bootstrap(): Promise<void> {
       // Speed limits: an item squeezed out of a pile does not fly off.
       const v = b.linvel(), w = b.angvel();
       const sv = Math.hypot(v.x, v.y, v.z), sw = Math.hypot(w.x, w.y, w.z);
+      if (it.def.angularDamping) {
+        const S = PHYSICS.settle;
+        it.slowS = sv < S.speed && sw < S.spin && carry.heldItem !== it ? (it.slowS ?? 0) + PHYSICS.fixedDt : 0;
+        if (it.slowS > S.afterS) { it.slowS = 0; b.sleep(); continue; }
+      }
       if (sv > PHYSICS.maxItemSpeed) { const k = PHYSICS.maxItemSpeed / sv; b.setLinvel({ x: v.x * k, y: v.y * k, z: v.z * k }, true); }
       if (sw > PHYSICS.maxItemSpin) { const k = PHYSICS.maxItemSpin / sw; b.setAngvel({ x: w.x * k, y: w.y * k, z: w.z * k }, true); }
       if (b.translation().y > f.itemY) continue;
