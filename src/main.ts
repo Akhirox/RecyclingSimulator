@@ -31,9 +31,10 @@ import { Hands } from './player/hands';
 import { MachineField } from './entities/machines';
 import { DockMarkings } from './entities/dock2';
 import { openDocks } from './systems/docks';
-import { levelOf, profileOf } from './systems/team';
+import { levelOf, nextJob } from './systems/team';
 import { ConveyorSystem } from './entities/conveyors';
 import { MACHINES } from './data/machines';
+import type { RobotJob } from './data/robots';
 import { buildDemoLine } from './systems/demoLine';
 import { dropPile } from './entities/spawn';
 import { Hud } from './ui/hud';
@@ -44,6 +45,7 @@ import { Screens } from './ui/screens';
 import { DebugPanel } from './ui/debugPanel';
 import { Soundscape } from './audio/soundscape';
 import { RobotSystem } from './entities/robots';
+import { RobotGarage } from './entities/robotBay';
 import { Dust } from './render/dust';
 import { Progression } from './core/progression';
 import { HandRun } from './player/handRun';
@@ -85,12 +87,8 @@ async function bootstrap(): Promise<void> {
   const docks = new DockMarkings(renderer.scene);
   const machineField = new MachineField(renderer.scene, physics);
   const conveyors = new ConveyorSystem(items, carry.isHeld);
-  const robots = new RobotSystem(renderer.scene, physics, items, state, carry.isHeld, () => player.position,
-    (h, id) => machineField.linkCollider(h, id),
-    (dock) => {
-      const p = profileOf(state, dock);
-      hudBarRef?.toast(fr.team.levelUp(p.name, levelOf(p)));
-    });
+  const robots = new RobotSystem(renderer.scene, physics, items, state, new RobotGarage(renderer.scene, physics), carry.isHeld,
+    () => player.position, (p) => hudBarRef?.toast(fr.team.levelUp(p.name, levelOf(p))));
   /** Rebuilds the machines that changed; items where a piece now stands are lifted onto it. */
   const syncMachines = () => {
     const changed = machineField.syncFromState(state);
@@ -166,6 +164,11 @@ async function bootstrap(): Promise<void> {
       const r = robots.info(id);
       return r && { status: fr.robots.status[r.status], limit: r.limit ? fr.team.limits[r.limit] : null, busy: r.busy };
     },
+    syncCrew: (bought) => {
+      robots.sync();
+      if (bought) robots.welcome(bought);
+    },
+    robotOrdered: (id) => robots.acknowledge(id),
     screens, hudBar, commands, play,
     dropHeld: () => commands.dispatch({ type: 'release', playerId: LOCAL_PLAYER_ID }),
     syncWorld: () => syncWorld(),
@@ -240,16 +243,33 @@ async function bootstrap(): Promise<void> {
   };
   const aimedPrompt = (): string => {
     const m = layout.aimedMachine;
-    if (m?.kind === 'robot') {
-      const r = robots.info(m.id);
-      if (r) return fr.machines.pickRobot(profileOf(state, m).name, fr.robots.status[r.status], fr.robots.filters[m.filter ?? 'all']);
-    }
     if (m) {
       if (m.kind === 'sorter') return fr.machines.pickSorter(fr.materials[m.target ?? 'aluminium']);
       if (m.kind === 'receiver') return fr.machines.pickReceiver(!!m.overflow);
       return fr.machines.pick(fr.machines.names[m.kind]);
     }
     return fr.layout.pick;
+  };
+
+  // Robots in the field (GDD § 8.7): E gives the aimed one its next mission, G calls it; E on an item sends a follower.
+  commands.register('robotFetch', (c) => robots.mark(c.itemId, true));
+  const lastJob = new Map<string, RobotJob>();
+  const talkToRobots = (free: boolean): string | null => {
+    if (!free || state.phase !== 'work' || carry.heldItem || layout.isActive || broom.active) return null;
+    player.eyePosition(eye);
+    player.lookDirection(look);
+    const playerId = LOCAL_PLAYER_ID, p = robots.aimedAt(eye, look, player.playerCollider);
+    if (p) {
+      const follows = p.job === 'follow', info = robots.info(p.id)!;
+      const job = input.wasPressed('KeyE') ? nextJob(state, p) : input.wasPressed('KeyG') ? (follows ? lastJob.get(p.id) ?? 'all' : 'follow') : null;
+      if (job === 'follow') lastJob.set(p.id, p.job);
+      if (job) commands.dispatch({ type: 'robotOrder', playerId, robotId: p.id, job });
+      return fr.robots.prompt(p.name, fr.robots.status[info.status], fr.team.jobs[p.job], follows);
+    }
+    const helper = carry.aimed && robots.helperFor(carry.aimed);
+    if (!helper || !carry.aimed) return null;
+    if (input.wasPressed('KeyE')) commands.dispatch({ type: 'robotFetch', playerId, itemId: carry.aimed.id });
+    return fr.robots.promptItem(helper.name);
   };
 
   /** Safety net: speed limits on loose items, and whatever fell through the world comes back to the yard. */
@@ -314,7 +334,7 @@ async function bootstrap(): Promise<void> {
     refreshScreen: () => session.refreshScreen(),
   });
   const letGo = carry.onLetGo;
-  carry.onLetGo = (item, thrown) => { letGo?.(item, thrown); breakage.onLetGo(item, thrown); };
+  carry.onLetGo = (item, thrown) => { letGo?.(item, thrown); breakage.onLetGo(item, thrown); robots.mark(item.id, false); };
   hudBar.onToast = () => sound?.toast();
   hud.refreshVolume();
   let screenWasOpen = false;
@@ -373,10 +393,11 @@ async function bootstrap(): Promise<void> {
       }, frameDt);
 
       const canUseOffice = isPlaying && state.phase === 'work' && !layout.isActive && nearOffice();
+      const robotPrompt = talkToRobots(isPlaying && !canUseOffice && !(askedRequest(state) && nearBridge()));
       hudBar.setPrompt(
         layout.isActive ? layoutPrompt()
           : canUseOffice ? fr.office.prompt
-            : layout.aimed && !carry.aimed ? aimedPrompt() : null,
+            : robotPrompt ?? (layout.aimed && !carry.aimed ? aimedPrompt() : null),
       );
       if (canUseOffice && (input.wasPressed('KeyE') || (input.wasButtonPressed(0) && !carry.heldItem))) session.openOffice();
       // Tablet (bought): the office screen from anywhere.
@@ -445,7 +466,7 @@ async function bootstrap(): Promise<void> {
         activeBodies: physics.activeCount,
         totalBodies: physics.dynamicCount,
         voices: sound?.voices ?? 0,
-        robots: robots.count,
+        robots: fr.debug.robotStats(robots.count, robots.working, robots.rescues),
         items: items.count,
         held: carry.heldItem ? fr.items[carry.heldItem.def.id] : '—',
         money: state.money,

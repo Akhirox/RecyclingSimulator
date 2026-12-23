@@ -1,12 +1,14 @@
-import { ROBOT, robotTakes, type RobotFilter } from '../data/robots';
+import { ROBOT } from '../data/robots';
 import { WORLD } from '../data/world';
+import type { ItemId } from '../data/items';
 import type { MaterialId } from '../data/materials';
 import type { GameState } from '../state/gameState';
 import { binFootprint, type Rect } from './layout';
 import { machineRects } from './machines';
 import { MACHINES, LINE } from '../data/machines';
+import { DOCKS } from '../data/docks';
 import { TEAM, type TeamPriority } from '../data/team';
-import { robotNoGo } from './docks';
+import { dockCount, robotNoGo } from './docks';
 import { canDeposit, LANDFILL_ID } from './containers';
 
 /**
@@ -31,33 +33,48 @@ export function robotObstacles(state: GameState): Rect[] {
   const rects: Rect[] = robotNoGo(state);
   for (const b of state.bins) rects.push(binFootprint(b.x, b.z, b.rot));
   for (const m of state.machines) {
-    // Docks are flat pads robots drive over; only their post stands in the way.
-    if (m.kind === 'robot') rects.push(dockPost(m));
+    // Robots duck under the middle of a straight belt: only its legs, at both ends, stand in the way.
+    if (m.kind === 'belt') rects.push(...beltLegs(m));
     else rects.push(...machineRects(m.kind, m.x, m.z, m.rot, m.mirror, true));
   }
   return rects;
 }
 
-/** Turns local (u along the dock's +X, v along +Z) into world coordinates, for `rot` quarter turns. */
-function dockToWorld(d: { x: number; z: number; rot: number }, u: number, v: number): P2 {
+/** Turns local (u along the thing's +X, v along +Z) into world coordinates, for `rot` quarter turns. */
+function toYard(d: { x: number; z: number; rot: number }, u: number, v: number): P2 {
   const th = (d.rot * Math.PI) / 2;
   const c = Math.round(Math.cos(th)), s = Math.round(Math.sin(th));
   return { x: d.x + u * c + v * s, z: d.z - u * s + v * c };
 }
 
-/** The dock's post (with its screen), at the back (local +X) of the pad. */
-export function dockPost(d: { x: number; z: number; rot: number }): Rect {
-  const D = ROBOT.dock;
-  const a = dockToWorld(d, D.size / 2 - D.post, -D.post / 2), b = dockToWorld(d, D.size / 2, D.post / 2);
-  return { x0: Math.min(a.x, b.x), z0: Math.min(a.z, b.z), x1: Math.max(a.x, b.x), z1: Math.max(a.z, b.z) };
+/** The two ends of a straight belt, with its legs. */
+function beltLegs(m: { x: number; z: number; rot: number }): Rect[] {
+  const d = MACHINES.belt, L = d.length / 2;
+  return [-1, 1].map((k) => {
+    const a = toYard(m, k * L, -d.left), b = toYard(m, k * (L - ROBOT.belt.legs), d.right);
+    return { x0: Math.min(a.x, b.x), z0: Math.min(a.z, b.z), x1: Math.max(a.x, b.x), z1: Math.max(a.z, b.z) };
+  });
 }
 
-/** Where the robot parks: the middle of its pad, a little forward of the post. */
-export function dockPark(d: { x: number; z: number; rot: number }): P2 & { heading: number } {
-  const p = dockToWorld(d, -0.15, 0);
-  // Facing away from the post (local −X).
-  const f = dockToWorld({ x: 0, z: 0, rot: d.rot }, -1, 0);
-  return { ...p, heading: Math.atan2(-f.z, f.x) };
+/** Straight belts, with the margin where a robot keeps its mast down. */
+export function duckAreas(state: GameState): Rect[] {
+  const k = ROBOT.belt.duckM;
+  return state.machines.filter((m) => m.kind === 'belt').map((m) => {
+    const [r] = machineRects(m.kind, m.x, m.z, m.rot, m.mirror);
+    return { x0: r.x0 - k, z0: r.z0 - k, x1: r.x1 + k, z1: r.z1 + k };
+  });
+}
+
+// --- Garage ---
+
+/** Robot `i`'s bay: where it parks, and where it lines up in front before backing in. It faces the yard (+X). */
+export function garageBay(i: number): { park: P2; front: P2 } {
+  const G = ROBOT.garage;
+  const z = G.z0 + (i + 0.5) * G.pitch;
+  if (i < G.bays) return { park: { x: G.parkX, z }, front: { x: G.frontX, z } };
+  // More robots than bays: in a row on the forecourt.
+  const p = { x: G.spareX, z: G.z0 + ((i % G.bays) + 0.5) * G.pitch };
+  return { park: p, front: p };
 }
 
 export function buildNavGrid(state: GameState): NavGrid {
@@ -311,7 +328,7 @@ export function binSpots(bin: { id: string; x: number; z: number; rot: number })
   const standW = b.width / 2 + b.kerb + ROBOT.standOff;
   const dropW = b.width / 2 - b.wallThickness - ROBOT.binInset;
   const spots: DropSpot[] = [];
-  const at = (u: number, v: number) => dockToWorld(bin, u, v);
+  const at = (u: number, v: number) => toYard(bin, u, v);
   for (const side of [-1, 1]) {
     for (const u of ROBOT.binStandsAlong) {
       spots.push({ containerId: bin.id, stand: at(u, side * standW), drop: at(u, side * dropW) });
@@ -334,21 +351,57 @@ export function landfillSpots(): DropSpot[] {
   }));
 }
 
+/**
+ * Where robots may bring composite items (GDD § 5.6), which no bin takes whole: nowhere for now, so they leave them to
+ * the player. A machine that takes them apart returns its stand and drop points here; the rest follows.
+ */
+export function compositeSpots(_state: GameState): DropSpot[] {
+  return [];
+}
+
 /** Containers that take this material: its bins (the right material only), and the landfill for waste. */
-export function dropSpotsFor(state: GameState, material: MaterialId, massKg: number): DropSpot[] {
+export function dropSpotsFor(state: GameState, material: MaterialId, massKg: number, composite = false): DropSpot[] {
+  if (composite) return compositeSpots(state);
   const bins = state.bins.filter((b) => b.accepts === material && canDeposit(state, b.id, massKg)).flatMap((b) => binSpots(b));
   return material === 'waste' && canDeposit(state, LANDFILL_ID, massKg) ? [...landfillSpots(), ...bins] : bins;
 }
 
-/** The drop spot to use: the nearest one (straight line from `from`) that the robot can drive to. */
-export function chooseDrop(g: NavGrid, spots: DropSpot[], from: P2): DropSpot | null {
+/**
+ * The drop spot to use: the nearest one (straight line from `from`) that the robot can drive to. A spot next to one
+ * where another robot goes (`claimed`) counts as farther: they spread along the bin, or go to another one.
+ */
+export function chooseDrop(g: NavGrid, spots: DropSpot[], from: P2, claimed: P2[] = []): DropSpot | null {
   let best: DropSpot | null = null, bd = Infinity;
   for (const s of spots) {
     if (!isFree(g, s.stand) && !nearestFree(g, s.stand, 0.6)) continue;
-    const d = Math.hypot(s.stand.x - from.x, s.stand.z - from.z);
+    let d = Math.hypot(s.stand.x - from.x, s.stand.z - from.z);
+    for (const c of claimed) if (Math.hypot(c.x - s.stand.x, c.z - s.stand.z) < ROBOT.radius * 2) d += ROBOT.claimedM;
     if (d < bd && connected(g, from, s.stand)) { bd = d; best = s; }
   }
   return best;
+}
+
+/**
+ * Where to wait with nothing to do: near `from`, out of the way of the containers' stand points and of the other
+ * robots (`others`), off the unloading zones. Null if there is no such spot close by.
+ */
+export function waitSpot(state: GameState, g: NavGrid, from: P2, others: P2[]): P2 | null {
+  const stands = [...state.bins.flatMap((b) => binSpots(b)), ...landfillSpots()].map((s) => s.stand);
+  const zones = DOCKS.slice(0, dockCount(state)).map((d) => d.zone);
+  const far = (p: P2, list: P2[]) => list.every((o) => Math.hypot(o.x - p.x, o.z - p.z) >= ROBOT.waitClearM);
+  const belts = duckAreas(state);
+  for (let r = 0; r <= 9; r += 0.75) {
+    const n = Math.max(1, Math.round(r * 5));
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      const p = { x: from.x + Math.cos(a) * r, z: from.z + Math.sin(a) * r };
+      if (!isFree(g, p) || !far(p, others) || !far(p, stands)) continue;
+      if (zones.some((z) => Math.abs(p.x - z.x) < z.w / 2 + 0.6 && Math.abs(p.z - z.z) < z.d / 2 + 0.6)) continue;
+      if (belts.some((b) => p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1)) continue;
+      if (connected(g, from, p)) return p;
+    }
+  }
+  return null;
 }
 
 // --- Items ---
@@ -362,6 +415,10 @@ export interface ItemView {
   speed: number;
   massKg: number;
   material: MaterialId;
+  /** Which item it is (for the robots' focus). */
+  def?: ItemId;
+  /** Several materials in one (GDD § 5.6). */
+  composite?: boolean;
 }
 
 /**
@@ -375,7 +432,6 @@ export function overStructure(state: GameState, p: P2): boolean {
   if (robotNoGo(state).some(inside)) return true;
   if (state.bins.some((b) => inside(binFootprint(b.x, b.z, b.rot)))) return true;
   return state.machines.some((m) => {
-    if (m.kind === 'robot') return false;
     if (m.kind === 'receiver') return inside(receiverFloorRect(m)) ? !inside(receiverPickRect(m)) : machineRects(m.kind, m.x, m.z, m.rot, m.mirror, true).some(inside);
     return machineRects(m.kind, m.x, m.z, m.rot, m.mirror, true).some(inside);
   });
@@ -402,17 +458,24 @@ export function pickStand(g: NavGrid, item: P2): P2 | null {
   return c;
 }
 
-/** What a robot can do beyond the basics, and the crew's orders. */
+/** What a robot can do beyond the basics, and its orders. */
 export interface RobotAbility {
   maxMassKg?: number;
-  workRadius?: number;
-  /** Middle of its work area (its dock if not set). */
-  center?: P2;
+  /** Whether its orders let it take this item (default: everything). */
+  takes?: (it: ItemView) => boolean;
   priority?: TeamPriority;
   /** Has the telescopic arm that empties the clients' containers. */
   crane?: boolean;
-  /** Posted on the pads: their containers go before the rest. */
+  /** The clients' containers go before the rest. */
   containersFirst?: boolean;
+  /** This unloading dock (0, 1) goes before the rest. */
+  dockFirst?: number;
+}
+
+/** Whether a point lies on an unloading dock's zone (with a margin for what rolled off). */
+export function onDock(p: P2, dock: number): boolean {
+  const z = DOCKS[dock].zone;
+  return Math.abs(p.x - z.x) <= z.w / 2 + 1 && Math.abs(p.z - z.z) <= z.d / 2 + 1;
 }
 
 /** For an item lying in a client's container on its pad: where to stand to take it out (yard side), else null. */
@@ -428,38 +491,37 @@ export function padStandFor(state: GameState, p: P2): P2 | null {
 }
 
 /**
- * The next item for a robot: lying still on the ground within the work radius of its dock, light enough, of a kind
- * its setting takes, with a container to go to, reachable, and not taken by another robot or ignored. The nearest
- * to the robot wins.
+ * The next item for a robot, anywhere on the site: lying still on the ground, light enough, of a kind its orders allow,
+ * with a container to go to, reachable, and not taken by another robot or ignored. The nearest to the robot wins,
+ * after what its job and the crew's priority put first.
  */
 export function chooseItem(
-  state: GameState, g: NavGrid, items: ItemView[], robot: P2, dock: P2, filter: RobotFilter, skip: (id: number) => boolean,
+  state: GameState, g: NavGrid, items: ItemView[], robot: P2, skip: (id: number) => boolean,
   /** Where other robots work (their pick spots): no stand that close, so two robots don't share a pile's edge. */
   busy: P2[] = [],
-  /** What this robot can do and its orders (default: a robot fresh from the shop, working around its dock). */
+  /** What this robot can do and its orders (default: a robot fresh from the shop). */
   can: RobotAbility = {},
 ): { item: ItemView; stand: P2 } | null {
-  const center = can.center ?? dock, maxMass = can.maxMassKg ?? ROBOT.maxMassKg;
+  const maxMass = can.maxMassKg ?? ROBOT.maxMassKg;
   const near = ROBOT.radius * 2 + ROBOT.clearance + 0.2;
   let best: { item: ItemView; stand: P2 } | null = null, bd = Infinity, bestRank = 0;
-  const R2 = (can.workRadius ?? ROBOT.workRadius) ** 2;
   for (const it of items) {
     if (skip(it.id)) continue;
     const inContainer = can.crane ? padStandFor(state, it) : null;
     if (it.massKg > maxMass || it.y > (inContainer ? TEAM.craneMaxY : ROBOT.maxItemY) || it.speed > ROBOT.stillSpeed) continue;
-    if (!robotTakes(filter, it.material)) continue;
-    if ((it.x - center.x) ** 2 + (it.z - center.z) ** 2 > R2) continue;
-    // The containers go first for a robot posted there, then the crew's priority material, then the nearest item.
-    const rank = (can.containersFirst && inContainer ? 2 : 0) + (it.material === can.priority ? 1 : 0);
+    if (can.takes && !can.takes(it)) continue;
+    // What its job is about first, then the crew's priority material, then the nearest item.
+    const first = (can.containersFirst && inContainer) || (can.dockFirst !== undefined && onDock(it, can.dockFirst));
+    const rank = (first ? 2 : 0) + (it.material === can.priority ? 1 : 0);
     if (rank < bestRank) continue;
     const d = (it.x - robot.x) ** 2 + (it.z - robot.z) ** 2;
     if (d >= bd && rank === bestRank) continue;
     if (!inContainer && overStructure(state, it)) continue;
     const stand = inContainer ? nearestFree(g, inContainer, 1.2) : pickStand(g, it);
-    if (!stand || !connected(g, dock, stand)) continue;
+    if (!stand || !connected(g, robot, stand)) continue;
     if (busy.some((p) => Math.hypot(p.x - stand.x, p.z - stand.z) < near)) continue;
     // Somewhere to take it that the robot can drive to.
-    if (!dropSpotsFor(state, it.material, it.massKg).some((s) => connected(g, stand, s.stand))) continue;
+    if (!dropSpotsFor(state, it.material, it.massKg, it.composite).some((s) => connected(g, stand, s.stand))) continue;
     bd = d;
     bestRank = rank;
     best = { item: it, stand };

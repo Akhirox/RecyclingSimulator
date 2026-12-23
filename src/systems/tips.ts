@@ -2,7 +2,7 @@ import { TIPS, TIP_ORDER, type TipId } from '../data/tips';
 import type { GameState } from '../state/gameState';
 import { totalMass } from './containers';
 import { realSecondsLeft } from './day';
-import { stockOf, stockTotal } from './machines';
+import { stockTotal } from './machines';
 import { zoneLimitKg } from './shop';
 import { askedRequest } from './weighing';
 
@@ -29,8 +29,8 @@ export function tipDue(state: GameState, id: TipId, c: TipContext): boolean {
     case 'find': return c.findNear;
     case 'composite': return c.compositeNear;
     case 'dropoff': return state.dropoffs.some((d) => d.status === 'onPad');
-    case 'machine': return stockTotal(state) - stockOf(state, 'robot') > 0;
-    case 'robot': return stockOf(state, 'robot') > 0;
+    case 'machine': return stockTotal(state) > 0;
+    case 'robot': return state.team.robots.length > 0;
     case 'impact': return state.impact >= TIPS.impact;
     case 'closing': return realSecondsLeft(state) <= TIPS.closingS && c.wasteKg > 0;
     case 'contracts': return state.contracts.offers.length > 0;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { ItemManager, Item } from './items';
 import type { GameState, MachineState } from '../state/gameState';
-import { LINE, MACHINES, isLinePiece } from '../data/machines';
+import { LINE, MACHINES } from '../data/machines';
 import { GHOST_ITEM_GROUPS, ITEM_GROUPS } from '../physics/groups';
 import { machineFrame, overflowSides, sampleBelt, beltVelocity, beltYawRate, ejectsItem, ejectDirection, type MachineFrame, type BeltSample } from '../systems/machines';
 
@@ -62,7 +62,7 @@ export class ConveyorSystem {
   /** After the pieces changed. */
   setMachines(state: GameState): void {
     this.gates = new Map(state.machines.filter((m) => m.kind === 'receiver').map((m) => [m.id, overflowSides(state, m)]));
-    this.frames = state.machines.filter((m) => isLinePiece(m.kind)).map(machineFrame);
+    this.frames = state.machines.map(machineFrame);
     for (const id of [...this.throat.keys()]) if (!state.machines.some((m) => m.id === id)) {
       this.throat.delete(id);
       this.floorOn.delete(id);

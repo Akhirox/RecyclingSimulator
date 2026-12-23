@@ -1,5 +1,4 @@
-import { MACHINES, LINE, SORTER_TARGETS, isLinePiece, type MachineKind } from '../data/machines';
-import { ROBOT, ROBOT_FILTERS, type RobotFilter } from '../data/robots';
+import { MACHINES, LINE, SORTER_TARGETS, type MachineKind } from '../data/machines';
 import { DOCKS } from '../data/docks';
 import { WORLD } from '../data/world';
 import type { MaterialId } from '../data/materials';
@@ -7,7 +6,7 @@ import type { ItemDef } from '../data/items';
 import type { GameState, MachineState } from '../state/gameState';
 import { binFootprint, overlaps, type Rect } from './layout';
 import { noBuildAreas, openDocks } from './docks';
-import { newProfile, robotToSell, robotUpkeep, takeFromPool, upgradeRefund } from './team';
+import { crewUpkeep } from './team';
 
 /**
  * Sorting line (GDD § 8.5): pure rules (placement, ports, snapping, purchase) and the belts' velocity field.
@@ -193,7 +192,6 @@ const round3 = (v: number) => Math.round(v * 1000) / 1000;
 export function snapMachine(
   state: GameState, id: string, kind: MachineKind, x: number, z: number, rot: number, mirror: boolean,
 ): { x: number; z: number; linked: boolean } {
-  if (!isLinePiece(kind)) return { x, z, linked: false };
   const me = machinePorts({ kind, x, z, rot, mirror });
   let best: { dx: number; dz: number; d: number } | null = null;
   const consider = (from: Port | null, to: Port | null) => {
@@ -204,7 +202,7 @@ export function snapMachine(
     if (d <= LINE.snapDistance && (!best || d < best.d)) best = { dx, dz, d };
   };
   for (const o of state.machines) {
-    if (o.id === id || !isLinePiece(o.kind)) continue;
+    if (o.id === id) continue;
     const p = machinePorts(o);
     consider(me.input, p.output);
     consider(me.output, p.input);
@@ -216,11 +214,9 @@ export function snapMachine(
 
 /** Whether a piece's output feeds another piece's input exactly (for the "connected" lights). */
 export function feedsInto(state: GameState, m: MachineState): MachineState | null {
-  // A robot's dock is not part of the line: nothing connects to it.
-  if (!isLinePiece(m.kind)) return null;
   const out = machinePorts(m).output;
   for (const o of state.machines) {
-    if (o.id === m.id || !isLinePiece(o.kind)) continue;
+    if (o.id === m.id) continue;
     const inp = machinePorts(o).input;
     if (inp && Math.hypot(inp.x - out.x, inp.z - out.z) < 0.02 && inp.dx * out.dx + inp.dz * out.dz > 0.99) return o;
   }
@@ -256,7 +252,6 @@ export function buyMachine(state: GameState, kind: MachineKind): boolean {
   if (!canBuyMachine(state, kind)) return false;
   state.money -= MACHINES[kind].price;
   addStock(state, kind, 1);
-  if (kind === 'robot') state.team.pool.push(newProfile(state));
   return true;
 }
 
@@ -269,11 +264,9 @@ export function placeMachine(state: GameState, kind: MachineKind, x: number, z: 
   if (!canPlaceMachine(state, id, kind, x, z, r, mir)) return null;
   state.machineSeq += 1;
   addStock(state, kind, -1);
-  const bot = kind === 'robot' ? takeFromPool(state) : null;
   state.machines.push({
     id, kind, x, z, rot: r, mirror: mir,
     ...(kind === 'sorter' ? { target: SORTER_TARGETS[1] } : {}),
-    ...(kind === 'robot' ? { filter: bot!.filter ?? ROBOT_FILTERS[0], bot: bot! } : {}),
   });
   return id;
 }
@@ -282,9 +275,8 @@ export function placeMachine(state: GameState, kind: MachineKind, x: number, z: 
 export function storeMachine(state: GameState, id: string): MachineKind | null {
   const i = state.machines.findIndex((m) => m.id === id);
   if (i < 0) return null;
-  const { kind, bot, filter } = state.machines[i];
+  const { kind } = state.machines[i];
   state.machines.splice(i, 1);
-  if (kind === 'robot') state.team.pool.push({ ...(bot ?? newProfile(state)), filter });
   addStock(state, kind, 1);
   return kind;
 }
@@ -298,11 +290,7 @@ export function resaleValue(kind: MachineKind): number {
 export function sellStock(state: GameState, kind: MachineKind): number {
   if (stockOf(state, kind) <= 0) return 0;
   addStock(state, kind, -1);
-  const refund = resaleValue(kind) + (kind === 'robot' ? upgradeRefund(state) : 0);
-  if (kind === 'robot') {
-    const sold = robotToSell(state);
-    state.team.pool = state.team.pool.filter((p) => p !== sold);
-  }
+  const refund = resaleValue(kind);
   state.money += refund;
   return refund;
 }
@@ -341,34 +329,34 @@ export function overflowGate(m: MachineState, side: 1 | -1): { x: number; z: num
 }
 
 /**
- * Which overflow gates open, with the gates set open: those on the side of a robot's dock within its work radius
- * (each dock counts for the nearer gate); both if no dock is near. Closed: neither.
+ * Which overflow gates open, with the gates set open: the one on the side of the metal bins, where the robots take
+ * what comes out; the other one if bins or machines stand right against it; both when neither side is better.
  */
 export function overflowSides(state: GameState, m: MachineState): { pos: boolean; neg: boolean } {
   if (m.kind !== 'receiver' || !m.overflow) return { pos: false, neg: false };
-  const gp = overflowGate(m, 1), gn = overflowGate(m, -1);
-  let pos = false, neg = false;
-  for (const d of state.machines) {
-    if (d.kind !== 'robot') continue;
-    const dp = Math.hypot(d.x - gp.x, d.z - gp.z), dn = Math.hypot(d.x - gn.x, d.z - gn.z);
-    if (Math.min(dp, dn) > ROBOT.workRadius) continue;
-    if (dp <= dn) pos = true;
-    else neg = true;
-  }
-  return pos || neg ? { pos, neg } : { pos: true, neg: true };
+  const both = { pos: true, neg: true };
+  const taken = [...state.bins.map((b) => binFootprint(b.x, b.z, b.rot)), ...machineFootprints(state, m.id)];
+  const isClear = (side: 1 | -1) => {
+    const R = LINE.receiver, g = overflowGate(m, side), o = dirToWorld(machineFrame(m), 0, side), k = R.overflowClear, h = R.overflowLength / 2;
+    const xs = [g.x + o.x * k, g.x - o.z * h, g.x + o.z * h], zs = [g.z + o.z * k, g.z - o.x * h, g.z + o.x * h];
+    const area = { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+    return !taken.some((r) => overlaps(r, area));
+  };
+  const cp = isClear(1), cn = isClear(-1);
+  if (cp !== cn) return { pos: cp, neg: cn };
+  const metal = state.bins.filter((b) => b.accepts !== 'waste');
+  if (!cp || metal.length === 0) return both;
+  const far = (side: 1 | -1) => {
+    const g = overflowGate(m, side);
+    return metal.reduce((a, b) => a + Math.hypot(b.x - g.x, b.z - g.z), 0) / metal.length;
+  };
+  const d = far(1) - far(-1);
+  return Math.abs(d) < 1 ? both : { pos: d < 0, neg: d > 0 };
 }
 
-/** Robot's dock: the next setting of what its robot picks up. */
-export function cycleRobotFilter(state: GameState, id: string): RobotFilter | null {
-  const m = state.machines.find((x) => x.id === id);
-  if (!m || m.kind !== 'robot') return null;
-  const i = ROBOT_FILTERS.indexOf(m.filter ?? 'all');
-  m.filter = ROBOT_FILTERS[(i + 1) % ROBOT_FILTERS.length];
-  return m.filter;
-}
-
+/** Electricity and upkeep of the machines and the robots (€ per day). */
 export function machinesDailyCost(state: GameState): number {
-  return state.machines.reduce((a, m) => a + (m.kind === 'robot' ? robotUpkeep(state, m) : MACHINES[m.kind].dailyCost), 0);
+  return state.machines.reduce((a, m) => a + MACHINES[m.kind].dailyCost, 0) + crewUpkeep(state);
 }
 
 export function machineCount(state: GameState, kind: MachineKind): number {

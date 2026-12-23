@@ -5,7 +5,7 @@ import { WORLD } from '../data/world';
 import type { CategoryId, VehicleKind } from '../data/economy';
 import { SHOP, type UpgradeId } from '../data/shop';
 import type { MachineKind } from '../data/machines';
-import type { RobotFilter } from '../data/robots';
+import type { RobotFocus, RobotJob } from '../data/robots';
 import type { WeatherId } from '../data/look';
 import type { DayEventId } from '../data/dayEvents';
 import type { FindId } from '../data/finds';
@@ -13,7 +13,8 @@ import { CONTRACTS, type ContractKind } from '../data/contracts';
 import { TUTORIAL, type SkillId, type StatId } from '../data/progress';
 import { convertOldXp } from '../systems/progress';
 import { REPUTATION, type ExcuseId } from '../data/weighing';
-import type { RobotPost, RobotUpgradeId, TeamMode, TeamPriority } from '../data/team';
+import type { RobotUpgradeId, TeamMode, TeamPriority } from '../data/team';
+import { adoptOldRobots } from '../systems/crewMigration';
 
 /**
  * Pure, JSON-serializable game state. Never import three.js or Rapier here.
@@ -249,16 +250,13 @@ export interface MachineState {
   mirror: boolean;
   /** Optical sorter: the material it ejects. */
   target?: MaterialId;
-  /** Robot's dock: what its robot picks up. */
-  filter?: RobotFilter;
   /** Receiving floor: overflow gates open (a full funnel sends items out sideways instead of stopping the floor). */
   overflow?: boolean;
-  /** Robot's dock: its robot's identity, experience and upgrades. */
-  bot?: RobotProfile;
 }
 
-/** A robot of the crew (GDD § 8.8). It keeps this when its dock is moved, put away and placed again. */
+/** A robot of the crew (GDD § 8.7, 8.8): bought, at work, nothing to place. */
 export interface RobotProfile {
+  id: string;
   /** R-01, R-02...: given once. */
   num: number;
   name: string;
@@ -269,9 +267,8 @@ export interface RobotProfile {
   /** Upgrade tiers fitted, and what they cost (€). */
   ups: Partial<Record<RobotUpgradeId, number>>;
   spent: number;
-  post: RobotPost;
-  /** What it picks up, kept while its dock is in stock. */
-  filter?: RobotFilter;
+  job: RobotJob;
+  focus: RobotFocus;
 }
 
 /** The robots' crew as a whole. */
@@ -279,13 +276,13 @@ export interface TeamState {
   mode: TeamMode;
   /** Material picked up first. */
   priority: TeamPriority;
-  /** Robots in stock (their dock is in the inventory). */
-  pool: RobotProfile[];
+  /** Bay i of the garage is robot i's. */
+  robots: RobotProfile[];
   /** Counter for robot numbers. */
   seq: number;
 }
 
-const newTeam = (): TeamState => ({ mode: 'balanced', priority: 'none', pool: [], seq: 0 });
+const newTeam = (): TeamState => ({ mode: 'balanced', priority: 'none', robots: [], seq: 0 });
 
 export interface GameState {
   version: number;
@@ -436,5 +433,6 @@ export function deserializeState(json: string): GameState {
   if (old.upgrades?.shelter) state.money += SHOP.shelterRefund;
   delete (state as { shelter?: unknown }).shelter;
   delete (state.upgrades as Record<string, number>).shelter;
+  adoptOldRobots(state);
   return state;
 }

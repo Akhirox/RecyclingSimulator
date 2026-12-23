@@ -4,7 +4,6 @@ import type { PhysicsWorld } from '../physics/physicsWorld';
 import type { GameState, MachineState } from '../state/gameState';
 import { overflowSides } from '../systems/machines';
 import { MACHINES, LINE } from '../data/machines';
-import { ROBOT } from '../data/robots';
 import { MATERIALS } from '../data/materials';
 import { contrastText, signMaterial } from '../render/materials';
 import { Sculpt, tint, type Ink } from '../render/sculpt';
@@ -114,12 +113,6 @@ export class MachineField {
     return this.byCollider.get(handle) ?? null;
   }
 
-  /** Another body that counts as part of a machine when aimed at (a robot, for its dock). Null: forget it. */
-  linkCollider(handle: number, machineId: string | null): void {
-    if (machineId) this.byCollider.set(handle, machineId);
-    else this.byCollider.delete(handle);
-  }
-
   /** Builds, rebuilds or removes pieces to match the state. Returns the pieces (re)built. */
   syncFromState(state: GameState): MachineState[] {
     const changed: MachineState[] = [];
@@ -205,39 +198,9 @@ export class MachineField {
       case 'receiver':
         this.receiver(ctx, L, gates);
         break;
-      case 'robot':
-        this.dock(ctx);
-        break;
     }
     ctx.finish(this.ledMat);
     this.built.set(m.id, { sig, group, body });
-  }
-
-  /** A robot's dock: a low charging pad with hazard stripes, and a post at its back with a charging plate. */
-  private dock(c: PartContext): void {
-    const D = ROBOT.dock, K = ROBOT.colors;
-    c.box(0, D.padHeight / 2, 0, D.size, D.padHeight, D.size, K.pad, { surface: 'paint' });
-    // Stripes along the pad's edges (visual).
-    for (const v of [-1, 1]) {
-      for (let i = 0; i < 5; i++) {
-        c.box(-D.size / 2 + 0.14 + i * 0.28, D.padHeight + 0.003, v * (D.size / 2 - 0.08), 0.14, 0.006, 0.12, i % 2 ? 0x1c1d20 : K.stripe, { collider: false });
-      }
-    }
-    const u = D.size / 2 - D.post / 2;
-    c.box(u, D.postHeight / 2, 0, D.post, D.postHeight, D.post, K.body, { surface: 'paint' });
-    c.box(u - D.post / 2 - 0.02, 0.55, 0, 0.04, 0.3, 0.22, 0x8d949b, { collider: false, surface: 'paint' });
-    c.box(u, D.postHeight + 0.05, 0, D.post + 0.04, 0.1, D.post + 0.04, K.dark, { collider: false });
-    c.led(u, D.postHeight + 0.125, 0, 0.09, 0.05, 0.09, 0x5fe36a);
-    // Frame of the status screen, charging contacts, tyre stops, cable to the ground.
-    const f = u - D.post / 2;
-    c.box(f + 0.012, 1.15, 0, 0.03, 0.58, 0.78, K.dark, { collider: false });
-    for (const v of [-0.06, 0.06]) c.s.rod('copper', 0.022, 0.06, c.at(f - 0.06, 0.55, v), [0, 0, 90], 8);
-    c.box(f - 0.03, 0.74, 0, 0.05, 0.04, 0.26, K.stripe, { collider: false });
-    for (const v of [-0.41, 0.41]) c.box(f - 0.1, D.padHeight + 0.035, v, 0.12, 0.07, 0.16, YELLOW, { collider: false });
-    c.s.add(tube([c.at(u + 0.08, 0.9, 0.15), c.at(u + 0.1, 0.5, 0.2), c.at(u + 0.04, 0.12, 0.24), c.at(u - 0.12, 0.08, 0.3)], 0.018, 6, 4), RUBBER);
-    for (let i = 0; i < 4; i++) c.box(u, 0.25 + i * 0.06, D.post / 2 + 0.004, D.post * 0.6, 0.02, 0.012, K.dark, { collider: false });
-    // Painted bolt: this is where it charges.
-    c.s.group(c.at(-0.12, D.padHeight + 0.004, 0), [-90, 0, -90], () => c.s.add(extrude([[-0.03, 0.26], [-0.16, -0.03], [-0.03, -0.03], [-0.07, -0.26], [0.16, 0.06], [0.03, 0.06], [0.09, 0.26]], 0.008, 0.001), tint('white', K.stripe)));
   }
 
   /** A straight belt at the line's height: frame, frictionless slab, moving surface, rails, legs, end rollers. */

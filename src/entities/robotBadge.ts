@@ -15,6 +15,8 @@ export class RobotBadge {
   private readonly mast: THREE.Mesh;
   private readonly flag: THREE.Mesh;
   private readonly basket = new THREE.Group();
+  /** Mast and pennant, hinged at the mast's foot. */
+  private readonly hinge = new THREE.Group();
   private key = '';
 
   constructor() {
@@ -30,9 +32,9 @@ export class RobotBadge {
     this.flag = new THREE.Mesh(new THREE.PlaneGeometry(B.width, B.height).translate(-B.width / 2, 0, 0.004), mat);
     const back = new THREE.Mesh(new THREE.PlaneGeometry(B.width, B.height).rotateY(Math.PI).translate(-B.width / 2, 0, -0.004), mat);
     this.flag.add(back);
-    this.group.add(this.mast, this.flag, this.basket);
-    this.mast.position.set(B.x, B.y, B.z);
-    this.flag.position.set(B.x, B.y, B.z);
+    this.hinge.add(this.mast, this.flag);
+    this.group.add(this.hinge, this.basket);
+    this.hinge.position.set(B.x, B.y, B.z);
     // Open basket: a rim and four corner posts.
     const steel = new THREE.MeshStandardMaterial({ color: 0x3d4247, roughness: 0.5, metalness: 0.5 });
     const K = TEAM.basket, w = B.basket.w, d = B.basket.d, bar = 0.025;
@@ -49,15 +51,16 @@ export class RobotBadge {
     }
   }
 
-  /** Redraws when something changed; the pennant swings a little with the speed (m/s). */
-  update(p: RobotProfile, speed: number, time: number): void {
+  /** Redraws when something changed; the pennant swings a little with the speed (m/s). `duck` (0..1): folded back. */
+  update(p: RobotProfile, speed: number, time: number, duck = 0): void {
+    this.hinge.rotation.z = duck * 1.45;
     this.flag.rotation.y = Math.sin(time * 5 + p.num) * Math.min(0.22, 0.03 + speed * 0.07);
     const B = TEAM.badge, lv = levelOf(p), h = B.mast + B.mastPerAntenna * tierOf(p, 'antenna');
     const key = `${p.name}|${lv}|${h}|${tierOf(p, 'basket')}`;
     if (key === this.key) return;
     this.key = key;
     this.mast.scale.y = h;
-    this.flag.position.y = B.y + h - B.height / 2;
+    this.flag.position.y = h - B.height / 2;
     this.basket.visible = tierOf(p, 'basket') > 0;
     const g = this.canvas.getContext('2d')!, W = this.canvas.width, H = this.canvas.height;
     const color = B.colors[Math.min(B.colors.length - 1, Math.floor((lv - 1) / 2))];

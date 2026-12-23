@@ -8,13 +8,12 @@ import type { GameState, MachineState } from '../state/gameState';
 import { LOCAL_PLAYER_ID, type CommandBus } from '../core/commands';
 import { WORLD } from '../data/world';
 import { PLAYER } from '../data/player';
-import { MACHINES, MACHINE_ORDER, LINE, isLinePiece, type MachineKind } from '../data/machines';
+import { MACHINES, MACHINE_ORDER, LINE, type MachineKind } from '../data/machines';
 import { binFootprint, canPlaceBin, moveBin, snap, type Rect } from '../systems/layout';
 import { openDocks } from '../systems/docks';
-import { profileOf } from '../systems/team';
 import { fr } from '../i18n/fr';
 import {
-  canPlaceMachine, machineFootprint, machinePorts, moveMachine, snapMachine, cycleSorterTarget, cycleRobotFilter, toggleOverflow, placeMachine, storeMachine,
+  canPlaceMachine, machineFootprint, machinePorts, moveMachine, snapMachine, cycleSorterTarget, toggleOverflow, placeMachine, storeMachine,
   stockOf, receiverPose, toWorld,
 } from '../systems/machines';
 
@@ -37,7 +36,7 @@ interface Moving {
 const _eye = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 /** Hotbar keys: slot i holds MACHINE_ORDER[i]. */
-export const HOTBAR_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7'];
+export const HOTBAR_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'];
 
 /**
  * Yard layout (GDD § 3.4): look at a bin or a machine, F to pick it up; it follows the aim on a grid,
@@ -116,11 +115,6 @@ export class LayoutTool {
       const open = toggleOverflow(this.state, c.machineId);
       if (open !== null) this.onMachinesChanged(open ? fr.machines.overflowOpen : fr.machines.overflowClosed);
     });
-    commands.register('setRobot', (c) => {
-      const f = cycleRobotFilter(this.state, c.machineId);
-      const m = this.state.machines.find((x) => x.id === c.machineId);
-      if (f && m) this.onMachinesChanged(fr.machines.robotSet(profileOf(this.state, m).name, fr.robots.filters[f]));
-    });
   }
 
   get isActive(): boolean {
@@ -180,8 +174,6 @@ export class LayoutTool {
         this.commands.dispatch({ type: 'setSorter', playerId: LOCAL_PLAYER_ID, machineId: t.id });
       } else if (t?.type === 'machine' && inp.wasPressed('KeyE') && this.aimedMachine?.kind === 'receiver') {
         this.commands.dispatch({ type: 'setOverflow', playerId: LOCAL_PLAYER_ID, machineId: t.id });
-      } else if (t?.type === 'machine' && inp.wasPressed('KeyE') && this.aimedMachine?.kind === 'robot') {
-        this.commands.dispatch({ type: 'setRobot', playerId: LOCAL_PLAYER_ID, machineId: t.id });
       }
       return;
     }
@@ -225,7 +217,7 @@ export class LayoutTool {
       }
       f = machineFootprint(kind, m.x, m.z, m.rot, m.mirror);
       m.valid = canPlaceMachine(this.state, id, kind, m.x, m.z, m.rot, m.mirror) && !this.playerBlocks(kind, m, f);
-      height = kind === 'receiver' ? LINE.receiver.floorHeight + 0.4 : kind === 'robot' ? 0.3 : LINE.beltHeight;
+      height = kind === 'receiver' ? LINE.receiver.floorHeight + 0.4 : LINE.beltHeight;
       this.placeArrows(kind, m);
       if (inp.wasPressed('KeyX')) {
         this.cancel();
@@ -233,7 +225,7 @@ export class LayoutTool {
         return;
       }
     }
-    for (const a of this.arrows) a.visible = kind !== null && isLinePiece(kind);
+    for (const a of this.arrows) a.visible = kind !== null;
     this.ghost.visible = true;
     this.ghostBox.position.set((f.x0 + f.x1) / 2, 0.02, (f.z0 + f.z1) / 2);
     this.ghostBox.scale.set(f.x1 - f.x0, height, f.z1 - f.z0);

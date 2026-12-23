@@ -98,7 +98,7 @@ export const SCENERY = {
       { x: -21.5, z: -27.5, stack: 6 }, { x: -19.9, z: -27.6, stack: 3 }, { x: 26.5, z: -27.5, stack: 5 }, { x: 24.8, z: -27.6, stack: 8 },
     ],
     barrels: [
-      { x: -22.8, z: -24.6, color: 0x2e6db0 }, { x: -22.1, z: -25.4, color: 0x2e6db0 }, { x: -21.3, z: -24.7, color: 0xc0392b },
+      { x: -23.4, z: -28.4, color: 0x2e6db0 }, { x: -22.9, z: -29, color: 0x2e6db0 }, { x: -24.3, z: -28.6, color: 0xc0392b },
       { x: 27.8, z: -24.2, color: 0x2e8b57 }, { x: 27.1, z: -23.4, color: 0x2e8b57 },
     ],
     tank: { x: 23.8, z: -24.6 },

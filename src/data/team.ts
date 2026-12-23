@@ -25,10 +25,6 @@ export const ROBOT_UPGRADES: RobotUpgradeDef[] = [
 export type TeamMode = 'balanced' | 'turbo' | 'eco';
 export const TEAM_MODES: TeamMode[] = ['balanced', 'turbo', 'eco'];
 
-/** Where a robot works: around its dock, on an unloading dock, or emptying the containers on the pads. */
-export type RobotPost = 'auto' | 'dock1' | 'dock2' | 'pads';
-export const ROBOT_POSTS: RobotPost[] = ['auto', 'dock1', 'dock2', 'pads'];
-
 /** Material the whole crew picks up first, or none. */
 export type TeamPriority = MaterialId | 'none';
 
@@ -42,9 +38,10 @@ export const TEAM = {
    * the one it just picked up, up to `maxKg` in all.
    */
   basket: { rangeM: 5, maxKg: 45, x: -0.3, y: 0.62, stackY: 0.26, moveS: 0.3 },
-  /** Heaviest item (kg) and work radius (m) per tier (tier 0: ROBOT.maxMassKg, ROBOT.workRadius). */
+  /** Heaviest item (kg) per tier (tier 0: ROBOT.maxMassKg). */
   liftKg: [30, 40, 60],
-  antennaM: [12, 17, 24],
+  /** Better sight ('antenna'): the arm picks up and lets go faster, × (1 + this × tier). */
+  sightStep: 0.35,
   /** Upkeep added per upgrade tier fitted (€/day). */
   upkeepPerTier: 1,
   modes: {
@@ -61,8 +58,6 @@ export const TEAM = {
   craneReach: 5.4,
   /** Pad containers: the robot stands this far (m) from the container's yard-side end. */
   padStand: 1.0,
-  /** Working on the pads: the middle of its work area. */
-  padsCenter: { x: -11, z: 0 },
   /** Pennant on a mast at the robot's back (robot frame, m); its color changes every two levels. */
   badge: {
     x: -0.42, y: 0.55, z: -0.28, mast: 1.0, mastPerAntenna: 0.35, width: 0.5, height: 0.22,

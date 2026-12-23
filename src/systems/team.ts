@@ -1,51 +1,49 @@
-import { MACHINES } from '../data/machines';
-import { ROBOT } from '../data/robots';
-import { DOCKS } from '../data/docks';
-import { ROBOT_UPGRADES, ROBOT_POSTS, TEAM, type RobotPost, type RobotUpgradeId } from '../data/team';
-import type { GameState, MachineState, RobotProfile } from '../state/gameState';
+import { ROBOT, ROBOT_JOBS, jobTakes, type RobotFocus, type RobotJob } from '../data/robots';
+import { ROBOT_UPGRADES, TEAM, type RobotUpgradeId } from '../data/team';
+import type { ItemId } from '../data/items';
+import type { MaterialId } from '../data/materials';
+import type { GameState, RobotProfile } from '../state/gameState';
+import { newRobot } from './crewMigration';
 import { dockCount } from './docks';
 
-/** The robots' crew (GDD § 8.8): identities, experience, upgrades, orders. Pure. */
+/** The robots' crew (GDD § 8.7, 8.8): purchase, identities, experience, upgrades, orders. Pure. */
 
-export const robotDocks = (state: GameState): MachineState[] => state.machines.filter((m) => m.kind === 'robot');
+const shopOpen = (state: GameState) => state.phase === 'work' || state.phase === 'evening';
 
-/** A new robot's identity. */
-export function newProfile(state: GameState): RobotProfile {
-  const num = ++state.team.seq;
-  return {
-    num, name: TEAM.names[(num - 1) % TEAM.names.length], items: 0, kg: 0, today: { day: state.day, items: 0, kg: 0 },
-    ups: {}, spent: 0, post: 'auto',
-  };
+export function robotById(state: GameState, id: string): RobotProfile | undefined {
+  return state.team.robots.find((r) => r.id === id);
 }
 
-/** Gives an identity to every robot that has none (saves from before the crew): placed ones, then those in stock. */
-export function ensureTeam(state: GameState): void {
-  for (const m of robotDocks(state)) m.bot ??= newProfile(state);
-  const stock = state.inventory.robot ?? 0, pool = state.team.pool;
-  while (pool.length < stock) pool.push(newProfile(state));
-  if (pool.length > stock) pool.length = stock;
+// --- Purchase ---
+
+export const crewFull = (state: GameState): boolean => state.team.robots.length >= ROBOT.garage.bays;
+
+export function canBuyRobot(state: GameState): boolean {
+  return state.money >= ROBOT.price && !crewFull(state) && shopOpen(state);
 }
 
-export function profileOf(state: GameState, m: MachineState): RobotProfile {
-  return (m.bot ??= newProfile(state));
+/** Buys a robot: it is at work at once. Null if it can't be bought (money, garage full). */
+export function buyRobot(state: GameState): RobotProfile | null {
+  if (!canBuyRobot(state)) return null;
+  state.money -= ROBOT.price;
+  const p = newRobot(state);
+  state.team.robots.push(p);
+  return p;
 }
 
-/** The robot taken out of stock: the most experienced one. */
-export function takeFromPool(state: GameState): RobotProfile {
-  const pool = state.team.pool;
-  if (pool.length === 0) return newProfile(state);
-  return pool.splice(pool.reduce((b, p, i) => (p.items > pool[b].items ? i : b), 0), 1)[0];
+/** What selling this robot pays back: part of its price and of its upgrades'. */
+export function robotResale(p: RobotProfile): number {
+  return Math.round(ROBOT.price * ROBOT.resale) + Math.round(p.spent * TEAM.upgradeResale);
 }
 
-/** The robot in stock a sale would take: the one with the least paid for it, then the least experienced. */
-export function robotToSell(state: GameState): RobotProfile | null {
-  return state.team.pool.reduce<RobotProfile | null>(
-    (b, p) => (!b || p.spent < b.spent || (p.spent === b.spent && p.items < b.items) ? p : b), null);
-}
-
-/** What the upgrades of the robot sold next pay back. */
-export function upgradeRefund(state: GameState): number {
-  return Math.round((robotToSell(state)?.spent ?? 0) * TEAM.upgradeResale);
+/** Sells a robot. Returns the refund, 0 if there is no such robot. */
+export function sellRobot(state: GameState, id: string): number {
+  const p = robotById(state, id);
+  if (!p || !shopOpen(state)) return 0;
+  state.team.robots = state.team.robots.filter((r) => r !== p);
+  const refund = robotResale(p);
+  state.money += refund;
+  return refund;
 }
 
 // --- Experience and upgrades ---
@@ -64,10 +62,10 @@ export function nextLevel(p: RobotProfile): { ratio: number; left: number } | nu
   return { ratio: (p.items - a) / (b - a), left: b - p.items };
 }
 
-export const tierOf = (p: RobotProfile | undefined, id: RobotUpgradeId): number => p?.ups[id] ?? 0;
+export const tierOf = (p: RobotProfile, id: RobotUpgradeId): number => p.ups[id] ?? 0;
 
-export function tiersFitted(p: RobotProfile | undefined): number {
-  return p ? ROBOT_UPGRADES.reduce((a, u) => a + tierOf(p, u.id), 0) : 0;
+export function tiersFitted(p: RobotProfile): number {
+  return ROBOT_UPGRADES.reduce((a, u) => a + tierOf(p, u.id), 0);
 }
 
 /** Upgrade slots earned and not used yet: one per level gained. */
@@ -79,11 +77,11 @@ export function upgradePrice(p: RobotProfile, id: RobotUpgradeId): number | null
   return ROBOT_UPGRADES.find((u) => u.id === id)!.prices[tierOf(p, id)] ?? null;
 }
 
-/** Fits an upgrade on a placed robot. False if it has no free slot, or there is no money. */
-export function upgradeRobot(state: GameState, machineId: string, id: RobotUpgradeId): boolean {
-  const m = robotDocks(state).find((x) => x.id === machineId);
-  if (!m || (state.phase !== 'work' && state.phase !== 'evening')) return false;
-  const p = profileOf(state, m), price = upgradePrice(p, id);
+/** Fits an upgrade on a robot. False if it has no free slot, or there is no money. */
+export function upgradeRobot(state: GameState, robotId: string, id: RobotUpgradeId): boolean {
+  const p = robotById(state, robotId);
+  if (!p || !shopOpen(state)) return false;
+  const price = upgradePrice(p, id);
   if (price === null || freeSlots(p) <= 0 || state.money < price) return false;
   state.money -= price;
   p.spent += price;
@@ -92,8 +90,8 @@ export function upgradeRobot(state: GameState, machineId: string, id: RobotUpgra
 }
 
 /** Counts an item sorted by a robot. True if it just reached a new level. */
-export function recordSorted(state: GameState, m: MachineState, kg: number): boolean {
-  const p = profileOf(state, m), before = levelOf(p);
+export function recordSorted(state: GameState, p: RobotProfile, kg: number): boolean {
+  const before = levelOf(p);
   if (p.today.day !== state.day) p.today = { day: state.day, items: 0, kg: 0 };
   p.today.items++;
   p.today.kg += kg;
@@ -111,6 +109,47 @@ export function cleanName(name: string): string {
   return [...name.replace(/\s+/g, ' ').trim()].slice(0, TEAM.nameMaxLength).join('').trim();
 }
 
+// --- Orders ---
+
+/** Jobs this robot can be given: the second dock once open, the clients' containers with a telescopic arm. */
+export function jobsFor(state: GameState, p: RobotProfile): RobotJob[] {
+  return ROBOT_JOBS.filter((j) => (j !== 'dock2' || dockCount(state) > 1) && (j !== 'pads' || tierOf(p, 'crane') > 0));
+}
+
+export function setJob(state: GameState, p: RobotProfile, job: RobotJob): boolean {
+  if (!jobsFor(state, p).includes(job)) return false;
+  p.job = job;
+  return true;
+}
+
+/** The next job in the list (E on a robot). */
+export function nextJob(state: GameState, p: RobotProfile): RobotJob {
+  const all = jobsFor(state, p);
+  return all[(all.indexOf(p.job) + 1) % all.length];
+}
+
+/** Same job and focus for everyone; a robot that can't do the job keeps its own. */
+export function applyToAll(state: GameState, from: RobotProfile): void {
+  for (const p of state.team.robots) {
+    setJob(state, p, from.job);
+    p.focus = { mats: [...from.focus.mats], items: [...from.focus.items] };
+  }
+}
+
+/** Adds or removes something from a robot's focus. */
+export function toggleFocus(focus: RobotFocus, what: { mat?: MaterialId; item?: ItemId }): RobotFocus {
+  const flip = <T>(list: T[], v: T | undefined) => (v === undefined ? [...list] : list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+  return { mats: flip(focus.mats, what.mat), items: flip(focus.items, what.item) };
+}
+
+/** Whether a robot's orders let it take this item. */
+export function robotTakes(p: Pick<RobotProfile, 'job' | 'focus'>, material: MaterialId, item?: ItemId): boolean {
+  if (!jobTakes(p.job, material)) return false;
+  const f = p.focus;
+  if (f.mats.length === 0 && f.items.length === 0) return true;
+  return f.mats.includes(material) || (item !== undefined && f.items.includes(item));
+}
+
 // --- What a robot can do ---
 
 export interface RobotStats {
@@ -120,38 +159,29 @@ export interface RobotStats {
   pickS: number;
   dropS: number;
   maxMassKg: number;
-  workRadius: number;
   /** Items its basket holds, on top of the one in its gripper. */
   basket: number;
   /** Takes items out of the clients' containers. */
   crane: boolean;
 }
 
-export function robotStats(state: GameState, m: MachineState): RobotStats {
-  const p = m.bot, mode = TEAM.modes[state.team.mode].speed;
-  const drive = (1 + TEAM.motorStep * tierOf(p, 'motor')) * mode;
+export function robotStats(state: GameState, p: RobotProfile): RobotStats {
+  const mode = TEAM.modes[state.team.mode].speed;
+  const drive = (1 + TEAM.motorStep * tierOf(p, 'motor')) * mode, arm = (1 + TEAM.sightStep * tierOf(p, 'antenna')) * mode;
   return {
     speed: ROBOT.speed * drive, accel: ROBOT.accel * drive, turnRate: ROBOT.turnRate * drive,
-    pickS: ROBOT.pickS / mode, dropS: ROBOT.dropS / mode,
-    maxMassKg: TEAM.liftKg[tierOf(p, 'lift')], workRadius: TEAM.antennaM[tierOf(p, 'antenna')],
+    pickS: ROBOT.pickS / arm, dropS: ROBOT.dropS / arm,
+    maxMassKg: TEAM.liftKg[tierOf(p, 'lift')],
     basket: tierOf(p, 'basket'),
     crane: tierOf(p, 'crane') > 0,
   };
 }
 
-/** Posts this robot can be sent to. */
-export function postsFor(state: GameState, m: MachineState): RobotPost[] {
-  return ROBOT_POSTS.filter((p) => (p !== 'dock2' || dockCount(state) > 1) && (p !== 'pads' || tierOf(m.bot, 'crane') > 0));
+/** Electricity and upkeep of a robot (€ per day). */
+export function robotUpkeep(state: GameState, p: RobotProfile): number {
+  return (ROBOT.dailyCost + TEAM.upkeepPerTier * tiersFitted(p)) * TEAM.modes[state.team.mode].upkeep;
 }
 
-/** Middle of the robot's work area: its post, or its own dock (`home`). */
-export function workCenter(state: GameState, m: MachineState, home: { x: number; z: number }): { x: number; z: number } {
-  const post = m.bot?.post ?? 'auto';
-  if (!postsFor(state, m).includes(post)) return home;
-  return post === 'dock1' ? DOCKS[0].zone : post === 'dock2' ? DOCKS[1].zone : post === 'pads' ? TEAM.padsCenter : home;
-}
-
-/** Electricity and upkeep of a placed robot (€ per day). */
-export function robotUpkeep(state: GameState, m: MachineState): number {
-  return (MACHINES.robot.dailyCost + TEAM.upkeepPerTier * tiersFitted(m.bot)) * TEAM.modes[state.team.mode].upkeep;
+export function crewUpkeep(state: GameState): number {
+  return state.team.robots.reduce((a, p) => a + robotUpkeep(state, p), 0);
 }

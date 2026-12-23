@@ -52,8 +52,8 @@ describe('second dock', () => {
 
   it('is refused while a machine stands there, and changes nothing', () => {
     const s = rich(false);
-    buyMachine(s, 'robot');
-    const id = placeMachine(s, 'robot', 23, 2, 0, false)!;
+    buyMachine(s, 'belt');
+    const id = placeMachine(s, 'belt', 23, 2, 0, false)!;
     Object.assign(s.bins[0], { x: 23, z: -3 });
     const before = serializeState(s);
     expect(dockBlockers(s).machines.map((m) => m.id)).toEqual([id]);
@@ -164,7 +164,6 @@ describe('older saves', () => {
   it('load without the second dock, the crew or the contract', () => {
     const s = createInitialState(1);
     s.money = 9000;
-    buyMachine(s, 'robot');
     const old = JSON.parse(serializeState(s));
     delete old.team;
     delete old.collectionPaused;
@@ -172,7 +171,7 @@ describe('older saves', () => {
     delete old.upgrades.collect;
     const back = deserializeState(JSON.stringify(old));
     expect(back.upgrades.dock2).toBe(0);
-    expect(back.team).toEqual({ mode: 'balanced', priority: 'none', pool: [], seq: 0 });
+    expect(back.team).toEqual({ mode: 'balanced', priority: 'none', robots: [], seq: 0 });
     expect(back.collectionPaused).toBe(false);
     expect(WORLD.unloadingZone).toBe(DOCKS[0].zone);
   });

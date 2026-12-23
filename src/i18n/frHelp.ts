@@ -22,7 +22,7 @@ export const frHelp = {
     names: {
       wrongBin: 'Une erreur de tri', composite: 'Un objet mixte', zoneFull: 'Quai saturé', broom: 'Le grand balai', heavy: 'Charge lourde', sellBin: 'Benne bien remplie',
       weighing: 'Pesée suspecte', reputation: 'Votre réputation', find: 'Un objet rare', dropoff: 'Benne déposée', machine: 'Poser une machine',
-      robot: 'Installer un robot', impact: 'Pollution', closing: 'Bientôt 19 h', contracts: 'Les contrats', orders: 'Encore du temps ?', untidy: 'Des restes d\'hier',
+      robot: 'Votre robot', impact: 'Pollution', closing: 'Bientôt 19 h', contracts: 'Les contrats', orders: 'Encore du temps ?', untidy: 'Des restes d\'hier',
     } as Record<TipId, string>,
     text: {
       wrongBin: 'Un mauvais objet dans une benne fait baisser sa pureté, donc son prix de vente : 10 % d\'intrus, c\'est 20 % de moins. Le panneau de la benne affiche la pureté.',
@@ -35,8 +35,8 @@ export const frHelp = {
       reputation: 'Un site vidé le soir et des clients bien traités font monter votre réputation. Les droits d\'entrée suivent, et à 4 étoiles un client de plus vient chaque jour.',
       find: 'Objet rare ! Ne le jetez pas : touche E pour le garder. Il ira dans la vitrine, près du bureau, et attirera des visiteurs.',
       dropoff: 'Videz la benne posée sur l\'emplacement vert avant l\'heure affichée. En retard, le client paie de moins en moins.',
-      machine: 'Une machine vous attend dans l\'inventaire. Touches 1 à 7 pour la sortir, molette pour la tourner, clic pour la poser. Commencez par le plateau de réception, sur le quai.',
-      robot: 'Posez la borne du robot (touche 7) près d\'un tas à trier. Touche E devant elle pour choisir ce qu\'il ramasse ; ses améliorations sont au bureau, onglet Équipe.',
+      machine: 'Une machine vous attend dans l\'inventaire. Touches 1 à 6 pour la sortir, molette pour la tourner, clic pour la poser. Commencez par le plateau de réception, sur le quai.',
+      robot: 'Votre robot travaille tout seul, sur tout le site. Touche E devant lui pour changer sa mission, G pour qu\'il vous suive ; ses préférences et ses améliorations sont au bureau, onglet Équipe.',
       impact: 'L\'impact monte à chaque kilo enfoui, et bien plus vite avec du métal. Au-delà du trait blanc, vous payez une amende chaque soir.',
       closing: 'Tout ce qui reste au sol à 19 h coûte des frais de stockage, et la journée est ratée. Le balai aide à finir vite.',
       contracts: 'Des clients proposent des contrats sur plusieurs jours : au bureau, onglet Contrats. Un contrat manqué ne coûte rien.',
@@ -89,7 +89,7 @@ export const frHelp = {
     actions: {
       endDay: 'Finir la journée', client: 'Faire venir un client', suspect: 'Client au poids suspect', lot: 'Tas à trier', find: 'Trouvaille', composites: 'Objets à casser',
       clean: 'Vider le site', fillBins: 'Remplir les bennes', unlock: 'Tout débloquer', machines: 'Une machine de chaque', demo: 'Ligne de tri montée',
-      robots: '3 robots en stock', level: '+1 niveau', modules: 'Tous les modules', tutorial: 'Refaire les premiers pas', tips: 'Revoir les astuces', restart: 'Nouvelle partie de test',
+      robots: '3 robots au travail', level: '+1 niveau', modules: 'Tous les modules', tutorial: 'Refaire les premiers pas', tips: 'Revoir les astuces', restart: 'Nouvelle partie de test',
     },
     done: 'Fait',
   },

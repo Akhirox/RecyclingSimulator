@@ -11,9 +11,9 @@ import { goalHtml, rateText } from './goalView';
 import { zoneLimitKg, nextPrice, upgradeLevel, canBuy, isAvailable, EXTRA_BIN_MATERIALS } from '../systems/shop';
 import { UPGRADES, type UpgradeDef, type UpgradeId } from '../data/shop';
 import type { MaterialId } from '../data/materials';
-import { MACHINES, MACHINE_ORDER, LINE_ORDER, ROBOT_ORDER, type MachineKind } from '../data/machines';
+import { MACHINES, MACHINE_ORDER, LINE_ORDER, type MachineKind } from '../data/machines';
 import { canBuyMachine, machineCount, stockOf, resaleValue } from '../systems/machines';
-import { ICONS, MACHINE_ICONS, esc, hex, keycap } from './kit';
+import { ICONS, MACHINE_ICONS, hex, keycap } from './kit';
 import { controlsCard } from './hud';
 import { logbookHtml, reputationTile } from './helpViews';
 import { devHtml, type DevAction, type DevLabels } from './devView';
@@ -21,9 +21,9 @@ import { challengesHtml, collectionHtml, contractsHtml, levelBar, modulesHtml, m
 import { canInstallAny, levelInfo, skillPoints } from '../systems/progress';
 import type { SkillId } from '../data/progress';
 import { canAccept } from '../systems/contracts';
-import { teamHtml, bindTeam, type TeamHandlers } from './teamView';
+import { teamHtml, bindTeam, buyRobotHtml, type TeamHandlers } from './teamView';
 import { dockBlockers } from '../systems/docks';
-import { upgradeRefund, robotDocks, profileOf, freeSlots } from '../systems/team';
+import { freeSlots } from '../systems/team';
 import { COLLECTION } from '../data/docks';
 
 const eur = fr.eur;
@@ -221,7 +221,7 @@ export class Screens {
     const orderable = state.orders.filter((o) => canOrder(state, o)).length;
     const body = tab === 'site' ? this.officeSite(state, zoneKg, waste, soldToday)
       : tab === 'sell' ? this.officeSell(state) : tab === 'team' ? teamHtml(state, h.team.live) : tab === 'contracts' ? contractsHtml(state) : this.officeOrders(state);
-    const slots = robotDocks(state).filter((m) => freeSlots(profileOf(state, m)) > 0).length;
+    const slots = state.team.robots.filter((p) => freeSlots(p) > 0).length;
     const closeNote = !can ? `<p class="err">${fr.goal.notYet}</p>`
       : waste > 0 ? `<p class="err">${fr.goal.closeWarning(fr.kg(waste), fr.eur0(leftoverPenalty(waste)))}</p>` : '';
     this.window('office', {
@@ -246,7 +246,7 @@ export class Screens {
     this.on('[data-contract]', (b) => h.contract(b.dataset.contract!));
     this.on('[data-order]', (b) => h.order(b.dataset.order!));
     this.on('[data-collect]', (b) => h.pauseCollection(b.dataset.collect === 'pause'));
-    if (tab === 'team') bindTeam(this.el, state, h.team);
+    if (tab === 'team') bindTeam(this.el, state, h.team, () => this.showOffice(state, zoneKg, wasteKg, h));
     this.on('[data-act=resume]', h.resume);
     this.on('[data-act=shop]', h.shop);
     this.on('[data-act=end]', h.endDay);
@@ -438,19 +438,19 @@ export class Screens {
         <div class="stamp"><span class="badge-n ${placed > 0 ? '' : 'none'}">${mt.owned(placed)}</span><span class="badge-ok ${stock > 0 ? '' : 'none'}">${mt.inStock(stock)}</span></div>
         <div class="card-text">${mt.effects[k]}</div>${chore}
         <div class="card-foot"><div class="cost">${fr.eur0(d.price)}<small>${mt.perDay(fr.eur0(d.dailyCost))}</small></div>
-          <div class="acts"><button data-sellstock="${k}" class="${stock > 0 ? '' : 'none'}">${mt.sellOne(fr.eur0(resaleValue(k) + (k === 'robot' ? upgradeRefund(state) : 0)))}</button>
+          <div class="acts"><button data-sellstock="${k}" class="${stock > 0 ? '' : 'none'}">${mt.sellOne(fr.eur0(resaleValue(k)))}</button>
           <button class="primary" data-machine="${k}" ${ok ? '' : 'disabled'}>${ok ? t.buyShort : t.noCash}</button></div></div></div>`;
     }).join('');
     let body: string;
     if (tab === 'line') body = `<p class="help">${mt.intro}<br><b>${mt.howTo}</b></p><div class="cards">${machineCards(LINE_ORDER)}</div>`;
-    else if (tab === 'robots') body = `<p class="help">${fr.robots.intro}<br><b>${fr.robots.howTo}</b></p><div class="cards">${machineCards(ROBOT_ORDER)}</div>${robotDocks(state).length > 0 ? `<div class="section-title">${ICONS.robot}${fr.team.tab}</div>${teamHtml(state, h.team.live)}` : ''}`;
+    else if (tab === 'robots') body = `<p class="help">${fr.robots.intro}<br><b>${fr.robots.howTo}</b></p>${buyRobotHtml(state)}${state.team.robots.length > 0 ? teamHtml(state, h.team.live) : ''}`;
     else if (tab === 'gear') body = `<p class="help">${t.gearIntro} ${t.intro}</p><div class="cards">${UPGRADES.filter((u) => u.group === 'gear').map(card).join('')}</div>`;
     else body = `<p class="help">${t.growthIntro}<br><b>${t.tomorrow(dailyClientCount(state))}</b></p><div class="cards">${UPGRADES.filter((u) => u.group === 'growth').map(card).join('')}</div>`;
     this.window('shop', {
       icon: ICONS.cart, title: day ? t.dayTitle : t.title(state.day + 1), sub: t.sub, money: state.money, closable: day,
       tabs: [
         { id: 'line', label: mt.title, icon: MACHINE_ICONS.belt },
-        { id: 'robots', label: fr.robots.title, icon: MACHINE_ICONS.robot },
+        { id: 'robots', label: fr.robots.title, icon: ICONS.robot },
         { id: 'gear', label: t.gearTitle, icon: ICONS.gear },
         { id: 'growth', label: t.growthTitle, icon: ICONS.grow },
       ],
@@ -461,7 +461,7 @@ export class Screens {
       this.shopTab = id as ShopTab;
       this.showShop(state, h);
     });
-    if (tab === 'robots') bindTeam(this.el, state, h.team);
+    if (tab === 'robots') bindTeam(this.el, state, h.team, () => this.showShop(state, h));
     this.on('[data-buy]', (b) => h.buy(b.dataset.buy as UpgradeId, b.dataset.mat as MaterialId | undefined));
     this.on('[data-machine]', (b) => h.buyMachine(b.dataset.machine as MachineKind));
     this.on('[data-sellstock]', (b) => h.sellStock(b.dataset.sellstock as MachineKind));
@@ -494,7 +494,7 @@ export class Screens {
   /** What the player must move before the second dock can open, or an empty text. */
   private dockBlocked(state: GameState): string {
     const b = dockBlockers(state);
-    const names = b.machines.map((m) => m.kind === 'robot' ? esc(profileOf(state, m).name) : fr.machines.names[m.kind]);
+    const names = b.machines.map((m) => fr.machines.names[m.kind]);
     return names.length > 0 ? fr.docks.blocked([...new Set(names)].join(', ')) : '';
   }
 

@@ -126,3 +126,14 @@ export const ITEM_SOUND: Record<ItemId, ImpactSound> = {
 
 /** Correct deposits chain up a pentatonic scale (semitones above the base note). */
 export const COMBO_SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+
+/** A sorting robot's voice, by mood: beeps from one pitch to another (Hz), each this long (s). */
+export type Chirp = 'hello' | 'job' | 'ok' | 'level' | 'sad' | 'sleep';
+export const CHIRPS: Record<Chirp, [number, number, number][]> = {
+  hello: [[520, 780, 0.12], [780, 700, 0.07], [880, 1180, 0.16]],
+  job: [[700, 720, 0.07], [930, 950, 0.1]],
+  ok: [[820, 1040, 0.08]],
+  level: [[620, 640, 0.08], [780, 800, 0.08], [930, 950, 0.08], [1240, 1260, 0.2]],
+  sad: [[560, 480, 0.14], [430, 330, 0.2]],
+  sleep: [[620, 420, 0.2], [420, 300, 0.28]],
+};

@@ -2,12 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { createInitialState } from '../src/state/gameState';
 import {
   buildNavGrid, findPath, isFree, lineOfSight, pathLength, binSpots, landfillSpots, dropSpotsFor, chooseDrop, chooseItem,
-  dockPark, robotObstacles, connected, type ItemView,
+  compositeSpots, connected, duckAreas, garageBay, waitSpot, type ItemView, type RobotAbility,
 } from '../src/systems/robots';
-import { ROBOT, robotTakes } from '../src/data/robots';
+import { ROBOT, noFocus, type RobotJob } from '../src/data/robots';
+import { robotTakes } from '../src/systems/team';
 import { WORLD } from '../src/data/world';
-import { buyMachine, placeMachine, cycleRobotFilter, snapMachine, feedsInto, machinesDailyCost, canPlaceMachine, receiverPose, toggleOverflow, overflowSides, overflowGate } from '../src/systems/machines';
-import { MACHINES } from '../src/data/machines';
+import { buyMachine, placeMachine, receiverPose, toggleOverflow, overflowSides, overflowGate } from '../src/systems/machines';
 import { LANDFILL_ID } from '../src/systems/containers';
 
 const fresh = () => {
@@ -102,11 +102,11 @@ describe('robots: containers', () => {
 
 describe('robots: choosing an item', () => {
   const view = (o: Partial<ItemView>): ItemView => ({ id: 1, x: 0, y: 0.2, z: -2, speed: 0, massKg: 5, material: 'steel', ...o });
+  const orders = (job: RobotJob, focus = noFocus()): RobotAbility => ({ takes: (it) => robotTakes({ job, focus }, it.material, it.def) });
 
-  it('takes the nearest item lying still in its area, of a kind it takes', () => {
+  it('takes the nearest item lying still anywhere on the site, of a kind its job allows', () => {
     const s = fresh();
     const g = buildNavGrid(s);
-    const dock = { x: 6, z: -4 };
     const items = [
       view({ id: 1, x: 1, z: -2 }),
       view({ id: 2, x: 3, z: -3 }),
@@ -114,23 +114,41 @@ describe('robots: choosing an item', () => {
       view({ id: 4, x: 4.5, z: -3.5, speed: 2 }), // still moving
       view({ id: 5, x: 5, z: -4, y: 1.3 }), // up on something
       view({ id: 6, x: 5.5, z: -4, material: 'waste' }),
-      view({ id: 7, x: -10, z: -25 }), // out of its area
     ];
-    const pick = (filter: 'all' | 'metals' | 'waste', skip = (_: number) => false) =>
-      chooseItem(s, g, items, { x: 6, z: -4 }, dock, filter, skip)?.item.id;
+    const pick = (job: RobotJob, skip = (_: number) => false) => chooseItem(s, g, items, { x: 6, z: -4 }, skip, [], orders(job))?.item.id;
     expect(pick('all')).toBe(6);
     expect(pick('metals')).toBe(2);
     expect(pick('waste')).toBe(6);
     expect(pick('metals', (id) => id === 2)).toBe(1);
+    // The far end of the yard is part of its work too.
+    expect(chooseItem(s, g, [view({ id: 7, x: -10, z: -25 })], { x: 26, z: -10 }, () => false)?.item.id).toBe(7);
   });
 
-  it('leaves items in a bin or on a drop-off pad alone', () => {
+  it('sticks to its focus: materials, or precise items', () => {
+    const s = fresh(), g = buildNavGrid(s), at = { x: 6, z: -4 };
+    const items = [view({ id: 1, x: 5, def: 'radiator' }), view({ id: 2, x: 3, material: 'copper', def: 'copperPipe' })] as ItemView[];
+    const pick = (focus: ReturnType<typeof noFocus>) => chooseItem(s, g, items, at, () => false, [], orders('all', focus))?.item.id;
+    expect(pick(noFocus())).toBe(1);
+    expect(pick({ mats: ['copper'], items: [] })).toBe(2);
+    expect(pick({ mats: [], items: [items[1].def!] })).toBe(2);
+    expect(pick({ mats: ['aluminium'], items: [] })).toBeUndefined();
+  });
+
+  it('clears its dock before nearer items elsewhere', () => {
+    const s = fresh(), g = buildNavGrid(s);
+    const items = [view({ id: 1, x: 9, z: -8 }), view({ id: 2, x: 1, z: -2 })];
+    expect(chooseItem(s, g, items, { x: 10, z: -8 }, () => false)?.item.id).toBe(1);
+    expect(chooseItem(s, g, items, { x: 10, z: -8 }, () => false, [], { dockFirst: 0 })?.item.id).toBe(2);
+  });
+
+  it('leaves items in a bin or on a drop-off pad alone, and composites while nothing takes them', () => {
     const s = fresh();
     const g = buildNavGrid(s);
     const b = s.bins[0];
     const pad = WORLD.dropPads.pads[0];
-    const items = [view({ id: 1, x: b.x, z: b.z }), view({ id: 2, x: pad.x, z: pad.z })];
-    expect(chooseItem(s, g, items, { x: 10, z: -4 }, { x: 6, z: -4 }, 'all', () => false)).toBeNull();
+    const items = [view({ id: 1, x: b.x, z: b.z }), view({ id: 2, x: pad.x, z: pad.z }), view({ id: 3, x: 5, composite: true })];
+    expect(compositeSpots(s)).toEqual([]);
+    expect(chooseItem(s, g, items, { x: 10, z: -4 }, () => false)).toBeNull();
   });
 
   it('reaches over a receiving floor\'s side wall, not into its funnel', () => {
@@ -144,50 +162,49 @@ describe('robots: choosing an item', () => {
     const edge = view({ id: 1, x: rec.x + 4, z: rec.z + 3, y: 0.3 });
     const middle = view({ id: 2, x: rec.x, z: rec.z + 3, y: 0.3 });
     const funnel = view({ id: 3, x: rec.x + 3.5, z: rec.z - 1.5, y: 0.3 });
-    const pick = (it: ItemView) => chooseItem(s, g, [it], { x: rec.x + 6, z: rec.z }, { x: rec.x + 6, z: rec.z }, 'all', () => false)?.item.id ?? null;
+    const pick = (it: ItemView) => chooseItem(s, g, [it], { x: rec.x + 6, z: rec.z }, () => false)?.item.id ?? null;
     expect(pick(edge)).toBe(1);
     expect(pick(middle)).toBeNull();
     expect(pick(funnel)).toBeNull();
   });
 
-  it('filters by setting', () => {
-    expect(robotTakes('all', 'copper')).toBe(true);
-    expect(robotTakes('metals', 'waste')).toBe(false);
-    expect(robotTakes('metals', 'aluminium')).toBe(true);
-    expect(robotTakes('waste', 'steel')).toBe(false);
+  it('spreads over a container\'s stand points', () => {
+    const s = fresh(), g = buildNavGrid(s), from = { x: 0, z: -6 };
+    const spots = dropSpotsFor(s, 'steel', 5);
+    const a = chooseDrop(g, spots, from)!, b = chooseDrop(g, spots, from, [a.stand])!;
+    expect(Math.hypot(a.stand.x - b.stand.x, a.stand.z - b.stand.z)).toBeGreaterThan(ROBOT.radius * 2);
   });
 });
 
-describe('robots: the dock as a machine', () => {
-  it('is bought, placed, set and billed like a machine, but never joins the line', () => {
-    const s = fresh();
-    expect(buyMachine(s, 'robot')).toBe(true);
-    const id = placeMachine(s, 'robot', 6, -12, 0, false)!;
-    expect(id).not.toBeNull();
-    const m = s.machines.find((x) => x.id === id)!;
-    expect(m.filter).toBe('all');
-    expect(cycleRobotFilter(s, id)).toBe('metals');
-    expect(cycleRobotFilter(s, id)).toBe('waste');
-    expect(cycleRobotFilter(s, id)).toBe('all');
-    expect(machinesDailyCost(s)).toBe(MACHINES.robot.dailyCost);
-    // A belt placed right after it does not snap to it, and nothing feeds into it.
-    buyMachine(s, 'belt');
-    expect(snapMachine(s, 'x', 'belt', 6 + 0.7 + 1.5 + 0.3, -12, 0, false).linked).toBe(false);
-    expect(feedsInto(s, m)).toBeNull();
+describe('robots: the garage and waiting', () => {
+  it('every bay leads to the whole yard', () => {
+    const g = buildNavGrid(fresh());
+    for (let i = 0; i < ROBOT.garage.bays + 3; i++) {
+      const { front } = garageBay(i);
+      expect(isFree(g, front), `bay ${i}`).toBe(true);
+      expect(connected(g, front, { x: 0, z: -2 })).toBe(true);
+    }
   });
 
-  it('parks on its pad, clear of its post, and robots can drive over other pads', () => {
+  it('waits aside: off the zone, clear of the stand points and of the others', () => {
+    const s = fresh(), g = buildNavGrid(s), others = [{ x: 12, z: -6 }];
+    const stand = binSpots(s.bins[1])[0].stand;
+    const p = waitSpot(s, g, stand, others)!;
+    for (const o of [...others, ...s.bins.flatMap(binSpots).map((x) => x.stand)]) expect(Math.hypot(o.x - p.x, o.z - p.z)).toBeGreaterThanOrEqual(ROBOT.waitClearM);
+    const q = waitSpot(s, g, { x: 0, z: -2 }, [])!;
+    expect(Math.abs(q.x) > 4.5 || Math.abs(q.z + 2) > 4).toBe(true);
+  });
+
+  it('drives under the middle of a straight belt, not through its legs', () => {
     const s = fresh();
-    buyMachine(s, 'robot');
-    placeMachine(s, 'robot', 6, -12, 1, false);
-    const d = s.machines[0];
+    s.machines = [{ id: 'b', kind: 'belt', x: 4, z: -14, rot: 0, mirror: false }];
     const g = buildNavGrid(s);
-    const park = dockPark(d);
-    expect(Math.hypot(park.x - d.x, park.z - d.z)).toBeLessThan(0.5);
-    // Only the post is an obstacle.
-    expect(robotObstacles(s).length).toBe(ROBOT.noGo.length + s.bins.length + 1);
-    expect(findPath(g, { x: 0, z: -2 }, park)).not.toBeNull();
-    expect(canPlaceMachine(s, 'y', 'robot', 0, 8, 0, false)).toBe(false); // not in the bay
+    expect(isFree(g, { x: 4, z: -14 })).toBe(true);
+    expect(isFree(g, { x: 2.6, z: -14 })).toBe(false);
+    expect(lineOfSight(g, { x: 4, z: -16 }, { x: 4, z: -12 })).toBe(true);
+    const [d] = duckAreas(s);
+    expect(d.z0).toBeLessThan(-14.5);
+    expect(d.z1).toBeGreaterThan(-13.5);
   });
 });
 
@@ -200,18 +217,23 @@ describe('robots: receiving floor overflow', () => {
     return { s, rec: s.machines[0] };
   };
 
-  it('opens the gates with E, toward the robots near them', () => {
+  it('opens the gate on the side of the metal bins', () => {
     const { s, rec } = withReceiver();
     expect(overflowSides(s, rec)).toEqual({ pos: false, neg: false });
     expect(toggleOverflow(s, rec.id)).toBe(true);
-    // No robot near: both gates.
+    const sides = overflowSides(s, rec);
+    expect(sides.pos).not.toBe(sides.neg);
+    // The default bins stand to the east.
+    expect(overflowGate(rec, sides.pos ? 1 : -1).x).toBeGreaterThan(rec.x);
+    for (const b of s.bins) b.x = -b.x;
+    expect(overflowSides(s, rec)).toEqual({ pos: sides.neg, neg: sides.pos });
+    // Something right against that gate: the other one.
+    const west = overflowGate(rec, sides.pos ? -1 : 1);
+    Object.assign(s.bins[0], { x: west.x - 1.5, z: west.z });
+    expect(overflowSides(s, rec)).toEqual(sides);
+    // No bins at all: both.
+    s.bins = [];
     expect(overflowSides(s, rec)).toEqual({ pos: true, neg: true });
-    // A dock beside the +v gate: only that one.
-    const gp = overflowGate(rec, 1);
-    buyMachine(s, 'robot');
-    const out = { x: gp.x + Math.sign(gp.x - rec.x) * 3, z: gp.z };
-    expect(placeMachine(s, 'robot', out.x, out.z, 0, false)).toBeTruthy();
-    expect(overflowSides(s, rec)).toEqual({ pos: true, neg: false });
     expect(toggleOverflow(s, rec.id)).toBe(false);
     expect(overflowSides(s, rec)).toEqual({ pos: false, neg: false });
   });
@@ -219,10 +241,8 @@ describe('robots: receiving floor overflow', () => {
   it('leaves an item it could not deliver anywhere it can drive to', () => {
     const s = fresh();
     const g = buildNavGrid(s);
-    // The landfill's stand points are reachable from the yard; the road is not.
     const lf = landfillSpots()[0];
     expect(connected(g, { x: 6, z: -12 }, lf.stand)).toBe(true);
-    // Wall the robot in: a ring of bins around a point would do; simpler, a point inside the vehicle bay.
     expect(connected(g, { x: 6, z: -12 }, { x: 0, z: 20 })).toBe(false);
   });
 });

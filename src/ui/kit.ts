@@ -46,7 +46,6 @@ export const MACHINE_ICONS: Record<MachineKind, string> = {
   corner: svg('<path d="M4 20V12a8 8 0 0 1 8-8h8"/><path d="M8 20v-8a4 4 0 0 1 4-4h8"/><path d="M17 3l3 3-3 3"/>'),
   magnet: svg('<path d="M6 3v9a6 6 0 0 0 12 0V3"/><path d="M6 7h3M15 7h3"/><path d="M10 3v9a2 2 0 0 0 4 0V3"/>'),
   sorter: svg('<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
-  robot: svg('<rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 8V4M9 13h.01M15 13h.01"/><circle cx="12" cy="3" r="1"/><path d="M7 21h2M15 21h2"/>'),
 };
 
 /** Pictograms of the player's modules. */

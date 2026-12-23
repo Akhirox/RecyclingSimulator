@@ -15,7 +15,7 @@ import { ITEMS, type ItemId } from '../data/items';
 import { DOCKS } from '../data/docks';
 import type { TeamHandlers, RobotLive } from '../ui/teamView';
 import { collectBins, collectionDue } from '../systems/collection';
-import { cleanName, ensureTeam, profileOf, robotDocks, upgradeRobot } from '../systems/team';
+import { applyToAll, buyRobot, cleanName, robotById, robotResale, sellRobot, setJob, upgradeRobot } from '../systems/team';
 import type { Screens } from '../ui/screens';
 import type { HudBar } from '../ui/hudBar';
 import type { CommandBus } from './commands';
@@ -42,7 +42,11 @@ export interface SessionDeps {
   /** Mass (kg) of the items lying in each open unloading zone. */
   zoneKg(): number[];
   /** What a robot is doing, for the crew's panel. */
-  robotLive(machineId: string): RobotLive | null;
+  robotLive(robotId: string): RobotLive | null;
+  /** The crew changed: a robot bought (it comes out of the garage) or sold. */
+  syncCrew(bought?: string): void;
+  /** A robot got new orders. */
+  robotOrdered(robotId: string): void;
   /** Mass (kg) of all the waste still on the site (lying around, carried, or in a pad container). */
   wasteKg(): number;
   screens: Screens;
@@ -121,20 +125,43 @@ export class Session {
       this.d.hudBar.toast(fr.machines.sold(fr.eur0(refund)));
       if (this.d.screens.isOpen) this.openShop();
     });
+    d.commands.register('buyRobot', () => {
+      const p = buyRobot(this.state);
+      if (!p) return;
+      this.d.syncCrew(p.id);
+      this.saveEvening();
+      this.d.hudBar.toast(fr.robots.arrived(p.name));
+      this.redraw();
+    });
+    d.commands.register('sellRobot', (cmd) => {
+      const p = robotById(this.state, cmd.robotId), refund = p ? robotResale(p) : 0;
+      if (!p || sellRobot(this.state, p.id) <= 0) return;
+      this.d.syncCrew();
+      this.saveEvening();
+      this.d.hudBar.toast(fr.robots.sold(p.name, fr.eur0(refund)));
+      this.redraw();
+    });
     d.commands.register('robotOrder', (cmd) => {
-      const m = robotDocks(this.state).find((x) => x.id === cmd.machineId);
-      if (!m) return;
-      const p = profileOf(this.state, m), name = cmd.name !== undefined ? cleanName(cmd.name) : '';
+      const p = robotById(this.state, cmd.robotId);
+      if (!p) return;
+      const name = cmd.name !== undefined ? cleanName(cmd.name) : '';
       if (name) p.name = name;
-      if (cmd.filter) m.filter = cmd.filter;
-      if (cmd.post) p.post = cmd.post;
+      if (cmd.focus) p.focus = cmd.focus;
+      if (cmd.job && setJob(this.state, p, cmd.job)) this.d.robotOrdered(p.id);
       // The name field already shows a new name (redrawing would swallow the click that left it).
-      if (cmd.filter || cmd.post) this.redraw();
+      if (cmd.job || cmd.focus) this.redraw();
+    });
+    d.commands.register('robotOrderAll', (cmd) => {
+      const p = robotById(this.state, cmd.robotId);
+      if (!p) return;
+      applyToAll(this.state, p);
+      for (const r of this.state.team.robots) this.d.robotOrdered(r.id);
+      this.d.hudBar.toast(fr.team.applied);
+      this.redraw();
     });
     d.commands.register('robotUpgrade', (cmd) => {
-      if (!upgradeRobot(this.state, cmd.machineId, cmd.upgrade)) return;
-      const m = robotDocks(this.state).find((x) => x.id === cmd.machineId)!;
-      this.d.hudBar.toast(fr.team.fitted(profileOf(this.state, m).name, fr.team.upgrades[cmd.upgrade]));
+      if (!upgradeRobot(this.state, cmd.robotId, cmd.upgrade)) return;
+      this.d.hudBar.toast(fr.team.fitted(robotById(this.state, cmd.robotId)!.name, fr.team.upgrades[cmd.upgrade]));
       this.saveEvening();
       this.redraw();
     });
@@ -160,8 +187,11 @@ export class Session {
     const cmd = this.d.commands, playerId = LOCAL_PLAYER_ID;
     return {
       live: (id) => this.state.phase === 'work' ? this.d.robotLive(id) : null,
-      order: (machineId, o) => cmd.dispatch({ type: 'robotOrder', playerId, machineId, ...o }),
-      upgrade: (machineId, upgrade) => cmd.dispatch({ type: 'robotUpgrade', playerId, machineId, upgrade }),
+      buy: () => cmd.dispatch({ type: 'buyRobot', playerId }),
+      sell: (robotId) => cmd.dispatch({ type: 'sellRobot', playerId, robotId }),
+      order: (robotId, o) => cmd.dispatch({ type: 'robotOrder', playerId, robotId, ...o }),
+      orderAll: (robotId) => cmd.dispatch({ type: 'robotOrderAll', playerId, robotId }),
+      upgrade: (robotId, upgrade) => cmd.dispatch({ type: 'robotUpgrade', playerId, robotId, upgrade }),
       team: (o) => cmd.dispatch({ type: 'teamOrder', playerId, ...o }),
     };
   }
@@ -482,6 +512,5 @@ export class Session {
   private replaceState(next: GameState): void {
     for (const k of Object.keys(this.state)) delete (this.state as unknown as Record<string, unknown>)[k];
     Object.assign(this.state, next);
-    ensureTeam(this.state);
   }
 }

@@ -11,7 +11,6 @@ import type { Broom } from '../player/broom';
 import type { ConveyorSystem } from '../entities/conveyors';
 import type { Traffic } from '../entities/traffic';
 import type { RobotSystem } from '../entities/robots';
-import { isLinePiece } from '../data/machines';
 import type { HandDeposit } from '../player/handRun';
 import type { CommandBus } from '../core/commands';
 import type { GameEvents } from '../core/events';
@@ -76,9 +75,11 @@ export class Soundscape {
       switch (cmd.type) {
         case 'sellBin':
         case 'sellStock':
+        case 'sellRobot':
           return () => (d.state.money > before ? this.v.cash() : this.v.denied());
         case 'buyUpgrade':
         case 'buyMachine':
+        case 'buyRobot':
         case 'placeOrder':
           return () => (d.state.money < before ? this.v.buy() : this.v.denied());
         case 'placeMachine':
@@ -251,7 +252,7 @@ export class Soundscape {
 
   private machines(world: number): void {
     const { state, conveyors } = this.d;
-    const line = state.machines.filter((m) => isLinePiece(m.kind));
+    const line = state.machines;
     const pieces = line.filter((m) => m.kind !== 'receiver');
     // The nearest receiving floor (one per dock).
     const rec = line.filter((m) => m.kind === 'receiver')
@@ -338,6 +339,7 @@ export class Soundscape {
       this.robotLoops.delete(id);
     }
     for (const m of this.d.robots.armMoves.splice(0)) if (world) this.v.servo(m, m.up);
+    for (const c of this.d.robots.chirps.splice(0)) if (world) this.v.chirp(c, c.kind);
   }
 
   private day(playing: boolean): void {

@@ -469,6 +469,12 @@ kbd.mouse { background: linear-gradient(#ffe08a, var(--accent)); box-shadow: 0 3
 .robot-card .bot-status { font-size: 13.5px; }
 .robot-card .bot-status .detail { display: block; }
 .robot-card .xp .mini { flex: 1; }
+.robot-card { border-top: 4px solid var(--job, transparent); }
+.robot-card .bot-status { min-height: 40px; }
+.robot-card .job-text { min-height: 34px; }
+.robot-card .opts.items { max-height: 150px; overflow-y: auto; padding: 6px; background: rgba(0,0,0,0.22); }
+.robot-card .opts .swatch { margin-right: 5px; }
+.screen .robot-card .danger { background: var(--bad); color: #fff; }
 .robot-card .ups-head { margin-top: 6px; min-height: 22px; }
 .robot-card .ups { display: flex; flex-direction: column; gap: 4px; }
 .screen .robot-card .up { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; padding: 5px 9px; text-align: left; font-size: 12.5px; white-space: normal; }

@@ -1,4 +1,4 @@
-import type { ImpactSound } from '../data/audio';
+import { CHIRPS, type Chirp, type ImpactSound } from '../data/audio';
 import type { CrashSound } from '../data/composites';
 import { setPannerPos, type AudioEngine, type Bus, type Vec3 } from './engine';
 
@@ -589,6 +589,17 @@ export class Voices {
     if (!s) return;
     this.tone(s.o, s.t, up ? 220 : 320, 0.4, 0.03, 'triangle', up ? 320 : 220, 0.05);
     this.burst(s.o, s.t + 0.38, 0.03, 0.08, { type: 'bandpass', freq: 2600, q: 2 });
+  }
+
+  /** A robot's little voice: two or three beeps, by mood. */
+  chirp(pos: Vec3, mood: Chirp): void {
+    const s = this.start('sfx', 0.55, pos);
+    if (!s) return;
+    CHIRPS[mood].forEach(([from, to, len], i) => {
+      const t = s.t + CHIRPS[mood].slice(0, i).reduce((a, c) => a + c[2] + 0.03, 0);
+      this.tone(s.o, t, from, len, 0.045, 'square', to, 0.01);
+      this.tone(s.o, t, from * 2, len, 0.018, 'triangle', to * 2, 0.01);
+    });
   }
 
   /** Throw charge: a servo winding up. */

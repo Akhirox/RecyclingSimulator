@@ -13,11 +13,11 @@ import { XP, SKILLS } from '../../src/data/progress';
 import { ITEMS, type ItemId } from '../../src/data/items';
 import { MACHINES, type MachineKind } from '../../src/data/machines';
 import { DAY } from '../../src/data/economy';
+import { ROBOT } from '../../src/data/robots';
 import type { RobotUpgradeId } from '../../src/data/team';
 import { collectBins, collectionDue } from '../../src/systems/collection';
 import { dockCount } from '../../src/systems/docks';
-import { buyMachine } from '../../src/systems/machines';
-import { freeSlots, recordSorted, upgradePrice, upgradeRobot } from '../../src/systems/team';
+import { buyRobot, freeSlots, recordSorted, upgradePrice, upgradeRobot } from '../../src/systems/team';
 import type { UpgradeId } from '../../src/data/shop';
 
 /**
@@ -198,7 +198,7 @@ export function simulate(o: SimOptions): SimResult {
   const phase4 = o.phase4 ?? ['crew', 'dock2', 'collect'];
   let line2 = false;
   let wasteTurn = false;
-  const robotUnits = () => state.machines.filter((m) => m.kind === 'robot');
+  const robotUnits = () => state.team.robots;
   let carry: ItemId[] = [];
   /** Comfortable days in a row (cleared, with spare time). */
   let easy = 0;
@@ -242,7 +242,7 @@ export function simulate(o: SimOptions): SimResult {
     let fees = 0, dropPaid = 0, demandS = 0, idleS = 0, lineAcc = 0, robotAcc = 0, lost = 0, itemCount = carry.length;
     /** When each dock is free again. */
     const docks = Array<number>(dockCount(state)).fill(0);
-    const pace = robotUnits().map((m) => crewFactor(m.bot?.ups ?? {}));
+    const pace = robotUnits().map((m) => crewFactor(m.ups));
     const crewPace = pace.reduce((a, b) => a + b, 0);
     let turn = 0;
     let work = (state.upgrades.tablet ?? 0) > 0 ? 0 : -GEAR.officeTripS;
@@ -309,7 +309,7 @@ export function simulate(o: SimOptions): SimResult {
           put(id, 0);
           // Experience, shared out by pace.
           const units = robotUnits();
-          if (units[turn % units.length].bot) recordSorted(state, units[turn % units.length], ITEMS[id].massKg);
+          recordSorted(state, units[turn % units.length], ITEMS[id].massKg);
           turn++;
         }
       }
@@ -416,10 +416,10 @@ export function simulate(o: SimOptions): SimResult {
       // Upgrades when the day was too much for the crew.
       if (phase4.includes('crew') && !report.cleared) {
         for (const m of robotUnits()) {
-          while (m.bot && freeSlots(m.bot) > 0) {
-            const ups = m.bot.ups, spent = (ups.motor ?? 0) + (ups.basket ?? 0);
+          while (freeSlots(m) > 0) {
+            const ups = m.ups, spent = (ups.motor ?? 0) + (ups.basket ?? 0);
             const id = CREW_MODEL.order[spent];
-            if (!id || !spend(`up:${id}`, upgradePrice(m.bot, id) ?? Infinity, () => upgradeRobot(state, m.id, id))) break;
+            if (!id || !spend(`up:${id}`, upgradePrice(m, id) ?? Infinity, () => upgradeRobot(state, m.id, id))) break;
           }
         }
       }
@@ -444,14 +444,12 @@ export function simulate(o: SimOptions): SimResult {
       let got = false;
       const gear = line === 'none' ? GEAR_FIRST : [...GEAR_FIRST, ...GEAR_LATER];
       for (const id of gear) if ((state.upgrades[id] ?? 0) === 0 && buy(id)) { got = true; break; }
-      const robotPrice = MACHINES.robot.price;
+      const robotPrice = ROBOT.price;
       // Robots: instead of the line, or after the full line (beside its overflow gates).
       const wantRobot = !got && !report.cleared && robots < (state.upgrades.dock2 > 0 ? CREW_MODEL.maxRobots : ROBOT_MODEL.maxRobots) && (o.automation === 'robots' || line === 'full');
       if (wantRobot && state.money - robotPrice >= reserve) {
-        buyMachine(state, 'robot');
+        buyRobot(state);
         robots++;
-        delete state.inventory.robot;
-        state.machines.push({ id: `sim-r${robots}`, kind: 'robot', x: 0, z: 0, rot: 0, mirror: false, bot: state.team.pool.pop() });
         bought.push('robot');
         firstBuy[`robot${robots}`] ??= report.day;
         got = true;
@@ -462,10 +460,7 @@ export function simulate(o: SimOptions): SimResult {
         if (state.money - cost >= reserve) {
           state.money -= cost;
           line = next;
-          state.machines = [
-            ...LINE_KINDS[line].map((kind, i): MachineState => ({ id: `sim-${i}`, kind, x: 0, z: 0, rot: 0, mirror: false })),
-            ...state.machines.filter((m) => m.kind === 'robot'),
-          ];
+          state.machines = LINE_KINDS[line].map((kind, i): MachineState => ({ id: `sim-${i}`, kind, x: 0, z: 0, rot: 0, mirror: false }));
           bought.push(`line:${next}`);
           firstBuy[`line:${next}`] ??= report.day;
         }
