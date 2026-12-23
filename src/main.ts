@@ -424,7 +424,7 @@ async function bootstrap(): Promise<void> {
       wasCleared = cleared;
       sound?.frameUpdate(frameDt, isRunning);
       hud.update(isPlaying, paused || state.phase !== 'work', screens.isOpen);
-      hudBar.setVisible(state.phase === 'work' && !screens.isOpen);
+      hudBar.setVisible(state.phase === 'work' && !paused && !screens.isOpen);
       hudBar.update(state, zoneKg(), wasteKg());
       hudBar.updateProgress(state, run.current, run.comboLeft);
       hudBar.updateHelp(state, isPlaying ? frameDt : 0, nearBridge(), () => (isPlaying ? takeTip(state, {
