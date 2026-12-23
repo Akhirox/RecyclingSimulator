@@ -5,7 +5,8 @@ import type { Input } from '../core/input';
 import type { FpsController } from './fpsController';
 import { BROOM } from '../data/carry';
 import { TOOL_GROUPS } from '../physics/groups';
-import { surface } from '../render/textures';
+import { sculpt, shade, tint } from '../render/sculpt';
+import { rng, softBox } from '../render/geometry';
 
 const _q = new THREE.Quaternion();
 const _up = new THREE.Vector3(0, 1, 0);
@@ -55,22 +56,26 @@ export class Broom {
     );
     this.body.setEnabled(false);
 
-    // Head: a painted wooden block with dark bristles underneath; the handle is a long stick to the hands.
-    const wood = surface('paint', { color: BROOM.headColor, roughness: 0.6, metalness: 0 });
-    const block = new THREE.Mesh(new THREE.BoxGeometry(BROOM.width, 0.07, BROOM.depth), wood);
-    block.position.y = BROOM.height / 2 - 0.035;
-    const bristles = new THREE.Mesh(
-      new THREE.BoxGeometry(BROOM.width - 0.04, BROOM.height - 0.07, BROOM.depth - 0.02),
-      new THREE.MeshStandardMaterial({ color: BROOM.bristleColor, roughness: 1, flatShading: true }),
-    );
-    bristles.position.y = -0.035;
-    this.head.add(block, bristles);
-    this.handle = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.018, 0.018, 1, 8),
-      new THREE.MeshStandardMaterial({ color: BROOM.handleColor, roughness: 0.7, flatShading: true }),
-    );
+    // Head: a painted wooden block with rows of bristle tufts underneath; the handle is a long stick to the hands.
+    const paint = tint('wood', BROOM.headColor, { rough: 0.5 }), hair = tint('wood', BROOM.bristleColor, { rough: 1 });
+    this.head.add(sculpt((s) => {
+      const top = BROOM.height / 2, r = rng(5);
+      s.add(softBox(BROOM.width, 0.07, BROOM.depth, 0.025), paint, [0, top - 0.035, 0]);
+      s.box('iron', BROOM.width * 0.94, 0.012, 0.03, [0, top - 0.035, BROOM.depth / 2 - 0.002]);
+      s.rod('steelLight', 0.032, 0.1, [0, top + 0.02, 0], [0, 0, 0], 12);
+      s.sides((k) => s.bar('steelLight', [k * 0.16, top, 0], [0, top + 0.1, 0], 0.009, 6));
+      const n = Math.round(BROOM.width / 0.055), h = BROOM.height - 0.07;
+      for (let i = 0; i < n; i++) for (const z of [-0.3, 0.3]) {
+        s.box(shade(hair, 0.75 + r() * 0.5), 0.05, h, BROOM.depth * 0.42, [-BROOM.width / 2 + (i + 0.5) * (BROOM.width / n), -0.035, z * BROOM.depth * 0.8], [(r() - 0.5) * 8 - z * 14, 0, (r() - 0.5) * 9]);
+      }
+    }));
+    // One meter long along Y, stretched between the head (+Y) and the hands.
+    this.handle = sculpt((s) => {
+      s.rod(tint('wood', BROOM.handleColor), 0.018, 1, [0, 0, 0], [0, 0, 0], 12);
+      s.rod('rubber', 0.021, 0.2, [0, -0.4, 0], [0, 0, 0], 12);
+      s.rod(paint, 0.0195, 0.05, [0, -0.26, 0], [0, 0, 0], 12);
+    });
     this.group.add(this.head, this.handle);
-    for (const m of [block, bristles, this.handle]) m.castShadow = true;
     this.group.visible = false;
     scene.add(this.group);
   }

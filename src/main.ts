@@ -71,7 +71,7 @@ async function bootstrap(): Promise<void> {
   const billboard = new Billboard(renderer.scene);
   const machineField = new MachineField(renderer.scene, physics);
   const conveyors = new ConveyorSystem(items, carry.isHeld);
-  const robots = new RobotSystem(renderer.scene, physics, items, state, () => carry.heldItem, () => player.position,
+  const robots = new RobotSystem(renderer.scene, physics, items, state, (it) => carry.isHeld(it), () => player.position,
     (h, id) => machineField.linkCollider(h, id));
   /** Rebuilds the machines that changed; items where a piece now stands are lifted onto it. */
   const syncMachines = () => {

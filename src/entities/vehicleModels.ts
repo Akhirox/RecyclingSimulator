@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import type { VehicleKind } from '../data/economy';
+import { VEHICLE_LOOK } from '../data/vehicles';
 import { WORLD } from '../data/world';
-import { flatMaterial } from '../render/materials';
-import { boxGeo, scaleUV, surface } from '../render/textures';
+import { Sculpt, shade, tint, type Ink } from '../render/sculpt';
+import { ball, extrude, lathe, plate, rod, softBox, torus, tube, warp, type V2, type V3 } from '../render/geometry';
 
 /**
- * Vehicles (GDD § 10), stylized but detailed: bodies are side profiles extruded across the width with rounded
- * edges, with wheel arches, glazing, lights, bumpers, mirrors… Front = +Z, origin at the center on the ground.
+ * Vehicles (GDD § 10), stylized but detailed: chunky bodies cut from side profiles with rounded edges, glazing with a
+ * driver behind it, lights, mirrors, dirt and loads. Front = +Z, origin at the center on the ground. Everything that
+ * moves together is one mesh (body, each wheel, bed, hatch, container).
  * `bed` tips around its rear bottom edge; `hatch` swings up and back around its top rear edge.
  */
 /** A wheel: `pivot` turns around Y to steer, `spin` around X to roll. */
@@ -32,72 +34,26 @@ export interface VehicleModel {
   cargo?: THREE.Group;
 }
 
-/** Wheels made while building a vehicle (collected by buildVehicle). */
-let built: { pivot: THREE.Group; spin: THREE.Group; r: number }[] = [];
-
 const T = () => WORLD.traffic;
+/** Height the body pitches and rolls around (axles). */
+const BODY_Y = 0.55;
 
-// ---------- materials ----------
-let glassMat: THREE.MeshStandardMaterial | null = null;
-const glass = () => (glassMat ??= new THREE.MeshStandardMaterial({ color: 0x22313d, roughness: 0.06, metalness: 0.7, envMapIntensity: 1.6 }));
-const bodyPaint = (color: number) => surface('grain', { color, roughness: 0.3, metalness: 0.35 });
-const truckPaint = (color: number) => surface('paint', { color, roughness: 0.35, metalness: 0.3 });
-const dark = () => surface('paint', { color: 0x2a2c30, roughness: 0.7, metalness: 0.1 });
-const chrome = () => flatMaterial(0xc8ccd2, { roughness: 0.2, metalness: 0.9 });
-let lampMat: THREE.MeshStandardMaterial | null = null;
-let tailMat: THREE.MeshStandardMaterial | null = null;
-let amberMat: THREE.MeshStandardMaterial | null = null;
-const lamp = () => (lampMat ??= new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xfff0c0, emissiveIntensity: 0.7, roughness: 0.15, metalness: 0.3 }));
-const tail = () => (tailMat ??= new THREE.MeshStandardMaterial({ color: 0xc0392b, emissive: 0x901010, emissiveIntensity: 0.6, roughness: 0.25 }));
-const amber = () => (amberMat ??= new THREE.MeshStandardMaterial({ color: 0xf39c12, emissive: 0xd35400, emissiveIntensity: 0.8, roughness: 0.3 }));
+const pick = <E>(list: readonly E[]): E => list[Math.floor(Math.random() * list.length)];
+const bodyPaint = (color: number) => tint('white', color, { rough: 0.24, metal: 0.12, wear: -0.08 });
+const truckPaint = (color: number) => tint('white', color, { rough: 0.32, metal: 0.1, wear: 0.12 });
+const GLASS = tint('glass', 0x3c6078, { rough: 0.06, metal: 0.45 });
+const INSIDE = tint('black', 0x17191d, { rough: 0.9 });
+const TRIM = tint('iron', 0x34373d, { rough: 0.75, metal: 0.05 });
+const PLATE = tint('white', 0xf6f4e8);
 
-// ---------- helpers ----------
-const put = <O extends THREE.Object3D>(parent: THREE.Object3D, o: O, x: number, y: number, z: number): O => {
-  o.position.set(x, y, z);
-  parent.add(o);
-  return o;
-};
+/** Side profile ([z, y] points) extruded across `width`, centered on x = 0, rounded edges. */
+const slice = (pts: V2[] | THREE.Shape, width: number, bevel = 0.07, steps = 2) => extrude(pts, width, bevel, steps, 9).rotateY(-Math.PI / 2);
 
-const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material, shadow = true) => {
-  const m = new THREE.Mesh(geo, mat);
-  m.castShadow = shadow;
-  m.receiveShadow = true;
-  return m;
-};
+/** Narrows a body above the beltline `y0` (tumblehome). */
+const taper = (g: THREE.BufferGeometry, y0: number, k: number) => warp(g, (p) => { if (p.y > y0) p.x *= 1 - (p.y - y0) * k; }, 38);
 
-const box = (w: number, h: number, d: number, mat: THREE.Material) => mesh(boxGeo(w, h, d), mat);
-
-/** Side profile (points as [z, y], or a Shape in (z, y)) extruded across `width`, centred on x = 0, rounded edges. */
-function profile(pts: [number, number][] | THREE.Shape, width: number, mat: THREE.Material, bevel = 0.08): THREE.Mesh {
-  const shape = pts instanceof THREE.Shape ? pts : new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y)));
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: Math.max(0.01, width - 2 * bevel), bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel * 0.9, bevelSegments: 3, curveSegments: 10,
-  });
-  // Shape X → world Z, extrusion → world X.
-  geo.rotateY(-Math.PI / 2);
-  geo.translate(width / 2 - bevel, 0, 0);
-  geo.computeVertexNormals();
-  return mesh(geo, mat);
-}
-
-/** Flat pane (windscreen) from (z0, y0) to (z1, y1), `width` wide, set just outside the sloped body face. */
-function pane(parent: THREE.Object3D, z0: number, y0: number, z1: number, y1: number, width: number, mat: THREE.Material, out = 0.025): THREE.Mesh {
-  const dz = z1 - z0, dy = y1 - y0, len = Math.hypot(dz, dy);
-  // Outward normal (towards +Z / up) of the segment.
-  let nz = dy / len, ny = -dz / len;
-  if (nz < 0) { nz = -nz; ny = -ny; }
-  const m = mesh(boxGeo(width, 0.02, len), mat, false);
-  m.rotation.x = -Math.atan2(dy, dz);
-  m.position.set(0, (y0 + y1) / 2 + ny * out, (z0 + z1) / 2 + nz * out);
-  parent.add(m);
-  return m;
-}
-
-/**
- * Body outline with wheel arches: bottom edge at `y0` from z1 (front) back to z0 (rear), arches over `wheelsZ`,
- * then `top` from the rear bottom corner round to the front bottom corner.
- */
-function bodyShape(z0: number, z1: number, y0: number, wheelsZ: number[], archR: number, top: [number, number][]): THREE.Shape {
+/** Lower body outline with wheel arches over `wheelsZ`; `top` runs from the rear bottom corner round to the front one. */
+function withArches(z0: number, z1: number, y0: number, wheelsZ: number[], archR: number, top: V2[]): THREE.Shape {
   const s = new THREE.Shape();
   s.moveTo(z1, y0);
   for (const wz of [...wheelsZ].sort((a, b) => b - a)) {
@@ -106,340 +62,578 @@ function bodyShape(z0: number, z1: number, y0: number, wheelsZ: number[], archR:
   }
   s.lineTo(z0, y0);
   for (const [z, y] of top) s.lineTo(z, y);
-  s.lineTo(z1, y0);
   return s;
 }
 
-function wheels(parent: THREE.Object3D, r: number, xs: number, zs: number[], width = 0.3): void {
-  const tire = surface('rubber', { roughness: 0.95 });
-  const rim = flatMaterial(0xb8bcc2, { roughness: 0.3, metalness: 0.8 });
-  const hubDark = flatMaterial(0x3a3d42, { roughness: 0.5, metalness: 0.5 });
-  for (const z of zs) {
-    for (const x of [-xs, xs]) {
-      const pivot = put(parent, new THREE.Group(), x, r, z);
-      const spin = put(pivot, new THREE.Group(), 0, 0, 0);
-      built.push({ pivot, spin, r });
-      const g = put(spin, new THREE.Group(), 0, 0, 0);
-      g.rotation.z = Math.PI / 2;
-      g.add(mesh(scaleUV(new THREE.CylinderGeometry(r, r, width, 28), 2 * Math.PI * r, width), tire));
-      for (const sy of [-1, 1]) {
-        // Rounded sidewall, rim and hub.
-        const side = mesh(new THREE.TorusGeometry(r - 0.05, 0.05, 6, 28).rotateX(Math.PI / 2), tire, false);
-        side.position.y = sy * (width / 2 - 0.03);
-        g.add(side);
-        const rm = mesh(new THREE.CylinderGeometry(r * 0.62, r * 0.66, 0.04, 20), rim, false);
-        rm.position.y = sy * (width / 2 + 0.005);
-        g.add(rm);
-        const hub = mesh(new THREE.CylinderGeometry(r * 0.22, r * 0.22, 0.06, 10), hubDark, false);
-        hub.position.y = sy * (width / 2 + 0.02);
-        g.add(hub);
+/** Half ring over a wheel, open downwards. */
+const archLip = (r: number, t: number) => torus(r, t, 12, 4, Math.PI).rotateX(-Math.PI / 2).rotateY(Math.PI / 2);
+/** Rounded lens, bulging towards +Z. */
+const lens = (r: number, h: number) => lathe([[r, 0], [r * 0.85, h * 0.55], [r * 0.45, h * 0.92], [0, h]], 14).rotateX(Math.PI / 2);
+
+/** Number plate: white, a blue band, a few dark strokes for its characters. */
+function numberPlate(s: Sculpt, y: number, z: number, f: number, w = 0.5): void {
+  s.box(PLATE, w, 0.115, 0.016, [0, y, z]);
+  s.box(tint('white', 0x2f55b5), 0.045, 0.115, 0.018, [-f * (w / 2 - 0.022), y, z]);
+  for (let i = 0; i < 7; i++) if (i !== 2 && i !== 5) s.box('black', 0.028, 0.055, 0.004, [f * (-w * 0.3 + i * w * 0.115), y, z + f * 0.009]);
+}
+
+/** Head and shoulders behind a window, pressed against it. */
+function driver(s: Sculpt, at: V3, tilt: number, k = 1): void {
+  const skin = tint('cream', pick([0xd9a47c, 0x9a6a48, 0xf0c8a4])), shirt = tint('cream', pick([0x4f7fb8, 0xb5523f, 0xe0b040, 0x5f8f5a]));
+  s.group(at, [tilt, 0, 0], () => {
+    s.add(ball(0.095 * k, 1), skin, [0, 0.07 * k, 0], [0, 0, 0], [0.9, 1.15, 0.12]);
+    s.add(ball(0.1 * k, 1), 'black', [0, 0.14 * k, 0.002], [0, 0, 0], [0.95, 0.55, 0.12]);
+    s.add(softBox(0.36 * k, 0.17 * k, 0.012, 0.006), shirt, [0, -0.12 * k, 0]);
+    s.add(torus(0.13 * k, 0.014 * k, 14, 4), 'black', [0, -0.17 * k, 0.012], [90, 0, 0], [1, 1, 0.8]);
+  });
+}
+
+interface WheelLook { r: number; width: number; truck?: boolean }
+
+function wheelMesh({ r, width, truck }: WheelLook): THREE.Mesh {
+  const s = new Sculpt();
+  const h = width / 2, rim = r * 0.62, N = 16;
+  s.group([0, 0, 0], [0, 0, 90], () => {
+    s.add(warp(lathe([[rim, -h * 0.8], [r * 0.8, -h], [r * 0.97, -h * 0.85], [r, -h * 0.5], [r, h * 0.5], [r * 0.97, h * 0.85], [r * 0.8, h], [rim, h * 0.8]], N), (p) => {
+      const d = Math.hypot(p.x, p.z);
+      if (d > r * 0.96 && Math.round((Math.atan2(p.z, p.x) / (Math.PI * 2)) * N) % 2) { p.x *= 0.975; p.z *= 0.975; }
+    }, 30), 'rubber');
+    // The outer face carries the rim's detail (+Y here, −X once in place); the inner one is a plain disc.
+    s.rod('iron', rim * 1.02, h, [0, -h * 0.2, 0], [0, 0, 0], 12, 0);
+    {
+      const metal: Ink = truck ? tint('white', 0xe9e4d6, { rough: 0.4, wear: 0.25 }) : 'chrome';
+      s.add(lathe([[0, h * 0.3], [rim * 0.45, h * 0.34], [rim * 0.8, h * 0.2], [rim * 0.88, h * 0.78], [rim * 1.03, h * 0.88]].reverse() as V2[], 14), truck ? metal : 'iron');
+      if (truck) {
+        for (let i = 0; i < 6; i++) s.rod('iron', r * 0.04, h * 0.2, [Math.cos(i * 1.047) * rim * 0.62, h * 0.36, Math.sin(i * 1.047) * rim * 0.62], [0, 0, 0], 5, 0);
+        s.rod(metal, rim * 0.3, h * 0.5, [0, h * 0.4, 0], [0, 0, 0], 10);
+      } else {
+        for (let i = 0; i < 5; i++) s.group([0, h * 0.72, 0], [0, i * 72, 0], () => s.box(metal, rim * 0.92, h * 0.16, rim * 0.24, [rim * 0.48, 0, 0]));
+        s.rod(metal, rim * 0.26, h * 0.3, [0, h * 0.74, 0], [0, 0, 0], 10);
       }
     }
+  });
+  return s.mesh();
+}
+
+function addWheels(parent: THREE.Object3D, look: WheelLook, xs: number, zs: number[], out: WheelRef[]): void {
+  const proto = wheelMesh(look);
+  const front = Math.max(...zs);
+  for (const z of zs) for (const x of [-xs, xs]) {
+    const pivot = new THREE.Group(), spin = new THREE.Group();
+    pivot.position.set(x, look.r, z);
+    const w = proto.clone();
+    if (x > 0) w.rotation.y = Math.PI;
+    spin.add(w);
+    pivot.add(spin);
+    parent.add(pivot);
+    out.push({ pivot, spin, r: look.r, front: z === front });
   }
 }
-
-/** Mirror on an arm, at side s (−1 / +1). */
-function mirror(parent: THREE.Object3D, s: number, x: number, y: number, z: number, big = false): void {
-  const d = dark();
-  put(parent, box(big ? 0.35 : 0.18, 0.04, 0.04, d), x + s * (big ? 0.17 : 0.09), y, z);
-  put(parent, box(0.06, big ? 0.38 : 0.14, big ? 0.2 : 0.22, d), x + s * (big ? 0.36 : 0.2), y + (big ? 0.05 : 0), z);
-  put(parent, box(0.01, big ? 0.32 : 0.1, big ? 0.15 : 0.17, chrome()), x + s * (big ? 0.33 : 0.17), y + (big ? 0.05 : 0), z);
-}
-
-const randomColor = () => {
-  const c = T().bodyColors;
-  return c[Math.floor(Math.random() * c.length)];
-};
 
 // ---------- client container ----------
 
+let containerGeo: THREE.BufferGeometry | null = null;
+
 /** A client's container (open top), long axis along Z, origin at the center on the ground. */
 export function buildContainerMesh(): THREE.Group {
-  const c = WORLD.dropPads.container;
   const g = new THREE.Group();
-  const L = c.length, W = c.width, H = c.height, t = c.wall;
-  const sides = surface('corrugated', { color: c.color });
-  const frame = surface('paint', { color: 0x245f53, roughness: 0.5, metalness: 0.3 });
-  put(g, box(W, t, L, frame), 0, t / 2, 0);
-  put(g, box(t, H, L, sides), -W / 2 + t / 2, H / 2, 0);
-  put(g, box(t, H, L, sides), W / 2 - t / 2, H / 2, 0);
-  put(g, box(W, H, t, sides), 0, H / 2, -L / 2 + t / 2);
-  put(g, box(W, H, t, sides), 0, H / 2, L / 2 - t / 2);
-  // Top rail, vertical ribs, skids, the hook loop at the front and the rear rollers.
-  for (const x of [-W / 2, W / 2]) {
-    put(g, box(0.1, 0.1, L + 0.04, frame), x, H, 0);
-    for (const z of [-L / 2 + 0.05, -L / 4, 0, L / 4, L / 2 - 0.05]) put(g, box(0.08, H, 0.1, frame), x + Math.sign(x) * 0.03, H / 2, z);
-    put(g, box(0.14, 0.14, L, dark()), x * 0.6, -0.02, 0);
-  }
-  for (const z of [-L / 2, L / 2]) put(g, box(W + 0.04, 0.1, 0.1, frame), 0, H, z);
-  const hook = mesh(new THREE.TorusGeometry(0.16, 0.04, 6, 14, Math.PI), dark());
-  hook.rotation.y = Math.PI / 2;
-  put(g, hook, 0, H * 0.7, L / 2 + 0.02);
-  for (const x of [-W / 2 + 0.25, W / 2 - 0.25]) {
-    const roller = mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.2, 12), dark());
-    roller.rotation.z = Math.PI / 2;
-    put(g, roller, x, 0.08, -L / 2 + 0.1);
-  }
+  const s = new Sculpt();
+  const mesh = s.mesh();
+  mesh.geometry = containerGeo ??= containerSculpt().build();
+  g.add(mesh);
   return g;
+}
+
+function containerSculpt(): Sculpt {
+  const c = WORLD.dropPads.container;
+  const s = new Sculpt();
+  const L = c.length, W = c.width, H = c.height, t = c.wall;
+  const skin = tint('white', c.color, { rough: 0.5, metal: 0.15, wear: 0.35 });
+  const frame = tint('white', VEHICLE_LOOK.containerFrame, { rough: 0.5, metal: 0.15, wear: 0.4 });
+  const inside = shade(skin, 0.72);
+  s.box(tint('iron', 0x5a5248, { wear: -0.8 }), W - 0.02, t, L - 0.02, [0, t / 2, 0]);
+  s.sides((k) => {
+    s.box(inside, t * 0.5, H - 0.04, L - 0.04, [k * (W / 2 - t * 0.75), H / 2, 0]);
+    s.box(skin, t * 0.5, H - 0.04, L - 0.02, [k * (W / 2 - t * 0.25), H / 2, 0]);
+    s.box(skin, W, H - 0.02, t, [0, H / 2, k * (L / 2 - t / 2)]);
+    // Pressed ribs, top rail, skids.
+    for (let i = 0; i <= 8; i++) s.box(i % 8 ? skin : frame, 0.05, H - 0.1, i % 8 ? 0.13 : 0.12, [k * (W / 2 + 0.02), H / 2, -L / 2 + 0.06 + (i * (L - 0.12)) / 8], [0, 0, 0], 0.02);
+    s.box(frame, 0.13, 0.11, L + 0.06, [k * (W / 2), H, 0], [0, 0, 0], 0.025);
+    s.box(TRIM, 0.13, 0.14, L, [k * W * 0.3, -0.02, 0]);
+    // Rear rollers and lifting lugs.
+    s.add(rod(0.1, 0.18, 12), 'iron', [k * (W / 2 - 0.25), 0.08, -L / 2 + 0.1], [0, 0, 90]);
+    for (const z of [-L / 2 + 0.55, L / 2 - 0.55]) s.add(torus(0.05, 0.018, 9, 5, Math.PI), 'steelLight', [k * (W / 2 + 0.05), H - 0.16, z], [90, 90, 0]);
+    // Reflective strips.
+    for (const z of [-L * 0.32, L * 0.32]) s.box(tint('white', 0xf4f1e6), 0.012, 0.09, 0.42, [k * (W / 2 + 0.05), 0.2, z]);
+  });
+  for (const z of [-L / 2, L / 2]) s.box(frame, W + 0.12, 0.11, 0.12, [0, H, z], [0, 0, 0], 0.025);
+  // Rear doors: seam, bars, handles.
+  s.box(frame, 0.04, H - 0.12, 0.03, [0, H / 2, -L / 2 - 0.01]);
+  for (const x of [-0.75, -0.3, 0.3, 0.75]) s.rod('steelLight', 0.02, H - 0.15, [x, H / 2, -L / 2 - 0.035], [0, 0, 0], 7);
+  s.sides((k) => s.box('steelLight', 0.26, 0.03, 0.03, [k * 0.42, 0.5, -L / 2 - 0.055]));
+  // Hook loop at the front, on its braced headboard.
+  s.add(tube([[-0.2, H * 0.45, L / 2 + 0.02], [-0.16, H * 0.8, L / 2 + 0.12], [0.16, H * 0.8, L / 2 + 0.12], [0.2, H * 0.45, L / 2 + 0.02]], 0.035, 7), 'steelDark');
+  s.sides((k) => s.box(frame, 0.1, H - 0.05, 0.07, [k * 0.55, H / 2, L / 2 + 0.03]));
+  return s;
 }
 
 // ---------- car ----------
 
-/** Small hatchback, centered at z = cz in `parent`. Returns its tailgate pivot when `withHatch`. */
-function car(parent: THREE.Object3D, cz: number, withHatch: boolean): THREE.Group | undefined {
-  const W = 1.8;
-  const paint = bodyPaint(randomColor());
-  const g = put(parent, new THREE.Group(), 0, 0, cz);
+type CarShape = 'hatch' | 'wagon' | 'mini';
+
+/** Small car centered at z = cz. Returns its body parts, and its tailgate pivot. */
+function car(s: Sculpt, cz: number, color: number, shape: CarShape): { hatch: THREE.Group; wheelsZ: number[] } {
+  const W = 1.8, belt = 0.96, k = 0.26;
+  const paint = bodyPaint(color), dk = shade(paint, 0.72);
   const wz = [1.3, -1.3];
-  const shape = bodyShape(-2.1, 2.1, 0.32, wz, 0.42, [
-    [-2.12, 0.55], [-2.1, 0.92], [-1.25, 0.98], [-1.15, 1.42], [-1.05, 1.47], [0.2, 1.47], [0.35, 1.42], [0.95, 1.0], [1.9, 0.9], [2.12, 0.72], [2.12, 0.45],
-  ]);
-  g.add(profile(shape, W, paint, 0.1));
-  // Glazing: windscreen (inset), side windows, B pillar.
-  pane(g, 0.9, 1.02, 0.36, 1.42, W - 0.22, glass(), 0.11);
-  g.add(profile([[0.78, 1.03], [0.3, 1.37], [-0.98, 1.37], [-1.06, 1.03]], W + 0.02, glass(), 0));
-  put(g, box(W + 0.04, 0.36, 0.08, paint), 0, 1.2, -0.38);
-  for (const s of [-1, 1]) {
-    // Door seams, handles, sill, mirror.
-    for (const z of [0.85, -0.38]) put(g, box(0.01, 0.5, 0.02, dark()), s * (W / 2 + 0.005), 0.72, z);
-    for (const z of [0.25, -0.85]) put(g, box(0.02, 0.03, 0.14, chrome()), s * (W / 2 + 0.01), 0.88, z);
-    put(g, box(0.04, 0.08, 2.4, dark()), s * (W / 2 - 0.01), 0.36, 0);
-    mirror(g, s, s * (W / 2 - 0.05), 1.02, 0.72);
-    // Lights.
-    put(g, box(0.36, 0.14, 0.06, lamp()), s * 0.6, 0.78, 2.1);
-    put(g, box(0.26, 0.18, 0.06, tail()), s * 0.68, 0.8, -2.1);
+  // Roof line per shape: rear bottom and top of the cabin, front top, windscreen foot.
+  const cab = shape === 'wagon' ? { rb: -2.04, rt: -1.84, ft: 0.28, fb: 0.95, h: 1.5 }
+    : shape === 'mini' ? { rb: -1.98, rt: -1.6, ft: 0.42, fb: 0.98, h: 1.58 } : { rb: -1.98, rt: -1.3, ft: 0.26, fb: 0.98, h: 1.47 };
+  const at = (y: number) => 1 - Math.max(0, y - belt) * k;
+  const hw = W / 2 - 0.09;
+  s.group([0, 0, cz], [0, 0, 0], () => {
+    s.add(slice(withArches(-2.08, 2.08, 0.3, wz, 0.42, [[-2.12, 0.5], [-2.1, 0.86], [-2.0, belt], [0.98, belt + 0.02], [1.75, 0.88], [2.03, 0.78], [2.12, 0.62], [2.12, 0.4]]), W, 0.08), paint);
+    // Cabin: a block of glass, its roof and pillars.
+    s.add(taper(slice([[cab.rb, belt - 0.03], [cab.rt, cab.h - 0.06], [cab.ft, cab.h - 0.06], [cab.fb, belt - 0.03]], hw * 2, 0.05), belt, k), GLASS);
+    s.add(taper(slice([[cab.rt - 0.1, cab.h - 0.09], [cab.rt - 0.03, cab.h - 0.01], [cab.rt + 0.25, cab.h + 0.03], [cab.ft - 0.2, cab.h + 0.03], [cab.ft + 0.05, cab.h - 0.04], [cab.ft + 0.1, cab.h - 0.09]], hw * 2 + 0.03, 0.035), belt, k), paint);
+    s.sides((e) => {
+      const x = (y: number, o = 0.008) => e * (hw * at(y) + o);
+      const pillar = (z0: number, z1: number, w0: number, w1: number) => s.add(plate([[x(belt), belt, z0 - w0], [x(belt), belt, z0 + w0], [x(cab.h - 0.07), cab.h - 0.07, z1 + w1], [x(cab.h - 0.07), cab.h - 0.07, z1 - w1]], 0.05), paint);
+      pillar(cab.fb - 0.05, cab.ft - 0.02, 0.05, 0.035);
+      pillar(-0.42, -0.42, 0.045, 0.04);
+      pillar(cab.rb + 0.13, cab.rt + 0.1, 0.11, 0.1);
+      if (shape === 'wagon') pillar(-1.25, -1.25, 0.05, 0.05);
+      // Doors, handles, sill, side strip, mirror.
+      for (const z of [0.88, -0.42]) s.box(dk, 0.012, 0.5, 0.018, [e * (W / 2 - 0.001), 0.7, z]);
+      s.box(dk, 0.012, 0.018, 1.32, [e * (W / 2 - 0.001), 0.45, 0.23]);
+      for (const z of [0.12, -0.72]) s.box('chrome', 0.03, 0.03, 0.15, [e * (W / 2 + 0.005), 0.86, z]);
+      s.box(TRIM, 0.05, 0.09, 1.74, [e * (W / 2 - 0.02), 0.32, 0]);
+      s.box(TRIM, 0.03, 0.05, 1.66, [e * (W / 2 - 0.002), 0.6, 0]);
+      s.box(TRIM, 0.12, 0.03, 0.05, [e * (W / 2 - 0.03), 1.0, 0.78]);
+      s.add(softBox(0.1, 0.13, 0.2, 0.04), paint, [e * (W / 2 + 0.07), 1.05, 0.79]);
+      s.box('chrome', 0.075, 0.1, 0.01, [e * (W / 2 + 0.07), 1.05, 0.69]);
+      // Wheel arch lips.
+      for (const z of wz) s.add(archLip(0.415, 0.026), TRIM, [e * (W / 2 - 0.02), 0.28, z]);
+      // Head lights in round chrome bezels, indicators; stacked tail lights.
+      s.add(lathe([[0, 0.05], [0.09, 0.045], [0.115, 0.02], [0.115, -0.03]].reverse() as V2[], 16), 'chrome', [e * 0.62, 0.72, 2.1], [90, 0, 0]);
+      s.add(lens(0.092, 0.05), 'lamp', [e * 0.62, 0.72, 2.11]);
+      s.box('amber', 0.12, 0.07, 0.04, [e * 0.62, 0.53, 2.115]);
+      s.box('tail', 0.16, 0.2, 0.05, [e * 0.75, 0.76, -2.105]);
+      s.box('amber', 0.16, 0.06, 0.052, [e * 0.75, 0.625, -2.105]);
+      // Wipers.
+      s.bar('black', [e * 0.35, belt + 0.02, cab.fb + 0.02], [e * 0.35 - 0.36, belt + 0.16, cab.fb - 0.16], 0.009, 4);
+    });
+    // Grille, bumpers, plates, exhaust, hood crease.
+    s.box(INSIDE, 0.8, 0.13, 0.03, [0, 0.72, 2.115]);
+    for (let i = 0; i < 3; i++) s.box('chrome', 0.76, 0.016, 0.03, [0, 0.685 + i * 0.035, 2.125]);
+    for (const [y, z] of [[0.4, 2.1], [0.42, -2.1]]) s.add(softBox(W + 0.03, 0.17, 0.2, 0.06), TRIM, [0, y, z]);
+    numberPlate(s, 0.41, 2.21, 1);
+    numberPlate(s, 0.42, -2.21, -1);
+    s.rod('chrome', 0.032, 0.14, [-0.55, 0.28, -2.14], [90, 0, 0], 8);
+    s.bar('black', [0.55, cab.h, cab.rt + 0.35], [0.55, cab.h + 0.34, cab.rt + 0.12], 0.006, 4);
+    // Driver (left seat) and rear-view mirror, on the windscreen.
+    const dz = cab.fb - cab.ft, dy = cab.h - 0.06 - belt, tilt = (-Math.atan2(dz, dy) * 180) / Math.PI;
+    const w = (t: number, o = 0.012): V2 => { const n = Math.hypot(dz, dy); return [belt + dy * t + (dz / n) * o, cab.fb - dz * t + (dy / n) * o]; };
+    const [dy0, dz0] = w(0.42);
+    driver(s, [0.38, dy0, dz0], tilt, 0.9);
+    const [my, mz] = w(0.85);
+    s.box('black', 0.2, 0.05, 0.02, [0, my, mz], [tilt, 0, 0]);
+    // Boot opening, under the tailgate.
+    s.box(INSIDE, W - 0.42, 0.36, 0.05, [0, 0.8, -2.09]);
+    if (Math.random() < VEHICLE_LOOK.roofRackChance) roofRack(s, cab.h + 0.04, (cab.rt + cab.ft) / 2, hw * at(cab.h) - 0.08);
+  });
+
+  // Tailgate: rear window and panel, hinged at the roof's rear edge.
+  const hatch = new THREE.Group();
+  const hy = cab.h, hz = cab.rt;
+  hatch.position.set(0, hy, cz + hz);
+  const h = new Sculpt();
+  h.group([0, -hy, -hz], [0, 0, 0], () => {
+    const e0 = hw - 0.06, e1 = hw * at(cab.h) - 0.07, o = 0.035;
+    const top: V2 = [cab.h - 0.03, cab.rt - o], low: V2 = [belt - 0.03, cab.rb - o - 0.03];
+    h.add(plate([[-e0, low[0], low[1]], [-e1, top[0], top[1]], [e1, top[0], top[1]], [e0, low[0], low[1]]], 0.05), paint);
+    const mix = (t: number): V2 => [low[0] + (top[0] - low[0]) * t, low[1] + (top[1] - low[1]) * t - 0.025];
+    const a = mix(0.16), b = mix(0.88);
+    h.add(plate([[-e0 + 0.1, a[0], a[1]], [-e1 + 0.09, b[0], b[1]], [e1 - 0.09, b[0], b[1]], [e0 - 0.1, a[0], a[1]]], 0.02), GLASS);
+    h.add(softBox(W - 0.36, 0.36, 0.06, 0.025), paint, [0, 0.77, -2.125]);
+    h.box('chrome', 0.3, 0.035, 0.03, [0, 0.66, -2.16]);
+    h.box('tail', 0.3, 0.025, 0.03, [0, b[0] + 0.05, b[1] + 0.01]);
+    h.bar('black', [0, a[0], a[1] - 0.02], [0.26, a[0] + 0.1, (a[1] * 0.75 + b[1] * 0.25) - 0.02], 0.009, 4);
+  });
+  hatch.add(h.mesh());
+  return { hatch, wheelsZ: wz.map((z) => z + cz) };
+}
+
+/** Roof rack carrying a client's odds and ends, strapped down. */
+function roofRack(s: Sculpt, y: number, z: number, hw: number): void {
+  s.sides((e) => { s.bar('iron', [e * hw, y + 0.06, z - 0.6], [e * hw, y + 0.06, z + 0.6], 0.016, 6); for (const dz of [-0.5, 0.5]) s.box('iron', 0.04, 0.08, 0.05, [e * hw, y + 0.02, z + dz]); });
+  for (const dz of [-0.5, 0, 0.5]) s.box('steelLight', hw * 2, 0.025, 0.05, [0, y + 0.07, z + dz]);
+  if (Math.random() < 0.5) {
+    s.rod(tint('cream', 0xc2473a), 0.12, 1.5, [-0.28, y + 0.2, z], [90, 0, 0], 12);
+    s.rod('cream', 0.05, 1.51, [-0.28, y + 0.2, z], [90, 0, 0], 8);
+    s.box('cardboard', 0.5, 0.32, 0.55, [0.24, y + 0.24, z - 0.15], [0, 6, 0]);
+    s.box('tape', 0.06, 0.324, 0.555, [0.24, y + 0.241, z - 0.15], [0, 6, 0]);
+  } else {
+    s.add(softBox(1.1, 0.17, 1.5, 0.05, [2, 1, 3]), 'cream', [0, y + 0.17, z], [0, 3, 0]);
+    s.box('woodDark', 0.4, 0.26, 0.4, [0.1, y + 0.38, z + 0.2], [0, 24, 0]);
   }
-  put(g, box(0.7, 0.16, 0.05, dark()), 0, 0.66, 2.12);
-  put(g, box(W + 0.02, 0.2, 0.2, dark()), 0, 0.42, 2.08);
-  put(g, box(W + 0.02, 0.2, 0.2, dark()), 0, 0.42, -2.08);
-  put(g, box(0.52, 0.12, 0.02, flatMaterial(0xf4f4f0)), 0, 0.45, 2.19);
-  put(g, box(0.52, 0.12, 0.02, flatMaterial(0xf4f4f0)), 0, 0.55, -2.19);
-  wheels(g, 0.33, W / 2 - 0.17, wz, 0.24);
-  // The boot opening (dark), and the tailgate (rear window + panel) hinged at the roof's rear edge.
-  put(g, box(W - 0.3, 0.42, 0.02, flatMaterial(0x15171a)), 0, 1.15, -1.18);
-  const hatch = put(g, new THREE.Group(), 0, 1.47, -1.1);
-  const lid = put(hatch, new THREE.Group(), 0, 0, 0);
-  lid.rotation.x = -0.52;
-  put(lid, box(W - 0.12, 0.06, 1.14, paint), 0, -0.02, -0.57);
-  put(lid, box(W - 0.36, 0.02, 0.8, glass()), 0, 0.02, -0.45);
-  return withHatch ? hatch : undefined;
+  for (const dz of [-0.32, 0.36]) s.add(tube([[-hw, y + 0.08, z + dz], [-hw + 0.12, y + 0.36, z + dz], [hw - 0.12, y + 0.42, z + dz], [hw, y + 0.08, z + dz]], 0.012, 4), 'amber');
+}
+
+// ---------- van ----------
+
+function emblem(kind: (typeof VEHICLE_LOOK.vanLiveries)[number]['emblem']): V2[] {
+  if (kind === 'house') return [[-0.2, -0.2], [0.2, -0.2], [0.2, 0.04], [0.28, 0.04], [0, 0.28], [-0.28, 0.04], [-0.2, 0.04]];
+  if (kind === 'bolt') return [[-0.02, 0.3], [-0.18, -0.03], [-0.03, -0.03], [-0.08, -0.3], [0.18, 0.07], [0.03, 0.07], [0.1, 0.3]];
+  return Array.from({ length: 16 }, (_, i): V2 => { const t = i / 15, a = t * Math.PI, w = 0.14 * Math.sin(a); return i < 8 ? [-0.24 + t * 0.96, -0.05 + w + t * 0.2] : [0.72 - t * 0.96, 0.15 - w - (t - 0.5) * 0.4]; });
+}
+
+function van(s: Sculpt, L: number, W: number, color: number): { hatch: THREE.Group; wheelsZ: number[] } {
+  const paint = bodyPaint(color), dk = shade(paint, 0.72);
+  const wz = [L / 2 - 1.0, -L / 2 + 1.0], zf = L / 2, zr = -L / 2, k = 0.05;
+  const high = Math.random() < 0.5 ? 0.14 : 0;
+  const top = 2.4 + high;
+  s.add(taper(slice(withArches(zr, zf, 0.4, wz, 0.48, [
+    [zr, 2.25 + high], [zr + 0.12, top], [zf - 1.75, top], [zf - 1.4, 2.28 + high * 0.6], [zf - 0.86, 1.42], [zf - 0.2, 1.2], [zf, 1.0], [zf + 0.02, 0.55],
+  ]), W, 0.1), 1.2, k), paint);
+  // Windscreen, wrapped a little on the sides, with the driver behind it.
+  const p0: V2 = [1.42, zf - 0.85], p1: V2 = [2.2 + high * 0.5, zf - 1.33];
+  const tilt = (-Math.atan2(p0[1] - p1[1], p1[0] - p0[0]) * 180) / Math.PI;
+  const n: V2 = [-Math.sin((tilt * Math.PI) / 180), Math.cos((tilt * Math.PI) / 180)];
+  const on = (t: number, o: number): V2 => [p0[0] + (p1[0] - p0[0]) * t + n[0] * o, p0[1] + (p1[1] - p0[1]) * t + n[1] * o];
+  const [a, b] = [on(0.04, 0.012), on(0.96, 0.012)];
+  s.add(plate([[-W / 2 + 0.13, a[0], a[1]], [W / 2 - 0.13, a[0], a[1]], [W / 2 - 0.2, b[0], b[1]], [-W / 2 + 0.2, b[0], b[1]]], 0.03), GLASS);
+  const [dy, dz] = on(0.42, 0.03);
+  driver(s, [0.48, dy, dz], tilt, 1.25);
+  s.sides((e) => {
+    const x = W / 2 - 0.004;
+    const [c0, c1] = [on(0.1, 0), on(0.86, 0)];
+    s.add(plate([[e * (x - 0.01), 1.44, 0.98], [e * (x - 0.01), 1.44, c0[1] - 0.12], [e * (x - 0.045), c1[0], c1[1] - 0.1], [e * (x - 0.045), c1[0], 0.98]], 0.035), GLASS);
+    s.box(dk, 0.014, 1.5, 0.02, [e * x, 1.24, 0.9]);
+    s.box(dk, 0.014, 1.75, 0.02, [e * x, 1.3, -0.55]);
+    s.box(TRIM, 0.03, 0.05, 2.2, [e * (x + 0.004), 1.62, -0.35]);
+    for (const z of [0.72, 1.05]) s.box('chrome', 0.03, 0.035, 0.18, [e * (x + 0.012), 1.26, z]);
+    s.box(TRIM, 0.05, 0.12, L - 3.0, [e * (W / 2 - 0.015), 0.48, 0]);
+    s.box(TRIM, 0.03, 0.09, L - 3.0, [e * (W / 2), 0.86, 0]);
+    s.bar('black', [e * (W / 2 - 0.05), 1.5, zf - 1.05], [e * (W / 2 + 0.14), 1.55, zf - 1.05], 0.018, 5);
+    s.add(softBox(0.14, 0.36, 0.13, 0.04), 'black', [e * (W / 2 + 0.17), 1.62, zf - 1.05]);
+    s.box('chrome', 0.1, 0.3, 0.012, [e * (W / 2 + 0.17), 1.62, zf - 1.12]);
+    for (const z of wz) s.add(archLip(0.475, 0.03), TRIM, [e * (W / 2 - 0.015), 0.38, z]);
+    s.add(softBox(0.42, 0.24, 0.14, 0.05), 'lamp', [e * (W / 2 - 0.33), 0.98, zf - 0.03], [-8, e * 8, 0]);
+    s.box('amber', 0.1, 0.18, 0.1, [e * (W / 2 - 0.09), 0.97, zf - 0.05]);
+    s.box('tail', 0.11, 0.42, 0.05, [e * (W / 2 - 0.1), 1.15, zr - 0.015]);
+    s.box('amber', 0.11, 0.12, 0.05, [e * (W / 2 - 0.1), 0.85, zr - 0.015]);
+    s.bar('black', [e * 0.3, a[0] - 0.02, a[1] + 0.03], [e * 0.3 - 0.45, a[0] + 0.17, a[1] - 0.08], 0.011, 4);
+  });
+  // Livery: a stripe and an emblem on the flanks.
+  const liv = pick(VEHICLE_LOOK.vanLiveries);
+  if (liv.emblem !== 'none') {
+    const ink = tint('white', liv.color), field = tint('white', 0xf7f4ea);
+    s.sides((e) => {
+      s.box(ink, 0.012, 0.16, 2.6, [e * (W / 2 + 0.003), 1.05, -0.75]);
+      s.rod(field, 0.38, 0.02, [e * (W / 2 - 0.018), 1.95, -1.55], [0, 0, 90 + e * 2.6], 22);
+      s.add(extrude(emblem(liv.emblem), 0.02, 0.003), ink, [e * (W / 2 - 0.004), 1.94, -1.55], [0, 90, 0]);
+    });
+  }
+  // Front: grille, bumper; roof vent and ladder rack.
+  s.box(INSIDE, W * 0.5, 0.26, 0.04, [0, 0.9, zf + 0.012]);
+  for (let i = 0; i < 3; i++) s.box('chrome', W * 0.48, 0.025, 0.04, [0, 0.83 + i * 0.075, zf + 0.025]);
+  s.add(softBox(W + 0.05, 0.26, 0.26, 0.08), TRIM, [0, 0.52, zf - 0.02]);
+  s.add(softBox(W + 0.05, 0.2, 0.24, 0.07), TRIM, [0, 0.5, zr + 0.02]);
+  numberPlate(s, 0.55, zf + 0.115, 1);
+  numberPlate(s, 0.5, zr - 0.105, -1);
+  if (Math.random() < 0.6) {
+    for (const z of [-1.9, -0.7, 0.4]) { s.box('iron', W - 0.3, 0.04, 0.06, [0, top + 0.1, z]); s.sides((e) => s.box('iron', 0.05, 0.12, 0.06, [e * (W / 2 - 0.2), top + 0.05, z])); }
+    s.sides((e) => s.box('aluBright', 0.05, 0.07, 2.9, [0.35 + e * 0.2, top + 0.16, -0.75]));
+    for (let i = 0; i < 9; i++) s.box('alu', 0.4, 0.035, 0.04, [0.35, top + 0.16, -2.0 + i * 0.31]);
+    s.rod(tint('white', 0xd98a5a), 0.07, 2.4, [-0.5, top + 0.19, -0.7], [90, 0, 0], 10);
+  } else {
+    s.add(lathe([[0.2, 0], [0.18, 0.09], [0, 0.1]], 14), TRIM, [0, top, -1.1]);
+  }
+  // Cargo bay (dark opening), and the rear doors lifting as one hatch.
+  s.box(INSIDE, W - 0.34, 1.58, 0.03, [0, 1.44, zr - 0.005]);
+  const hatch = new THREE.Group();
+  hatch.position.set(0, 2.32, zr - 0.05);
+  const h = new Sculpt();
+  h.add(softBox(W - 0.24, 1.72, 0.07, 0.03), paint, [0, -0.88, -0.02]);
+  h.box(dk, 0.02, 1.7, 0.02, [0, -0.88, -0.055]);
+  h.sides((e) => {
+    h.add(softBox(0.56, 0.44, 0.03, 0.013), GLASS, [e * 0.44, -0.4, -0.055]);
+    for (const y of [-0.2, -0.85, -1.5]) h.box(TRIM, 0.09, 0.06, 0.05, [e * (W / 2 - 0.15), y, -0.05]);
+  });
+  h.box('chrome', 0.05, 0.22, 0.035, [0.08, -1.0, -0.075]);
+  h.box(PLATE, 0.44, 0.1, 0.012, [-0.42, -1.05, -0.058]);
+  hatch.add(h.mesh());
+  return { hatch, wheelsZ: wz };
 }
 
 // ---------- trucks ----------
 
-/** Truck cab (front at +L/2), chassis rails, wheels and trim. Returns the cab's rear z. */
-function truckFront(root: THREE.Object3D, L: number, W: number, cabColor: number, wheelsZ: number[]): number {
-  const zf = L / 2, cabL = 2.1, zr = zf - cabL;
-  const paint = truckPaint(cabColor);
-  const d = dark();
+/** Truck chassis and cab (front at +L/2). Returns the cab's rear z. */
+function truckFront(s: Sculpt, L: number, W: number, cab: number, stripe: number, wheelsZ: number[]): number {
+  const zf = L / 2, zr = zf - 2.0;
+  const paint = truckPaint(cab), dk = shade(paint, 0.7), band = tint('white', stripe);
   // Chassis rails and cross members.
-  for (const x of [-0.45, 0.45]) put(root, box(0.18, 0.3, L - 0.2, d), x, 0.75, 0);
-  for (const z of [-L / 2 + 0.6, 0, L / 2 - 2.6]) put(root, box(1.0, 0.12, 0.12, d), 0, 0.72, z);
-  // Cab, windscreen, door windows and seams.
-  root.add(profile([[zr, 0.95], [zr, 2.95], [zf - 0.3, 2.95], [zf - 0.08, 2.8], [zf, 1.72], [zf + 0.03, 0.95]], W, paint, 0.12));
-  pane(root, zf - 0.005, 1.8, zf - 0.075, 2.74, W - 0.3, glass(), 0.13);
-  for (const s of [-1, 1]) {
-    put(root, box(0.02, 0.62, 0.9, glass()), s * (W / 2 + 0.005), 2.42, zf - 0.85);
-    put(root, box(0.02, 0.05, 0.4, chrome()), s * (W / 2 + 0.01), 1.85, zf - 1.15);
-    put(root, box(0.01, 1.7, 0.02, d), s * (W / 2 + 0.005), 1.95, zr + 0.6);
-    // Steps under the door.
-    put(root, box(0.3, 0.06, 0.5, chrome()), s * (W / 2 - 0.1), 0.62, zf - 0.85);
-    put(root, box(0.3, 0.06, 0.5, chrome()), s * (W / 2 - 0.1), 0.32, zf - 0.85);
-    mirror(root, s, s * (W / 2), 2.45, zf - 0.25, true);
-  }
-  // Front: grille, lights, bumper, plate, sun visor, beacons on the roof.
-  put(root, box(W * 0.62, 0.62, 0.05, d), 0, 1.35, zf + 0.04);
-  for (let i = 0; i < 5; i++) put(root, box(W * 0.58, 0.04, 0.06, chrome()), 0, 1.12 + i * 0.12, zf + 0.06);
-  for (const s of [-1, 1]) {
-    put(root, box(0.36, 0.2, 0.06, lamp()), s * (W / 2 - 0.3), 1.05, zf + 0.05);
-    put(root, box(0.12, 0.12, 0.06, amber()), s * (W / 2 - 0.08), 1.05, zf + 0.05);
-    put(root, mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.16, 12), amber()), s * 0.55, 3.04, zr + 0.4);
-  }
-  put(root, box(W + 0.06, 0.34, 0.26, d), 0, 0.75, zf + 0.06);
-  put(root, box(W - 0.1, 0.08, 0.3, paint), 0, 2.97, zf - 0.38);
-  put(root, box(0.7, 0.14, 0.02, flatMaterial(0xf4f4f0)), 0, 0.75, zf + 0.2);
-  // Fuel tank, air tank and exhaust stack.
-  const tank = mesh(scaleUV(new THREE.CylinderGeometry(0.28, 0.28, 1.1, 18), 1.76, 1.1), chrome());
-  tank.rotation.x = Math.PI / 2;
-  put(root, tank, W / 2 - 0.35, 0.72, zr - 0.7);
-  const air = mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.8, 12), d);
-  air.rotation.x = Math.PI / 2;
-  put(root, air, -W / 2 + 0.3, 0.7, zr - 0.6);
-  put(root, mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.6, 10), chrome()), -W / 2 + 0.25, 2.5, zr - 0.12);
-  // Rear lights, under-run bar, mudguards over the rear wheels.
-  for (const s of [-1, 1]) put(root, box(0.3, 0.16, 0.06, tail()), s * (W / 2 - 0.25), 0.82, -L / 2 - 0.02);
-  put(root, box(W - 0.2, 0.12, 0.1, d), 0, 0.55, -L / 2 + 0.05);
-  for (const s of [-1, 1]) put(root, box(0.36, 0.05, 1.9, d), s * (W / 2 - 0.2), 1.08, (wheelsZ[1] + wheelsZ[2]) / 2);
-  wheels(root, 0.5, W / 2 - 0.2, wheelsZ, 0.4);
+  s.sides((e) => s.box(TRIM, 0.18, 0.28, L - 0.3, [e * 0.45, 0.75, -0.05]));
+  for (const z of [-L / 2 + 0.5, 0, L / 2 - 2.6]) s.box(TRIM, 1.0, 0.12, 0.14, [0, 0.72, z]);
+  for (const z of wheelsZ) s.rod('iron', 0.09, W - 0.8, [0, 0.5, z], [0, 0, 90], 8);
+  // Cab.
+  s.add(taper(slice(withArches(zr, zf, 0.72, [wheelsZ[0]], 0.62, [[zr, 2.8], [zr + 0.12, 2.98], [zf - 0.42, 2.98], [zf - 0.16, 2.84], [zf - 0.02, 1.75], [zf + 0.03, 1.5], [zf + 0.03, 0.8]]), W, 0.11), 1.7, 0.07), paint);
+  const P0: V2 = [1.8, zf - 0.015], P1: V2 = [2.74, zf - 0.135], half = (y: number) => (W / 2) * (1 - (y - 1.7) * 0.07);
+  s.add(plate([[-half(P0[0]) + 0.13, P0[0], P0[1]], [half(P0[0]) - 0.13, P0[0], P0[1]], [half(P1[0]) - 0.16, P1[0], P1[1]], [-half(P1[0]) + 0.16, P1[0], P1[1]]], 0.04), GLASS);
+  driver(s, [0.58, 2.15, zf - 0.03], -7.3, 1.6);
+  s.box(tint('white', 0xf2c230), 0.34, 0.09, 0.01, [-0.62, 1.88, zf + 0.004], [-7, 0, 0]);
+  s.sides((e) => {
+    const x = W / 2;
+    // Door: window, seams, handle, stripe; steps, mirror, lights.
+    s.add(plate([[e * (half(1.82) + 0.002), 1.82, zr + 0.62], [e * (half(1.82) + 0.002), 1.82, zf - 0.28], [e * (half(2.7) + 0.002), 2.7, zf - 0.4], [e * (half(2.7) + 0.002), 2.7, zr + 0.62]], 0.03), GLASS);
+    s.add(plate([[e * (half(1.95) + 0.002), 1.95, zr + 0.14], [e * (half(1.95) + 0.002), 1.95, zr + 0.42], [e * (half(2.6) + 0.002), 2.6, zr + 0.42], [e * (half(2.6) + 0.002), 2.6, zr + 0.14]], 0.03), GLASS);
+    for (const z of [zr + 0.52, zf - 0.2]) s.box(dk, 0.014, 0.55, 0.02, [e * (x - 0.002), 1.5, z]);
+    s.box(band, 0.014, 0.12, 1.86, [e * (x + 0.002), 1.42, zf - 1.0]);
+    s.box(band, 0.014, 0.04, 1.86, [e * (x + 0.002), 1.3, zf - 1.0]);
+    s.box('chrome', 0.035, 0.05, 0.2, [e * (x + 0.012), 1.66, zr + 0.72]);
+    s.box('chrome', 0.03, 0.6, 0.03, [e * (x + 0.03), 1.9, zr + 0.52]);
+    s.box('iron', 0.2, 0.05, 0.42, [e * (x - 0.12), 0.42, zr + 0.24]);
+    s.box('iron', 0.2, 0.05, 0.42, [e * (x - 0.12), 0.72, zr + 0.24]);
+    s.add(tube([[e * (x - 0.1), 2.72, zf - 0.3], [e * (x + 0.26), 2.7, zf - 0.12], [e * (x + 0.28), 1.9, zf - 0.12], [e * (x - 0.05), 1.82, zf - 0.2]], 0.018, 5), 'black');
+    s.add(softBox(0.24, 0.52, 0.12, 0.045), 'black', [e * (x + 0.28), 2.34, zf - 0.12]);
+    s.box('chrome', 0.18, 0.44, 0.012, [e * (x + 0.28), 2.34, zf - 0.185]);
+    s.add(torus(0.62, 0.035, 14, 5, Math.PI), TRIM, [e * (x - 0.02), 0.7, wheelsZ[0]], [90, 0, 90]);
+    s.add(softBox(0.42, 0.26, 0.12, 0.05), 'chrome', [e * (x - 0.34), 1.03, zf + 0.02]);
+    s.add(lens(0.1, 0.05), 'lamp', [e * (x - 0.42), 1.03, zf + 0.07]);
+    s.add(lens(0.075, 0.05), 'lamp', [e * (x - 0.22), 1.03, zf + 0.07]);
+    s.box('amber', 0.1, 0.2, 0.12, [e * (x - 0.07), 1.03, zf + 0.0]);
+    // Beacons on the roof, horns.
+    s.add(lathe([[0.1, 0], [0.095, 0.1], [0.06, 0.15], [0, 0.16]], 12), 'amber', [e * 0.72, 3.0, zr + 0.55]);
+    s.rod('black', 0.115, 0.03, [e * 0.72, 2.99, zr + 0.55], [0, 0, 0], 12);
+    s.add(lathe([[0.02, -0.25], [0.025, 0.1], [0.06, 0.2]], 10), 'chrome', [e * 0.2, 3.05, zf - 0.8], [90, 0, 0]);
+    // Mudguards and flaps of the rear axles, tail lights, reflectors.
+    const zc = (wheelsZ[1] + wheelsZ[2]) / 2;
+    s.add(extrude([[-1.12, 0.0], [-1.02, 0.18], [-0.7, 0.26], [0.7, 0.26], [1.02, 0.18], [1.12, 0.0], [1.08, 0.0], [0.98, 0.14], [0.68, 0.21], [-0.68, 0.21], [-0.98, 0.14], [-1.08, 0]], 0.42, 0.006), TRIM, [e * (x - 0.22), 0.86, zc], [0, -90, 0]);
+    s.box('rubber', 0.4, 0.42, 0.02, [e * (x - 0.22), 0.55, zc - 1.12]);
+    s.box('tail', 0.34, 0.15, 0.06, [e * (x - 0.28), 0.82, -L / 2 + 0.02]);
+    s.box('amber', 0.1, 0.15, 0.062, [e * (x - 0.17), 0.82, -L / 2 + 0.02]);
+  });
+  // Face: grille with its chrome bars, bumper with fog lights, visor, emblem.
+  s.add(softBox(W * 0.56, 0.62, 0.08, 0.035), INSIDE, [0, 1.36, zf + 0.015]);
+  for (let i = 0; i < 4; i++) s.box('chrome', W * 0.52, 0.035, 0.05, [0, 1.15 + i * 0.13, zf + 0.05]);
+  s.rod(band, 0.13, 0.05, [0, 1.36, zf + 0.06], [90, 0, 0], 16);
+  s.rod(paint, 0.085, 0.056, [0, 1.36, zf + 0.06], [90, 0, 0], 6);
+  s.add(softBox(W + 0.05, 0.36, 0.34, 0.09), 'iron', [0, 0.66, zf + 0.0]);
+  s.box(band, W - 0.7, 0.05, 0.02, [0, 0.78, zf + 0.165]);
+  s.sides((e) => s.rod('lamp', 0.055, 0.03, [e * 0.85, 0.64, zf + 0.165], [90, 0, 0], 12));
+  numberPlate(s, 0.64, zf + 0.175, 1, 0.6);
+  s.add(slice([[zf - 0.32, 2.86], [zf + 0.1, 2.82], [zf + 0.12, 2.86], [zf - 0.28, 2.97]], W - 0.3, 0.01, 1), dk);
+  s.bar('black', [0.95, 1.82, zf + 0.015], [0.25, 1.98, zf + 0.0], 0.013, 4);
+  s.bar('black', [-0.05, 1.82, zf + 0.015], [-0.75, 1.98, zf + 0.0], 0.013, 4);
+  // Fuel tank with straps, air tanks, toolbox, exhaust stack with its shield.
+  s.add(rod(0.29, 1.05, 18, 0.05), 'chrome', [W / 2 - 0.34, 0.7, zr - 0.62], [90, 0, 0]);
+  for (const z of [-0.35, 0.35]) s.add(lathe([[0.296, -0.03], [0.296, 0.03]], 18), 'iron', [W / 2 - 0.34, 0.7, zr - 0.62 + z], [90, 0, 0]);
+  for (const y of [0.56, 0.86]) s.add(rod(0.13, 0.9, 12, 0.04), 'iron', [-W / 2 + 0.28, y, zr - 0.6], [90, 0, 0]);
+  s.rod('chrome', 0.075, 1.9, [-W / 2 + 0.24, 2.2, zr - 0.13], [0, 0, 0], 10);
+  s.add(lathe([[0.1, -0.5], [0.1, 0.5]], 12), 'iron', [-W / 2 + 0.24, 2.1, zr - 0.13]);
+  s.rod('chrome', 0.078, 0.2, [-W / 2 + 0.24, 3.18, zr - 0.18], [-28, 0, 0], 10);
+  s.box(TRIM, W - 0.2, 0.12, 0.1, [0, 0.52, -L / 2 + 0.05]);
+  numberPlate(s, 0.72, -L / 2 - 0.01, -1);
   return zr;
 }
 
-/**
- * Builds a vehicle, then splits it for the animation: the wheels (steering pivot + rolling hub) come out of the body,
- * which can then pitch and roll on its own; a car trailer stays a separate group hinged at the tow ball.
- */
-export function buildVehicle(kind: VehicleKind): VehicleModel {
-  built = [];
-  const root = new THREE.Group();
-  const parts = buildParts(kind, root);
-  const trailerWheels = built.splice(0, parts.trailerWheelCount);
-  root.updateMatrixWorld(true);
-  const main = built;
-  for (const w of main) root.attach(w.pivot);
-  // Body: every other part, hinged at axle height so that it tips around its middle.
-  const body = new THREE.Group();
-  body.position.y = 0.55;
-  root.add(body);
-  root.updateMatrixWorld(true);
-  for (const c of [...root.children]) {
-    if (c === body || c === parts.trailer?.group || main.some((w) => w.pivot === c)) continue;
-    body.attach(c);
+function hookLift(s: Sculpt, L: number, zr: number): void {
+  const arm = tint('steelDark', 0x4a525c, { wear: 0.25 }), yellow = tint('white', 0xf2b632, { wear: 0.3 });
+  s.sides((e) => {
+    s.box(arm, 0.14, 0.12, zr + L / 2 - 0.2, [e * 0.42, 0.92, (zr - L / 2) / 2]);
+    s.add(rod(0.11, 0.2, 14), 'iron', [e * 0.6, 0.92, -L / 2 + 0.12], [0, 0, 90]);
+    // Rams: painted barrel, chrome rod.
+    s.bar(yellow, [e * 0.34, 0.95, zr - 1.75], [e * 0.34, 1.4, zr - 0.95], 0.075, 9);
+    s.bar('chrome', [e * 0.34, 1.4, zr - 0.95], [e * 0.3, 1.78, zr - 0.45], 0.042, 8);
+  });
+  // Mast behind the cab, bent over the hook.
+  s.add(slice([[zr - 0.52, 0.85], [zr - 0.16, 0.85], [zr - 0.16, 2.55], [zr - 0.3, 2.72], [zr - 0.95, 2.72], [zr - 1.0, 2.5], [zr - 0.55, 2.42]], 0.34, 0.02, 1), arm);
+  for (let i = 0; i < 4; i++) s.box(i % 2 ? 'black' : yellow, 0.35, 0.2, 0.02, [0, 1.1 + i * 0.2, zr - 0.525]);
+  s.add(tube([[0, 2.5, zr - 0.92], [0, 2.32, zr - 0.95], [0, 2.22, zr - 0.84], [0, 2.28, zr - 0.72]], 0.05, 8, 3), 'steelLight');
+  s.add(tube([[0.18, 0.95, zr - 0.3], [0.24, 1.6, zr - 0.2], [0.2, 2.3, zr - 0.2], [0.17, 2.55, zr - 0.5]], 0.02, 5, 3), 'rubber');
+}
+
+/** A part that poses itself from the one it is linked to, just before being drawn. */
+class Follower extends THREE.Group {
+  constructor(private readonly follow: (o: THREE.Object3D) => void) {
+    super();
   }
-  const zs = main.map((w) => w.pivot.position.z);
-  const front = Math.max(...zs), rear = Math.min(...zs);
-  const wheels: WheelRef[] = [
-    ...main.map((w) => ({ ...w, front: w.pivot.position.z > front - 0.1 })),
-    ...trailerWheels.map((w) => ({ ...w, front: false })),
-  ];
-  return { root, body, wheels, wheelBase: Math.max(1, front - rear), trailer: parts.trailer, bed: parts.bed, hatch: parts.hatch, cargo: parts.cargo };
+
+  override updateMatrixWorld(force?: boolean): void {
+    this.follow(this);
+    super.updateMatrixWorld(force);
+  }
 }
 
-interface Parts {
-  bed?: THREE.Group;
-  hatch?: THREE.Group;
-  cargo?: THREE.Group;
-  trailer?: VehicleModel['trailer'];
-  /** The trailer's wheels are the first ones built (they stay in the trailer). */
-  trailerWheelCount: number;
+function tipperBed(W: number, len: number, color: number): THREE.Group {
+  const bed = new THREE.Group();
+  const s = new Sculpt();
+  const steel = tint('white', color, { rough: 0.5, metal: 0.15, wear: 0.45 }), rib = shade(steel, 0.78), inner = tint('steelDark', 0x6e6860, { wear: 0.8 });
+  s.box(rib, W, 0.1, len, [0, 0.05, len / 2]);
+  s.box(inner, W - 0.2, 0.05, len - 0.16, [0, 0.12, len / 2]);
+  s.sides((e) => {
+    const x = e * (W / 2 - 0.05);
+    s.box(steel, 0.05, 0.92, len, [x + e * 0.025, 0.55, len / 2]);
+    s.box(inner, 0.05, 0.9, len - 0.1, [x - e * 0.025, 0.54, len / 2]);
+    s.box(rib, 0.17, 0.12, len + 0.04, [x, 1.04, len / 2], [0, 0, 0], 0.03);
+    for (let i = 0; i <= 6; i++) s.add(extrude([[-0.06, -0.46], [0.06, -0.46], [0.04, 0.46], [-0.04, 0.46]], 0.09, 0.01), rib, [x + e * 0.07, 0.53, 0.08 + (i * (len - 0.16)) / 6], [0, 90, 0]);
+    for (let i = 0; i < 3; i++) s.box(tint('white', i % 2 ? 0xf4f1e6 : 0xd9342b), 0.012, 0.07, 0.3, [e * (W / 2 + 0.115), 0.12, len * (0.25 + i * 0.25)]);
+    s.box(TRIM, 0.14, 0.14, len - 0.1, [e * 0.5, -0.05, len / 2]);
+    // Tailgate hinges.
+    s.rod('steelLight', 0.045, 0.16, [e * (W / 2 - 0.1), 1.06, 0.0], [0, 0, 90], 8);
+  });
+  // Headboard with its cab guard and window bars.
+  s.box(steel, W, 1.28, 0.1, [0, 0.72, len - 0.05]);
+  s.add(slice([[len - 0.06, 1.3], [len + 0.48, 1.42], [len + 0.48, 1.48], [len - 0.06, 1.42]], W - 0.1, 0.012, 1), rib);
+  for (const x of [-0.75, -0.25, 0.25, 0.75]) s.box(rib, 0.08, 1.2, 0.06, [x, 0.7, len + 0.01]);
+  bed.add(s.mesh());
+  // Tailgate hanging from its top hinges: it swings open as the bed tips.
+  const g = new Sculpt(), hinge = 1.06;
+  g.group([0, -hinge, 0], [0, 0, 0], () => {
+    g.box(steel, W - 0.04, 0.9, 0.08, [0, 0.56, 0.0]);
+    for (let i = 0; i < 3; i++) g.box(rib, W - 0.02, 0.08, 0.08, [0, 0.22 + i * 0.32, -0.04]);
+    for (const x of [-0.6, 0, 0.6]) g.box(rib, 0.09, 0.86, 0.07, [x, 0.56, -0.04]);
+    g.add(tube([[-0.9, 0.95, -0.07], [-0.6, 0.72, -0.09], [-0.3, 0.95, -0.07]], 0.014, 4, 3), 'steelLight');
+  });
+  const gate = new Follower((o) => { o.rotation.x = -bed.rotation.x * VEHICLE_LOOK.tailgateSwing; });
+  gate.position.set(0, hinge, 0.02);
+  gate.add(g.mesh());
+  bed.add(gate);
+  return bed;
 }
 
-function buildParts(kind: VehicleKind, root: THREE.Group): Parts {
+function trailerParts(tr: Sculpt, bed: Sculpt, tw: number, tl: number, bedFront: number, axleZ: number): void {
+  const steel = tint('steel', 0x8d99a6, { wear: 0.35 }), wood = 'wood';
+  // Coupling head sitting on the tow ball (the pivot), with its lever; A-frame drawbar; jockey wheel; mudguards.
+  tr.add(softBox(0.12, 0.1, 0.26, 0.035), 'steelLight', [0, 0.52, -0.07]);
+  tr.bar(tint('white', 0xd9342b), [0, 0.58, -0.02], [0, 0.62, -0.2], 0.014, 5);
+  tr.sides((e) => tr.bar(TRIM, [e * 0.03, 0.48, -0.15], [e * (tw / 2 - 0.12), 0.48, bedFront - 0.05], 0.036, 6));
+  tr.bar(TRIM, [0, 0.46, -0.15], [0, 0.46, axleZ], 0.034, 6);
+  tr.rod('steelLight', 0.028, 0.44, [0.17, 0.46, (bedFront - 0.17) / 2], [0, 0, 0], 8);
+  tr.rod('rubber', 0.08, 0.055, [0.17, 0.22, (bedFront - 0.17) / 2], [0, 0, 90], 12);
+  tr.rod('iron', 0.035, tw, [0, 0.3, axleZ], [0, 0, 90], 8);
+  tr.sides((e) => tr.add(extrude([[-0.44, -0.1], [-0.36, 0.06], [-0.2, 0.13], [0.2, 0.13], [0.36, 0.06], [0.44, -0.1], [0.41, -0.1], [0.34, 0.03], [0.19, 0.1], [-0.19, 0.1], [-0.34, 0.03], [-0.41, -0.1]], 0.27, 0.005), TRIM, [e * (tw / 2 + 0.09), 0.56, axleZ], [0, -90, 0]));
+  // Bed: planks floor, ribbed sides, corner posts, lights.
+  for (let i = 0; i < 8; i++) bed.box(shade(wood, i % 2 ? 1 : 0.88), tw / 8 - 0.008, 0.05, tl - 0.04, [-tw / 2 + tw / 16 + (i * tw) / 8, 0.045, tl / 2]);
+  bed.box(TRIM, tw, 0.05, tl, [0, 0.0, tl / 2]);
+  bed.sides((e) => {
+    const x = e * (tw / 2 - 0.02);
+    bed.box(steel, 0.04, 0.38, tl, [x, 0.25, tl / 2]);
+    for (const y of [0.17, 0.32]) bed.box(shade(steel, 1.12), 0.05, 0.05, tl - 0.1, [x, y, tl / 2]);
+    bed.box('steelLight', 0.075, 0.05, tl + 0.05, [x, 0.45, tl / 2]);
+    for (const z of [0.03, tl / 2, tl - 0.03]) bed.box(TRIM, 0.08, 0.44, 0.07, [x + e * 0.01, 0.23, z]);
+    bed.box('tail', 0.2, 0.11, 0.05, [e * (tw / 2 - 0.16), 0.08, -0.02]);
+    bed.box('amber', 0.07, 0.11, 0.052, [e * (tw / 2 - 0.3), 0.08, -0.02]);
+    bed.rod('steelLight', 0.012, 0.12, [e * (tw / 2 - 0.1), 0.4, -0.02], [0, 0, 20], 5);
+  });
+  for (const z of [0.03, tl - 0.03]) bed.box(steel, tw - 0.08, 0.38, 0.04, [0, 0.25, z]);
+  for (const y of [0.17, 0.32]) bed.box(shade(steel, 1.12), tw - 0.12, 0.045, 0.05, [0, y, 0.03]);
+  numberPlate(bed, 0.24, -0.005, -1, 0.44);
+}
+
+/** Builds a vehicle: a body that pitches and rolls on its own, wheels on steering pivots, and its moving parts. */
+export function buildVehicle(kind: VehicleKind): VehicleModel {
   const k = T().kinds[kind];
   const L = k.length, W = k.width;
-  switch (kind) {
-    case 'car':
-      return { hatch: car(root, 0, true), trailerWheelCount: 0 };
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  body.position.y = BODY_Y;
+  root.add(body);
+  const s = new Sculpt();
+  const wheels: WheelRef[] = [];
+  const model: VehicleModel = { root, body, wheels, wheelBase: 1 };
+  /** Hangs a moving part on the body, its position given in the vehicle's frame. */
+  const hang = (g: THREE.Group): THREE.Group => {
+    g.position.y -= BODY_Y;
+    body.add(g);
+    return g;
+  };
+  let zs: number[] = [];
 
+  switch (kind) {
+    case 'car': {
+      const c = car(s, 0, pick(T().bodyColors), pick(['hatch', 'wagon', 'mini'] as const));
+      model.hatch = hang(c.hatch);
+      zs = c.wheelsZ;
+      addWheels(root, { r: 0.33, width: 0.25 }, W / 2 - 0.15, zs, wheels);
+      break;
+    }
     case 'carTrailer': {
       const tl = 2.6, tw = 1.6;
-      const steel = surface('paint', { color: T().trailerColor, roughness: 0.4, metalness: 0.6 });
-      const d = dark();
-      // The trailer hangs on the tow ball: its group's origin is the hitch, everything else is relative to it.
-      const hitchZ = L / 2 - 4.25;
-      const tr = put(root, new THREE.Group(), 0, 0, hitchZ);
-      // Coupling head sitting on the tow ball (the pivot), with its locking lever.
-      put(tr, box(0.11, 0.08, 0.24, steel), 0, 0.52, -0.07);
-      put(tr, box(0.12, 0.05, 0.08, d), 0, 0.5, 0.02);
-      put(tr, box(0.03, 0.03, 0.2, d), 0, 0.575, -0.1).rotation.x = 0.25;
-      // A-frame drawbar: two bars from the coupling head out to the bed's front corners.
-      const bar = (x0: number, z0: number, x1: number, z1: number) => {
-        const len = Math.hypot(x1 - x0, z1 - z0);
-        put(tr, box(0.07, 0.07, len, d), (x0 + x1) / 2, 0.48, (z0 + z1) / 2).rotation.y = Math.atan2(x1 - x0, z1 - z0);
-      };
-      const bedFront = -L / 2 + tl - hitchZ;
-      for (const s of [-1, 1]) bar(s * 0.04, -0.17, s * (tw / 2 - 0.1), bedFront - 0.05);
-      // Jockey wheel, stowed up.
-      put(tr, mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 8), chrome()), 0.17, 0.44, (bedFront - 0.17) / 2);
-      put(tr, mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 10), dark()), 0.17, 0.24, (bedFront - 0.17) / 2).rotation.z = Math.PI / 2;
-      // Axle, wheels and mudguards (built first: see trailerWheelCount).
-      const axleZ = -L / 2 + tl / 2 - hitchZ;
-      wheels(tr, 0.3, tw / 2 + 0.08, [axleZ], 0.2);
-      for (const s of [-1, 1]) put(tr, box(0.26, 0.04, 0.8, d), s * (tw / 2 + 0.08), 0.66, axleZ);
-      const bed = put(tr, new THREE.Group(), 0, 0.55, -L / 2 - hitchZ);
-      put(bed, box(tw, 0.08, tl, steel), 0, 0.04, tl / 2);
-      for (const x of [-tw / 2 + 0.03, tw / 2 - 0.03]) {
-        put(bed, box(0.05, 0.4, tl, steel), x, 0.24, tl / 2);
-        put(bed, box(0.08, 0.05, tl + 0.04, chrome()), x, 0.44, tl / 2);
-        for (const z of [0.05, tl / 2, tl - 0.05]) put(bed, box(0.07, 0.42, 0.06, d), x + Math.sign(x) * 0.02, 0.23, z);
-      }
-      put(bed, box(tw, 0.4, 0.05, steel), 0, 0.24, tl - 0.03);
-      put(bed, box(tw, 0.4, 0.05, steel), 0, 0.24, 0.03);
-      for (const s of [-1, 1]) put(bed, box(0.18, 0.1, 0.05, tail()), s * (tw / 2 - 0.15), 0.12, -0.01);
-      // The car, then its tow ball.
-      car(root, L / 2 - 2.1, false);
+      const cz = L / 2 - 2.1, hitchZ = L / 2 - 4.25;
+      const c = car(s, cz, pick(T().bodyColors), pick(['hatch', 'wagon'] as const));
+      hang(c.hatch);
+      zs = c.wheelsZ;
+      addWheels(root, { r: 0.33, width: 0.25 }, W / 2 - 0.15, zs, wheels);
       // Tow bar under the bumper, its neck, and the ball the trailer pivots on.
-      put(root, box(0.1, 0.07, 0.3, dark()), 0, 0.36, hitchZ + 0.2);
-      put(root, box(0.045, 0.1, 0.045, dark()), 0, 0.41, hitchZ);
-      put(root, mesh(new THREE.SphereGeometry(0.045, 10, 8), chrome()), 0, 0.47, hitchZ);
-      return { bed, trailer: { group: tr, hitchZ, axleDist: -axleZ }, trailerWheelCount: 2 };
+      s.box(TRIM, 0.1, 0.07, 0.36, [0, 0.33, hitchZ + 0.2]);
+      s.box(TRIM, 0.045, 0.12, 0.045, [0, 0.39, hitchZ]);
+      s.add(ball(0.045, 1), 'chrome', [0, 0.47, hitchZ]);
+      // The trailer hangs on the tow ball: its group's origin is the hitch, everything else is relative to it.
+      const tr = new THREE.Group();
+      tr.position.z = hitchZ;
+      root.add(tr);
+      const axleZ = -L / 2 + tl / 2 - hitchZ;
+      const bed = new THREE.Group();
+      bed.position.set(0, 0.55, -L / 2 - hitchZ);
+      const ts = new Sculpt(), bs = new Sculpt();
+      trailerParts(ts, bs, tw, tl, -L / 2 + tl - hitchZ, axleZ);
+      bed.add(bs.mesh());
+      tr.add(ts.mesh(), bed);
+      const own: WheelRef[] = [];
+      addWheels(tr, { r: 0.3, width: 0.2 }, tw / 2 + 0.09, [axleZ], own);
+      wheels.push(...own.map((w) => ({ ...w, front: false })));
+      model.bed = bed;
+      model.trailer = { group: tr, hitchZ, axleDist: -axleZ };
+      break;
     }
-
     case 'van': {
-      const paint = bodyPaint(randomColor());
-      const wz = [L / 2 - 1.0, -L / 2 + 1.0];
-      const shape = bodyShape(-L / 2, L / 2, 0.42, wz, 0.48, [
-        [-L / 2 - 0.02, 2.3], [-L / 2 + 0.1, 2.42], [1.0, 2.42], [1.35, 2.3], [1.85, 1.38], [2.55, 1.18], [2.72, 0.95], [2.72, 0.5],
-      ]);
-      root.add(profile(shape, W, paint, 0.1));
-      pane(root, 1.82, 1.42, 1.36, 2.26, W - 0.24, glass(), 0.11);
-      for (const s of [-1, 1]) {
-        put(root, box(0.02, 0.62, 0.62, glass()), s * (W / 2 + 0.005), 1.78, 1.2);
-        put(root, box(0.01, 1.7, 0.02, dark()), s * (W / 2 + 0.005), 1.35, 0.8);
-        put(root, box(0.01, 1.7, 0.02, dark()), s * (W / 2 + 0.005), 1.35, -0.6);
-        put(root, box(0.02, 0.04, 2.0, dark()), s * (W / 2 + 0.005), 2.05, -0.3);
-        put(root, box(0.05, 0.1, L - 2.2, dark()), s * (W / 2 - 0.01), 0.5, 0);
-        mirror(root, s, s * (W / 2 - 0.05), 1.65, 1.6);
-        put(root, box(0.4, 0.18, 0.06, lamp()), s * (W / 2 - 0.35), 1.02, L / 2 + 0.01);
-        put(root, box(0.16, 0.5, 0.06, tail()), s * (W / 2 - 0.12), 1.0, -L / 2 - 0.02);
-      }
-      put(root, box(W * 0.5, 0.3, 0.05, dark()), 0, 0.85, L / 2 + 0.03);
-      put(root, box(W + 0.04, 0.24, 0.24, dark()), 0, 0.52, L / 2);
-      put(root, box(W + 0.04, 0.24, 0.24, dark()), 0, 0.52, -L / 2);
-      wheels(root, 0.38, W / 2 - 0.17, wz, 0.26);
-      // The cargo bay opening (dark), and the rear doors lifting as one hatch.
-      put(root, box(W - 0.3, 1.6, 0.02, flatMaterial(0x15171a)), 0, 1.45, -L / 2 - 0.01);
-      const hatch = put(root, new THREE.Group(), 0, 2.32, -L / 2 - 0.05);
-      put(hatch, box(W - 0.14, 1.75, 0.06, paint), 0, -0.88, -0.03);
-      put(hatch, box(0.02, 1.7, 0.07, dark()), 0, -0.88, -0.035);
-      for (const s of [-1, 1]) put(hatch, box(0.5, 0.36, 0.07, glass()), s * 0.45, -0.32, -0.04);
-      return { hatch, trailerWheelCount: 0 };
+      const v = van(s, L, W, pick(T().bodyColors));
+      model.hatch = hang(v.hatch);
+      zs = v.wheelsZ;
+      addWheels(root, { r: 0.38, width: 0.27 }, W / 2 - 0.16, zs, wheels);
+      break;
     }
-
-    case 'hookTruck': {
-      const d = T().hookTruck;
-      const wz = [L / 2 - 1.1, -L / 2 + 1.3, -L / 2 + 2.4];
-      const zr = truckFront(root, L, W, d.cabColor, wz);
-      // Hook-lift: rails along the chassis, the arm behind the cab with its hook, rams and rear rollers.
-      const arm = surface('paint', { color: 0x3d4247, roughness: 0.45, metalness: 0.5 });
-      for (const x of [-0.5, 0.5]) put(root, box(0.16, 0.12, zr + L / 2 - 0.2, arm), x, 0.95, (zr - L / 2) / 2);
-      put(root, box(0.36, 1.7, 0.36, arm), 0, 1.75, zr - 0.35);
-      put(root, box(0.3, 0.3, 0.75, arm), 0, 2.5, zr - 0.6);
-      const hook = mesh(new THREE.TorusGeometry(0.14, 0.05, 6, 12, Math.PI), arm);
-      hook.rotation.set(0, Math.PI / 2, Math.PI);
-      put(root, hook, 0, 2.35, zr - 0.95);
-      for (const x of [-0.35, 0.35]) put(root, mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.4, 10), chrome()), x, 1.4, zr - 1.0).rotation.x = 0.9;
-      for (const x of [-0.6, 0.6]) {
-        const roller = mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.22, 12), arm);
-        roller.rotation.z = Math.PI / 2;
-        put(root, roller, x, 0.95, -L / 2 + 0.1);
-      }
-      const cargo = buildContainerMesh();
-      cargo.position.set(0, 0.95, -L / 2 + WORLD.dropPads.container.length / 2 + 0.2);
-      root.add(cargo);
-      return { cargo, trailerWheelCount: 0 };
-    }
-
+    case 'hookTruck':
     case 'dumpTruck': {
-      const d = T().dumpTruck;
-      const wz = [L / 2 - 1.1, -L / 2 + 1.3, -L / 2 + 2.4];
-      truckFront(root, L, W, d.cabColor, wz);
-      const bedLen = L - 2.2;
-      const steel = surface('paint', { color: d.bedColor, roughness: 0.55, metalness: 0.35 });
-      const rib = surface('paint', { color: new THREE.Color(d.bedColor).multiplyScalar(0.75).getHex(), roughness: 0.55, metalness: 0.35 });
-      const bed = put(root, new THREE.Group(), 0, 0.95, -L / 2);
-      put(bed, box(W, 0.14, bedLen, steel), 0, 0.07, bedLen / 2);
-      for (const x of [-W / 2 + 0.05, W / 2 - 0.05]) {
-        put(bed, box(0.1, 0.95, bedLen, steel), x, 0.55, bedLen / 2);
-        put(bed, box(0.16, 0.1, bedLen + 0.04, rib), x, 1.02, bedLen / 2);
-        for (let i = 0; i <= 5; i++) put(bed, box(0.06, 0.92, 0.1, rib), x + Math.sign(x) * 0.07, 0.52, 0.05 + (i * (bedLen - 0.1)) / 5);
+      zs = [L / 2 - 1.1, -L / 2 + 2.4, -L / 2 + 1.3];
+      if (kind === 'hookTruck') {
+        const f = pick(VEHICLE_LOOK.hookFleets);
+        hookLift(s, L, truckFront(s, L, W, f.cab, f.stripe, zs));
+        const cargo = buildContainerMesh();
+        cargo.position.set(0, 0.95, -L / 2 + WORLD.dropPads.container.length / 2 + 0.2);
+        model.cargo = hang(cargo);
+      } else {
+        const f = pick(VEHICLE_LOOK.dumpFleets);
+        const zr = truckFront(s, L, W, f.cab, f.stripe, zs);
+        const bed = tipperBed(W, L - 2.2, f.bed);
+        bed.position.set(0, 0.95, -L / 2);
+        model.bed = hang(bed);
+        // Telescopic ram from the chassis to the bed's sub-frame, 1 m long along +Z before being stretched.
+        const foot = new THREE.Vector3(0, 0.62 - BODY_Y, zr - 1.5), reach = zr - 0.7 + L / 2;
+        const top = new THREE.Vector3();
+        const ram = new Follower((o) => {
+          const a = bed.rotation.x;
+          top.set(0, bed.position.y - Math.sin(a) * reach, bed.position.z + Math.cos(a) * reach).sub(foot);
+          o.rotation.x = -Math.atan2(top.y, top.z);
+          o.scale.z = top.length();
+        });
+        const rs = new Sculpt();
+        rs.rod(tint('white', 0xf2b632), 0.1, 0.4, [0, 0, 0.2], [90, 0, 0], 12, 0);
+        rs.rod('steelLight', 0.078, 0.4, [0, 0, 0.5], [90, 0, 0], 12, 0);
+        rs.rod('chrome', 0.055, 0.4, [0, 0, 0.8], [90, 0, 0], 12, 0);
+        ram.position.copy(foot);
+        ram.add(rs.mesh());
+        body.add(ram);
       }
-      // Headboard with the cab protector, tailgate with its ribs, sub-frame.
-      put(bed, box(W, 1.3, 0.12, steel), 0, 0.72, bedLen - 0.06);
-      put(bed, box(W - 0.2, 0.08, 0.55, rib), 0, 1.38, bedLen + 0.2);
-      put(bed, box(W, 0.95, 0.1, steel), 0, 0.55, 0.05);
-      for (let i = 0; i < 3; i++) put(bed, box(W + 0.02, 0.06, 0.12, rib), 0, 0.25 + i * 0.3, 0.0);
-      for (const x of [-0.5, 0.5]) put(bed, box(0.14, 0.16, bedLen, dark()), x, -0.06, bedLen / 2);
-      return { bed, trailerWheelCount: 0 };
+      addWheels(root, { r: 0.5, width: 0.4, truck: true }, W / 2 - 0.2, zs, wheels);
+      break;
     }
   }
+  const mesh = s.mesh();
+  mesh.position.y = -BODY_Y;
+  body.add(mesh);
+  model.wheelBase = Math.max(1, Math.max(...zs) - Math.min(...zs));
+  return model;
 }

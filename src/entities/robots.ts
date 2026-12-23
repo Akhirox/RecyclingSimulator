@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { sculpt, shade, tint, type Sculpt } from '../render/sculpt';
+import { ball, extrude, lathe, softBox, torus, tube } from '../render/geometry';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { PhysicsWorld } from '../physics/physicsWorld';
 import type { ItemManager, Item } from './items';
@@ -97,6 +99,17 @@ interface BotView {
   fingers: THREE.Mesh[];
   wheels: THREE.Mesh[];
   eyes: THREE.MeshStandardMaterial;
+  /** Head on its neck: turns, nods and tilts on its own. */
+  head: THREE.Group;
+  /** The two eyes, resized and tilted to make faces. */
+  eyeL: THREE.Mesh;
+  eyeR: THREE.Mesh;
+  mouth: THREE.Mesh;
+  antenna: THREE.Group;
+  /** Own clock (s), offset per robot so that they never move in step. */
+  clock: number;
+  /** Speed eased, for the antenna's whip and the body's pitch. */
+  lag: number;
 }
 
 const _q = new THREE.Quaternion();
@@ -126,7 +139,7 @@ export class RobotSystem {
     private readonly physics: PhysicsWorld,
     private readonly items: ItemManager,
     private readonly state: GameState,
-    private readonly heldItem: () => Item | null,
+    private readonly isHeld: (it: Item) => boolean,
     private readonly playerPos: () => { x: number; z: number },
     /** Aiming at a robot is aiming at its dock (its status, E to set it, F to move it, X to store it). */
     private readonly linkCollider: (handle: number, dockId: string | null) => void = () => {},
@@ -239,10 +252,10 @@ export class RobotSystem {
   }
 
   private itemViews(): ItemView[] {
-    const held = this.heldItem();
     const out: ItemView[] = [];
     for (const it of this.items.all()) {
-      if (it === held || this.isCarried(it.id)) continue;
+      // Rare finds are for the player (GDD § 5.5).
+      if (it.def.find || this.isHeld(it) || this.isCarried(it.id)) continue;
       const p = it.body.translation(), v = it.body.linvel();
       out.push({ id: it.id, x: p.x, y: p.y, z: p.z, speed: it.body.isSleeping() ? 0 : Math.hypot(v.x, v.y, v.z), massKg: it.def.massKg, material: it.def.material });
     }
@@ -255,7 +268,7 @@ export class RobotSystem {
     if (b.task === 'toItem') {
       const it = b.itemId !== null ? this.items.get(b.itemId) : undefined;
       const p = it?.body.translation();
-      if (!it || !p || it === this.heldItem() || !b.target || Math.hypot(p.x - b.target.x, p.z - b.target.z) > 0.6) {
+      if (!it || !p || this.isHeld(it) || !b.target || Math.hypot(p.x - b.target.x, p.z - b.target.z) > 0.6) {
         this.giveUp(b, false);
       }
     }
@@ -343,7 +356,7 @@ export class RobotSystem {
   private act(b: Bot, dt: number): void {
     if (b.task === 'pick') {
       const it = b.itemId !== null ? this.items.get(b.itemId) : undefined;
-      if (!b.carried && (!it || it === this.heldItem())) {
+      if (!b.carried && (!it || this.isHeld(it))) {
         this.giveUp(b, false);
         return;
       }
@@ -636,6 +649,39 @@ export class RobotSystem {
     v.fingers[0].position.z = -open;
     v.fingers[1].position.z = open;
     for (const w of v.wheels) w.rotation.z -= (b.speed * dt) / 0.14;
+    this.emote(b, dt);
+  }
+
+  /** Face and small moves: blinks, looks around when idle, watches its gripper, sulks when blocked. */
+  private emote(b: Bot, dt: number): void {
+    const v = b.view, st = this.status(b);
+    const t = (v.clock += dt);
+    const ease = Math.min(1, dt * 7);
+    const sad = st === 'blocked' || st === 'full';
+    const busy = st === 'pick' || st === 'drop';
+    const happy = !!b.carried && !sad;
+    const calm = st === 'idle' || st === 'closed';
+    // Head: idle, it looks around in slow steps; at work, it nods towards the gripper.
+    const glance = Math.sin(Math.floor(t / 2.3) * 2.4) * 0.75;
+    const yaw = calm ? glance : sad ? Math.sin(t * 5) * 0.16 : 0;
+    const nod = busy ? -0.38 : sad ? -0.22 : calm ? Math.sin(t * 1.3) * 0.05 : Math.sin(t * 9) * 0.025 * Math.min(1, b.speed * 2);
+    const tilt = calm ? Math.sin(Math.floor(t / 3.1) * 1.9) * 0.16 : 0;
+    v.head.rotation.y += (yaw - v.head.rotation.y) * ease;
+    v.head.rotation.z += (nod - v.head.rotation.z) * ease;
+    v.head.rotation.x += (tilt - v.head.rotation.x) * ease;
+    // Eyes: a blink every few seconds; wide when busy, drooping when blocked, smiling with a load.
+    const blink = t % 3.7 < 0.13 ? 0.08 : 1;
+    const open = (sad ? 0.55 : busy ? 1.25 : happy ? 0.6 : 1) * blink;
+    for (const [eye, s] of [[v.eyeL, -1], [v.eyeR, 1]] as const) {
+      eye.scale.y += (open - eye.scale.y) * Math.min(1, dt * 25);
+      const slant = sad ? s * 0.35 : happy ? -s * 0.2 : 0;
+      eye.rotation.x += (slant - eye.rotation.x) * ease;
+    }
+    v.mouth.rotation.x = sad ? Math.PI : 0;
+    v.mouth.scale.z += ((happy ? 1.25 : calm ? 0.85 : 1) - v.mouth.scale.z) * ease;
+    // The antenna whips back when it speeds up.
+    v.lag += (b.speed - v.lag) * Math.min(1, dt * 3);
+    v.antenna.rotation.z = (b.speed - v.lag) * 0.9 + Math.sin(t * 14) * 0.03 * Math.min(1, Math.abs(b.speed));
   }
 
   private spawn(d: MachineState): Bot {
@@ -706,91 +752,124 @@ export class RobotSystem {
 
 // --- Model ------------------------------------------------------------------------------------------------------
 
-function mat(color: number, o: { metal?: number; rough?: number; emissive?: boolean } = {}): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({
-    color, metalness: o.metal ?? 0.2, roughness: o.rough ?? 0.6,
-    ...(o.emissive ? { emissive: color, emissiveIntensity: 1.4 } : {}),
-  });
-}
-
-function boxMesh(w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-  mesh.position.set(x, y, z);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
-/** A small yellow robot: wheeled base, mast, a head with two eyes, a two-segment arm with a gripper. Forward is +X. */
+/** A small yellow robot: wheeled base, mast, a round head with a screen for a face, a two-segment arm. Forward is +X. */
 function buildBotView(): BotView {
   const C = ROBOT.colors;
-  const body = mat(C.body, { metal: 0.25, rough: 0.45 });
-  const dark = mat(C.dark, { rough: 0.8 });
-  const metal = mat(C.metal, { metal: 0.7, rough: 0.35 });
-  const eyes = mat(C.eye, { emissive: true });
+  const body = tint('white', C.body, { rough: 0.32, metal: 0.12, wear: 0.12 });
+  const deep = shade(body, 0.72), dark = tint('iron', C.dark, { rough: 0.7 }), metal = tint('steelLight', C.metal);
+  const white = tint('white', 0xf6f1e2, { rough: 0.35 });
+  const eyes = new THREE.MeshStandardMaterial({ color: C.eye, emissive: C.eye, emissiveIntensity: 1.6, roughness: 0.4 });
+  const group = (parent: THREE.Object3D, x: number, y: number, z: number, fn?: (s: Sculpt) => void): THREE.Group => {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    if (fn) g.add(sculpt(fn));
+    parent.add(g);
+    return g;
+  };
   const root = new THREE.Group();
   root.name = 'robot';
-  // Base: a rounded-looking chassis (two boxes), bumpers, warning stripe.
-  root.add(boxMesh(0.92, 0.3, 0.74, body, 0, 0.3, 0));
-  root.add(boxMesh(0.78, 0.12, 0.6, body, -0.02, 0.5, 0));
-  root.add(boxMesh(0.06, 0.12, 0.76, dark, 0.48, 0.22, 0));
-  root.add(boxMesh(0.06, 0.12, 0.76, dark, -0.48, 0.22, 0));
-  const stripe = mat(0x1c1d20);
-  for (const s of [-1, 1]) root.add(boxMesh(0.7, 0.05, 0.01, stripe, 0, 0.33, s * 0.376));
-  // Wheels.
+  // Base: a rounded tub over a dark skirt, bumpers, wheel arches, head lights, battery hatch, mast in its bellows.
+  root.add(sculpt((s) => {
+    s.add(softBox(0.9, 0.17, 0.6, 0.05), dark, [0, 0.2, 0]);
+    s.add(softBox(0.94, 0.26, 0.74, 0.1), body, [0, 0.38, 0]);
+    s.add(softBox(0.7, 0.14, 0.54, 0.06), white, [-0.02, 0.52, 0]);
+    s.sides((k) => {
+      s.add(softBox(0.1, 0.12, 0.72, 0.04), dark, [k * 0.46, 0.25, 0]);
+      for (const x of [-0.3, 0.3]) s.add(torus(0.165, 0.028, 12, 5, Math.PI), deep, [x, 0.17, k * 0.375], [-90, 0, 0]);
+      s.box(dark, 0.26, 0.05, 0.012, [0, 0.37, k * 0.372]);
+      for (let i = 0; i < 4; i++) s.group([-0.09 + i * 0.06, 0.37, k * 0.378], [0, 0, -30], () => s.box(body, 0.022, 0.055, 0.008));
+      s.add(lathe([[0.055, 0], [0.05, 0.02], [0, 0.03]], 12), 'lamp', [0.462, 0.4, k * 0.24], [0, 0, -90]);
+      s.add(torus(0.056, 0.012, 14, 4), dark, [0.462, 0.4, k * 0.24], [0, 0, 90]);
+      s.box('tail', 0.02, 0.05, 0.1, [-0.468, 0.42, k * 0.24]);
+      s.box('copper', 0.03, 0.05, 0.04, [-0.515, 0.25, k * 0.06]);
+    });
+    s.box(dark, 0.24, 0.012, 0.34, [-0.2, 0.594, 0]);
+    for (let i = 0; i < 4; i++) s.box(white, 0.02, 0.012, 0.28, [-0.27 + i * 0.045, 0.6, 0]);
+    s.rod(metal, 0.075, 0.42, [0, 0.76, 0], [0, 0, 0], 14);
+    for (let i = 0; i < 5; i++) s.add(torus(0.085 - i * 0.003, 0.018, 14, 5), dark, [0, 0.62 + i * 0.036, 0]);
+    s.add(tube([[-0.12, 0.6, 0.12], [-0.17, 0.75, 0.13], [-0.1, 0.9, 0.08]], 0.013, 5, 4), 'copper');
+  }));
+  // Wheels: the axle is the wheel's local Z, it spins with rotation.z; the spokes show the turning.
   const wheels: THREE.Mesh[] = [];
-  const wheelGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.1, 14).rotateX(Math.PI / 2);
-  const hub = mat(C.metal, { metal: 0.6 });
-  for (const x of [-0.3, 0.3]) {
-    for (const z of [-0.41, 0.41]) {
-      // The axle is the wheel's local Z: it spins with rotation.z. A hub cap with spokes shows the turning.
-      const w = new THREE.Mesh(wheelGeo, dark);
-      w.position.set(x, 0.14, z);
-      w.castShadow = true;
-      w.add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.11, 8).rotateX(Math.PI / 2), hub));
-      w.add(boxMesh(0.2, 0.03, 0.112, hub));
-      root.add(w);
-      wheels.push(w);
-    }
+  const proto = sculpt((s) => {
+    s.add(lathe([[0.085, -0.045], [0.12, -0.055], [0.14, -0.035], [0.14, 0.035], [0.12, 0.055], [0.085, 0.045]], 18), 'rubber', [0, 0, 0], [90, 0, 0]);
+    s.rod(white, 0.09, 0.07, [0, 0, 0], [90, 0, 0], 14);
+    s.sides((k) => {
+      for (let i = 0; i < 3; i++) s.box(deep, 0.15, 0.024, 0.012, [0, 0, k * 0.038], [0, 0, i * 60]);
+      s.rod(metal, 0.026, 0.03, [0, 0, k * 0.045], [90, 0, 0], 8);
+    });
+  });
+  for (const x of [-0.3, 0.3]) for (const z of [-0.41, 0.41]) {
+    const w = proto.clone();
+    w.position.set(x, 0.14, z);
+    root.add(w);
+    wheels.push(w);
   }
-  // Mast and turret.
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.45, 12), metal);
-  mast.position.set(0, 0.78, 0);
-  mast.castShadow = true;
-  root.add(mast);
-  const turret = new THREE.Group();
-  turret.position.set(0, SHOULDER_Y, 0);
-  root.add(turret);
-  turret.add(boxMesh(0.3, 0.12, 0.3, dark, 0, -0.04, 0));
-  // Head on top: a box with a dark visor and two eyes.
-  const head = new THREE.Group();
-  head.position.set(-0.06, 0.24, 0);
-  head.add(boxMesh(0.32, 0.24, 0.38, body));
-  head.add(boxMesh(0.02, 0.14, 0.3, dark, 0.165, 0.01, 0));
-  for (const z of [-0.075, 0.075]) head.add(boxMesh(0.02, 0.05, 0.06, eyes, 0.18, 0.02, z));
-  head.add(boxMesh(0.02, 0.18, 0.02, metal, -0.08, 0.2, 0.1));
-  turret.add(head);
-  // Arm: shoulder forward of the mast.
-  const upper = new THREE.Group();
-  upper.position.set(SHOULDER_FWD, 0, 0);
-  turret.add(upper);
-  upper.add(boxMesh(L1, 0.1, 0.1, body, L1 / 2, 0, 0));
-  const joint = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.16, 12).rotateX(Math.PI / 2), dark);
-  upper.add(joint);
-  const fore = new THREE.Group();
-  fore.position.set(L1, 0, 0);
-  upper.add(fore);
-  fore.add(boxMesh(L2, 0.08, 0.08, metal, L2 / 2, 0, 0));
-  const elbow = joint.clone();
-  fore.add(elbow);
-  const wrist = new THREE.Group();
-  wrist.position.set(L2, 0, 0);
-  fore.add(wrist);
-  wrist.add(boxMesh(0.1, 0.06, 0.2, dark, 0, -0.03, 0));
-  const fingers = [-1, 1].map((s) => {
-    const f = boxMesh(0.05, 0.14, 0.03, metal, 0, -0.12, s * 0.11);
+  // Turret on the mast, with the shoulder's bracket.
+  const turret = group(root, 0, SHOULDER_Y, 0, (s) => {
+    s.rod(dark, 0.15, 0.09, [0, -0.05, 0], [0, 0, 0], 16);
+    s.rod(body, 0.13, 0.05, [0, 0.01, 0], [0, 0, 0], 16);
+    s.sides((k) => s.add(softBox(0.2, 0.15, 0.035, 0.015), deep, [SHOULDER_FWD - 0.03, 0, k * 0.085]));
+    s.rod(metal, 0.035, 0.13, [-0.06, 0.08, 0], [0, 0, 0], 10);
+  });
+  // Head: a rounded shell with ear caps, a dark glass face with eyes and a mouth, a springy antenna.
+  const head = group(turret, -0.06, 0.26, 0, (s) => {
+    s.add(softBox(0.34, 0.29, 0.44, 0.11), body);
+    s.add(softBox(0.06, 0.22, 0.36, 0.028), white, [0.145, 0.0, 0]);
+    s.add(softBox(0.05, 0.18, 0.31, 0.022), tint('glass', 0x10202b, { rough: 0.12, metal: 0.3 }), [0.162, 0.0, 0]);
+    s.sides((k) => {
+      s.rod(dark, 0.075, 0.05, [-0.02, 0, k * 0.23], [90, 0, 0], 14);
+      s.rod(white, 0.045, 0.05, [-0.02, 0, k * 0.243], [90, 0, 0], 12);
+    });
+    s.box(deep, 0.2, 0.02, 0.1, [-0.03, 0.148, 0]);
+  });
+  const lit = (geo: THREE.BufferGeometry, x: number, y: number, z: number) => {
+    const m = new THREE.Mesh(geo, eyes);
+    m.position.set(x, y, z);
+    head.add(m);
+    return m;
+  };
+  const eyeGeo = lathe([[0.034, -0.004], [0.034, 0.004], [0.028, 0.008], [0, 0.009]], 16).rotateZ(-Math.PI / 2).scale(1, 1.25, 1);
+  const eyeL = lit(eyeGeo, 0.186, 0.022, -0.075), eyeR = lit(eyeGeo, 0.186, 0.022, 0.075);
+  const mouth = lit(tube([[0, 0.012, -0.034], [0, -0.004, -0.018], [0, -0.008, 0], [0, -0.004, 0.018], [0, 0.012, 0.034]], 0.006, 5, 2), 0.188, -0.05, 0);
+  const antenna = group(head, -0.1, 0.13, 0.11, (s) => {
+    for (let i = 0; i < 4; i++) s.add(torus(0.016, 0.005, 8, 4), metal, [0, 0.015 + i * 0.012, 0]);
+    s.bar(metal, [0, 0, 0], [0, 0.2, 0], 0.006, 5);
+    s.add(ball(0.026, 1), 'tail', [0, 0.215, 0]);
+  });
+  // Arm: shoulder forward of the mast; painted segments with a ram and hoses, big round joints.
+  const upper = group(turret, SHOULDER_FWD, 0, 0, (s) => {
+    s.rod(dark, 0.085, 0.15, [0, 0, 0], [90, 0, 0], 16);
+    s.sides((k) => s.rod(white, 0.05, 0.02, [0, 0, k * 0.08], [90, 0, 0], 12));
+    s.add(extrude([[0.02, -0.06], [L1 - 0.02, -0.042], [L1 - 0.02, 0.042], [0.02, 0.06]], 0.09, 0.02), body);
+    s.sides((k) => s.box(dark, 0.36, 0.03, 0.006, [L1 * 0.5, 0, k * 0.046]));
+    s.bar(dark, [0.1, -0.085, 0], [0.45, -0.075, 0], 0.024, 8);
+    s.bar(metal, [0.45, -0.075, 0], [0.72, -0.05, 0], 0.013, 6);
+    s.add(tube([[0.05, 0.07, 0.03], [0.4, 0.075, 0.035], [0.8, 0.07, 0.03], [L1, 0.09, 0.03]], 0.011, 5, 2), 'rubber');
+  });
+  const fore = group(upper, L1, 0, 0, (s) => {
+    s.rod(dark, 0.07, 0.15, [0, 0, 0], [90, 0, 0], 14);
+    s.sides((k) => s.rod(body, 0.042, 0.02, [0, 0, k * 0.08], [90, 0, 0], 12));
+    s.add(extrude([[0.02, -0.045], [L2 - 0.03, -0.03], [L2 - 0.03, 0.03], [0.02, 0.045]], 0.07, 0.016), white);
+    s.box(body, 0.1, 0.075, 0.08, [L2 * 0.72, 0, 0]);
+    s.box(dark, 0.05, 0.079, 0.084, [L2 * 0.72 + 0.09, 0, 0]);
+    s.add(tube([[0.02, 0.07, 0.02], [0.3, 0.06, 0.02], [0.65, 0.055, 0.02], [L2 - 0.03, 0.04, 0.02]], 0.01, 5, 2), 'rubber');
+  });
+  const wrist = group(fore, L2, 0, 0, (s) => {
+    s.rod(dark, 0.048, 0.1, [0, 0, 0], [90, 0, 0], 12);
+    s.rod(metal, 0.032, 0.05, [0, -0.02, 0], [0, 0, 0], 10);
+    s.add(softBox(0.1, 0.05, 0.26, 0.018), dark, [0, -0.045, 0]);
+    s.box(body, 0.104, 0.018, 0.1, [0, -0.04, 0]);
+  });
+  const fingerGeo = [-1, 1].map((k) => sculpt((s) => {
+    s.box(metal, 0.055, 0.1, 0.026, [0, 0.015, 0]);
+    s.box(metal, 0.05, 0.075, 0.022, [0, -0.045, -k * 0.012], [k * 18, 0, 0]);
+    s.box('rubber', 0.054, 0.06, 0.012, [0, -0.045, -k * 0.026], [k * 18, 0, 0]);
+  }));
+  const fingers = fingerGeo.map((f, i) => {
+    f.position.set(0, -0.12, i ? 0.11 : -0.11);
     wrist.add(f);
     return f;
   });
-  return { root, turret, upper, fore, wrist, fingers, wheels, eyes };
+  return { root, turret, upper, fore, wrist, fingers, wheels, eyes, head, eyeL, eyeR, mouth, antenna, clock: Math.random() * 10, lag: 0 };
 }

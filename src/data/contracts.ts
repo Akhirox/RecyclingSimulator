@@ -21,13 +21,13 @@ export const CONTRACTS = {
     /** Only bins at least this pure count. */
     minPurity: [0.8, 0.95] as [number, number],
     /** Reward = share of the goods' value at the base price, plus a fixed part. */
-    rewardShare: 0.45,
-    rewardBase: 40,
+    rewardShare: 0.35,
+    rewardBase: 25,
   },
-  clean: { days: [2, 4] as [number, number], rewardPerDay: 60 },
-  handSort: { days: [1, 3] as [number, number], perDay: [45, 80] as [number, number], rewardPerItem: 0.8 },
+  clean: { days: [2, 4] as [number, number], rewardPerDay: 40 },
+  handSort: { days: [1, 3] as [number, number], perDay: [45, 80] as [number, number], rewardPerItem: 0.4 },
   /** XP = reward € × this. */
-  xpPerEur: 0.7,
+  xpPerEur: 1,
   /** Names of the customers (fr.contracts.clients). */
   clientCount: 8,
 };

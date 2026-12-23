@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type { Item } from '../entities/items';
 import type { FpsController } from './fpsController';
 import { HANDS } from '../data/carry';
+import { sculpt, tint, type Sculpt } from '../render/sculpt';
+import { lathe, rod, softBox } from '../render/geometry';
 
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
@@ -40,38 +42,59 @@ export class Hands {
 
   constructor(scene: THREE.Scene, private readonly camera: THREE.Camera, private readonly player: FpsController) {
     if (!camera.parent) scene.add(camera);
-    const mat = (color: number, metal: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: metal, flatShading: true });
-    const arm = mat(HANDS.armColor, 0.2), joint = mat(HANDS.jointColor, 0.5), grip = mat(HANDS.gripperColor, 0.7), tip = mat(HANDS.tipColor, 0.3);
+    const paint = tint('white', HANDS.armColor, { rough: 0.35, metal: 0.12, wear: 0.15 });
+    const joint = tint('iron', HANDS.jointColor, { rough: 0.6 }), grip = tint('steelLight', HANDS.gripperColor), tip = tint('rubber', HANDS.tipColor);
+    const part = (fn: (s: Sculpt) => void): THREE.Mesh => {
+      const m = sculpt(fn);
+      m.castShadow = false;
+      return m;
+    };
     this.arms = [-1, 1].map((side) => {
       // +Z of the group points to the shoulder: the forearm goes back, the gripper forward.
       const g = new THREE.Group();
-      const part = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => {
-        const mesh = new THREE.Mesh(geo, m);
-        mesh.position.set(x, y, z);
-        mesh.rotation.set(rx, ry, rz);
-        g.add(mesh);
-      };
-      const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
-      // Forearm: a painted tube from the wrist (z = 0.08) backwards, stretched to the shoulder each frame, with a
-      // dark ring (kept near the wrist) and a hydraulic rod along its underside.
+      // Forearm: a painted shell from the wrist (z = 0.08) backwards, stretched to the shoulder each frame, with a
+      // dark cuff (kept near the wrist) and a hydraulic rod along its underside.
       const sl = new THREE.Group();
       sl.position.z = 0.08;
-      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 1, 8).rotateX(Math.PI / 2).translate(0, 0, 0.5), arm);
-      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.043, 0.03, 8).rotateX(Math.PI / 2).translate(0, 0, 0.06), joint);
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 1, 6).rotateX(Math.PI / 2).translate(0, -0.042, 0.5), grip);
-      sl.add(tube, ring, rod);
+      const tubePart = part((s) => {
+        s.add(lathe([[0.032, 0], [0.041, 0.12], [0.044, 0.5], [0.042, 1]], 16), paint, [0, 0, 0], [90, 0, 0]);
+        s.box(joint, 0.022, 0.006, 0.6, [0, 0.043, 0.55]);
+      });
+      const cuff = part((s) => {
+        s.add(lathe([[0.036, 0.0], [0.05, 0.006], [0.05, 0.034], [0.04, 0.042]], 16), joint, [0, 0, 0.03], [90, 0, 0]);
+        s.add(lathe([[0.0455, 0], [0.0455, 0.014]], 16), tint('white', 0xf6f1e2), [0, 0, 0.09], [90, 0, 0]);
+        // Bolts around the cuff, and the clamp of the rod.
+        for (let i = 0; i < 6; i++) s.rod(grip, 0.005, 0.006, [Math.cos(i * 1.047) * 0.05, Math.sin(i * 1.047) * 0.05, 0.05], [0, 0, i * 60 - 90], 6);
+        s.box(joint, 0.03, 0.024, 0.03, [0, -0.048, 0.05]);
+      });
+      const rodPart = part((s) => {
+        s.add(rod(0.0095, 1, 8), grip, [0, -0.052, 0.5], [90, 0, 0]);
+        s.add(rod(0.006, 1, 6), 'copper', [side * 0.036, -0.036, 0.5], [90, 0, 0]);
+      });
+      sl.add(tubePart, cuff, rodPart);
       g.add(sl);
-      // Wrist joint (axis across the arm), then the gripper: a block, two upper claws and an opposed lower claw.
-      part(new THREE.CylinderGeometry(0.04, 0.04, 0.1, 10).rotateZ(Math.PI / 2), joint, 0, 0, 0.05);
-      part(box(0.085, 0.055, 0.07), grip, 0, 0, -0.005);
-      for (const x of [-0.026, 0.026]) {
-        part(box(0.018, 0.016, 0.075), grip, x, 0.012, -0.075, -0.35);
-        part(box(0.018, 0.016, 0.03), tip, x, -0.005, -0.12, -0.9);
-      }
-      part(box(0.03, 0.016, 0.06), grip, -side * 0.01, -0.03, -0.06, 0.35);
-      part(box(0.03, 0.016, 0.026), tip, -side * 0.01, -0.03, -0.1, 0.9);
-      // Status light on the back of the gripper.
-      part(box(0.02, 0.006, 0.02), new THREE.MeshBasicMaterial({ color: 0x5fe07a }), 0, 0.03, 0.005);
+      // Wrist joint (axis across the arm), then the gripper: a palm, two jointed claws above and an opposed thumb.
+      g.add(part((s) => {
+        s.rod(joint, 0.038, 0.088, [0, 0, 0.05], [0, 0, 90], 16);
+        s.sides((k) => s.rod(paint, 0.026, 0.012, [k * 0.047, 0, 0.05], [0, 0, 90], 12));
+        s.add(softBox(0.092, 0.056, 0.082, 0.018), paint, [0, 0.002, -0.004]);
+        s.box(joint, 0.07, 0.03, 0.02, [0, -0.002, -0.046]);
+        for (const x of [-0.028, 0.028]) {
+          s.rod(joint, 0.0115, 0.026, [x, 0.012, -0.048], [0, 0, 90], 10);
+          s.box(grip, 0.019, 0.017, 0.07, [x, 0.014, -0.08], [-14, 0, 0], 0.005);
+          s.rod(joint, 0.01, 0.024, [x, 0.02, -0.114], [0, 0, 90], 10);
+          s.box(tip, 0.021, 0.017, 0.042, [x, 0.006, -0.13], [-50, 0, 0], 0.006);
+        }
+        const tx = -side * 0.01;
+        s.rod(joint, 0.011, 0.04, [tx, -0.03, -0.034], [0, 0, 90], 10);
+        s.box(grip, 0.03, 0.016, 0.056, [tx, -0.036, -0.064], [16, 0, 0], 0.005);
+        s.box(tip, 0.032, 0.017, 0.036, [tx, -0.032, -0.098], [48, 0, 0], 0.006);
+        // Bezel of the status light.
+        s.rod(joint, 0.014, 0.008, [0, 0.031, 0.005], [0, 0, 0], 12);
+      }));
+      const light = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.006, 12), new THREE.MeshBasicMaterial({ color: 0x5fe07a }));
+      light.position.set(0, 0.0355, 0.005);
+      g.add(light);
       g.renderOrder = 3;
       camera.add(g);
       const rest = new THREE.Vector3(side * HANDS.rest.x, HANDS.rest.y, HANDS.rest.z);

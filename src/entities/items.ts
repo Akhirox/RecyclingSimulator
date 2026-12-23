@@ -1,12 +1,11 @@
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { PhysicsWorld, BodyLink } from '../physics/physicsWorld';
-import { ITEMS, type ItemDef, type ItemId, type ItemPart, type PartShape } from '../data/items';
-import { MATERIALS } from '../data/materials';
+import { ITEMS, type ItemDef, type ItemId, type PartShape } from '../data/items';
 import { SPAWN } from '../data/carry';
 import { PHYSICS } from '../data/physics';
 import { ITEM_GROUPS } from '../physics/groups';
-import { boxGeo, scaleUV, surface, type SurfaceKind } from '../render/textures';
+import { itemMesh, itemVariants } from './itemModels';
 import type { LooseItem } from '../state/gameState';
 
 /** A physical item in the world. */
@@ -20,14 +19,13 @@ export interface Item {
 }
 
 interface Template {
-  object: THREE.Group;
   colliders: { shape: PartShape; pos: THREE.Vector3; rot: THREE.Quaternion; volume: number }[];
   totalVolume: number;
 }
 
 const DEG = Math.PI / 180;
 
-/** Spawns and tracks items. Meshes and colliders are built from the primitive parts in `data/items.ts`. */
+/** Spawns and tracks items. Colliders come from the parts in `data/items.ts`, meshes from `itemModels.ts`. */
 export class ItemManager {
   private readonly templates = new Map<ItemId, Template>();
   private readonly byCollider = new Map<number, Item>();
@@ -54,12 +52,14 @@ export class ItemManager {
         .setCcdEnabled(def.ccd ?? false),
     );
 
-    const object = tpl.object.clone();
+    const id = this.nextId++;
+    const object = new THREE.Group();
+    object.add(itemMesh(defId, id % itemVariants(defId)));
     object.position.set(pos.x, pos.y, pos.z);
     object.quaternion.copy(rot);
     this.scene.add(object);
 
-    const item: Item = { id: this.nextId++, def, body, object, link: this.physics.link(body, object) };
+    const item: Item = { id, def, body, object, link: this.physics.link(body, object) };
     object.userData.itemId = item.id;
 
     for (const c of tpl.colliders) {
@@ -80,7 +80,7 @@ export class ItemManager {
 
   /** A copy of an item's model alone, not in the world (display case, pictures). */
   model(id: ItemId): THREE.Object3D {
-    return this.template(ITEMS[id]).object.clone();
+    return itemMesh(id, 0);
   }
 
   despawn(item: Item): void {
@@ -129,31 +129,18 @@ export class ItemManager {
   private template(def: ItemDef): Template {
     let tpl = this.templates.get(def.id);
     if (tpl) return tpl;
-    const base = new THREE.Color(def.color ?? MATERIALS[def.material].color);
-    const object = new THREE.Group();
     const colliders: Template['colliders'] = [];
     let totalVolume = 0;
-    for (const part of def.visual ?? []) {
-      const mesh = partMesh(part, base, def);
-      mesh.position.set(...(part.pos ?? [0, 0, 0]));
-      mesh.quaternion.setFromEuler(eulerDeg(part.rotDeg));
-      mesh.castShadow = false;
-      object.add(mesh);
-    }
     for (const part of def.parts) {
-      const pos = new THREE.Vector3(...(part.pos ?? [0, 0, 0]));
-      const rot = new THREE.Quaternion().setFromEuler(eulerDeg(part.rotDeg));
-      if (!part.hidden) {
-        const mesh = partMesh(part, base, def);
-        object.add(mesh);
-        mesh.position.copy(pos);
-        mesh.quaternion.copy(rot);
-      }
       const volume = shapeVolume(part.shape);
       totalVolume += volume;
-      colliders.push({ shape: part.shape, pos, rot, volume });
+      colliders.push({
+        shape: part.shape, volume,
+        pos: new THREE.Vector3(...(part.pos ?? [0, 0, 0])),
+        rot: new THREE.Quaternion().setFromEuler(eulerDeg(part.rotDeg)),
+      });
     }
-    tpl = { object, colliders, totalVolume };
+    tpl = { colliders, totalVolume };
     this.templates.set(def.id, tpl);
     return tpl;
   }
@@ -161,72 +148,6 @@ export class ItemManager {
 
 function eulerDeg(r?: [number, number, number]): THREE.Euler {
   return r ? new THREE.Euler(r[0] * DEG, r[1] * DEG, r[2] * DEG) : new THREE.Euler();
-}
-
-/** Texture of an item: worn paint for steel, fine grain for bare metals, and per-item for waste. */
-function itemSurface(def: ItemDef): SurfaceKind {
-  if (def.id === 'tire') return 'rubber';
-  if (def.id === 'plank') return 'wood';
-  return MATERIALS[def.material].finish.worn ? 'paint' : 'grain';
-}
-
-function partMesh(part: ItemPart, base: THREE.Color, def: ItemDef): THREE.Mesh {
-  const color = (part.color !== undefined ? new THREE.Color(part.color) : base.clone()).multiplyScalar(part.shade ?? 1);
-  const hex = color.getHex();
-  const s = part.shape;
-  let geo: THREE.BufferGeometry;
-  let doubleSide = false;
-  switch (s.kind) {
-    case 'box':
-      geo = boxGeo(s.w, s.h, s.d);
-      break;
-    case 'cylinder':
-      geo = scaleUV(new THREE.CylinderGeometry(s.r, s.r, s.h, Math.max(20, (s.segments ?? 10) * 2), 1, s.open ?? false), 2 * Math.PI * s.r, s.h);
-      doubleSide = s.open ?? false;
-      break;
-    case 'torus':
-      geo = scaleUV(new THREE.TorusGeometry(s.r, s.tube, 10, 32), 2 * Math.PI * s.r, 2 * Math.PI * s.tube).rotateX(Math.PI / 2);
-      break;
-    case 'blob':
-      geo = lumpy(new THREE.IcosahedronGeometry(1, 2)).scale(s.rx, s.ry, s.rz);
-      break;
-  }
-  const mesh = new THREE.Mesh(geo, partMaterial(part, def, hex, doubleSide));
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
-/** Material of a part: its own look if it has one, otherwise the item's material finish. */
-function partMaterial(part: ItemPart, def: ItemDef, hex: number, doubleSide: boolean): THREE.Material {
-  switch (part.look) {
-    case 'rubber': return surface('rubber', { color: part.color ?? 0xffffff, doubleSide });
-    case 'wood': return surface('wood', { color: hex, roughness: 0.8, doubleSide });
-    case 'fabric': return surface('fabric', { color: hex, doubleSide });
-    case 'plastic': return surface('plastic', { color: hex, roughness: 0.45, doubleSide });
-    case 'cardboard': return surface('cardboard', { color: hex, doubleSide });
-    case 'dark': return surface('paint', { color: 0x2a2c30, roughness: 0.6, metalness: 0.2, doubleSide });
-  }
-  const f = MATERIALS[def.material].finish;
-  const bag = def.id === 'trashBag' || part.shape.kind === 'blob';
-  return surface(itemSurface(def), {
-    color: hex, doubleSide,
-    roughness: bag ? 0.35 : def.color !== undefined ? 0.85 : f.roughness,
-    metalness: def.color !== undefined || bag ? 0 : f.metalness,
-  });
-}
-
-/** Folds and bumps on a sphere (bags). */
-function lumpy(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  const pos = g.attributes.position as THREE.BufferAttribute;
-  const v = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i);
-    const n = 1 + 0.08 * Math.sin(v.x * 7) * Math.sin(v.y * 6 + v.z * 5) + 0.05 * Math.sin(v.z * 11 + v.x * 3);
-    pos.setXYZ(i, v.x * n, v.y * n, v.z * n);
-  }
-  g.computeVertexNormals();
-  return g;
 }
 
 function colliderDesc(R: typeof RAPIER, s: PartShape): RAPIER.ColliderDesc {

@@ -1,8 +1,8 @@
 /** Rare finds hidden in the clients' waste (GDD § 5.5). */
 
-export type FindId =
-  | 'goldenGnome' | 'vintageRadio' | 'gramophone' | 'cuckooClock' | 'toyRobot' | 'rocketToy' | 'divingHelmet' | 'typewriter'
-  | 'arcadeCabinet' | 'trophyCup' | 'oldCamera' | 'musicBox' | 'sewingMachine' | 'globe' | 'crown' | 'ammonite';
+import type { FindId } from './findShapes';
+
+export type { FindId };
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 
@@ -34,8 +34,8 @@ export const FINDS: { id: FindId; rarity: Rarity }[] = [
 
 export const FIND_RULES = {
   /** Chance that a client's load hides one; each load without raises the next chance (until one shows up). */
-  baseChance: 0.1,
-  pityStep: 0.035,
+  baseChance: 0.05,
+  pityStep: 0.015,
   /** Never before this many loads in a new game, always at this one: the first find is part of the discovery. */
   firstAtLoad: 5,
   /** A find that ends up in a bin or the landfill is damaged: sold for this share of its value, not collected. */

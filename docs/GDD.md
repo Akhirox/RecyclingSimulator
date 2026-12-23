@@ -223,7 +223,7 @@ Des objets rares se cachent parfois dans le chargement d'un client : 16 pièces,
 
 - **E** garde la trouvaille. La première de chaque sorte va dans la **vitrine** à côté du bureau ; les doubles sont vendus (40 à 600 €).
 - Chaque pièce exposée attire des visiteurs : droits d'entrée +1 %.
-- La première arrive au 5e chargement. Ensuite, la chance est de 10 % par chargement et monte de 3,5 points à chaque chargement sans trouvaille. Une pièce manquante a deux fois plus de chances de sortir.
+- La première arrive au 5e chargement. Ensuite, la chance est de 5 % par chargement et monte de 1,5 point à chaque chargement sans trouvaille. Une pièce manquante a deux fois plus de chances de sortir.
 - Une trouvaille qui finit dans une benne ou à la décharge (par la ligne, ou jetée par erreur) est abîmée : vendue 30 % de sa valeur, pas exposée. Les robots n'y touchent pas.
 
 ## 6. Élimination des déchets
@@ -363,7 +363,7 @@ Un réticule au centre de l'écran affiche le nom de l'objet visé, sa masse et 
 ### 9.1 Mon robot : expérience, modules, défis (touche C)
 
 - **Expérience** : chaque bon tri à la main rapporte (2 + 0,12 par kg), multiplié par la série (+10 % par tri, jusqu'à ×3), avec un bonus pour les lancers de plus de 5 m et +25 % depuis l'abri du préau. Le reste du travail compte aussi un peu (clients servis, ventes, journée réussie), pour qu'un centre automatisé fasse encore progresser le joueur.
-- **Série** : deux bons tris à moins de 8 s d'écart s'enchaînent. Tous les 10, une prime en argent (5 à 25 €). Une erreur remet la série à zéro.
+- **Série** : deux bons tris à moins de 8 s d'écart s'enchaînent. Tous les 10, une prime en argent (2 à 10 €). Une erreur remet la série à zéro.
 - **Un niveau = un module à installer**, au choix parmi 9, sur 3 niveaux chacun :
 
 | Module | Effet par niveau |

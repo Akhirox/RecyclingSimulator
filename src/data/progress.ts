@@ -49,8 +49,8 @@ export const SCANNER = { showS: 6, cooldownS: 9, finds: 0xffd447 };
 
 export const XP = {
   /** XP to go from level 1 to 2, growing by this factor each level. */
-  first: 90,
-  growth: 1.16,
+  first: 100,
+  growth: 1.2,
   /** Item sorted by hand into the right container: base + per kg. */
   itemBase: 2,
   itemPerKg: 0.12,
@@ -73,7 +73,7 @@ export const COMBO = {
   windowS: 8,
   /** Every this many in a row, a cash bonus: this much × the tier. */
   every: 10,
-  bonusEur: 5,
+  bonusEur: 2,
   /** Highest tier paid. */
   maxTier: 5,
 };

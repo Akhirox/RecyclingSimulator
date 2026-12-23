@@ -1,10 +1,14 @@
 import { createInitialState, type GameState, type MachineState } from '../../src/state/gameState';
 import { beginDay, closeDay, startNextDay, GAME_MIN_PER_S } from '../../src/systems/day';
-import { drawLot } from '../../src/systems/lots';
 import { deposit, LANDFILL_ID } from '../../src/systems/containers';
 import { sellBin } from '../../src/systems/market';
 import { buyUpgrade, nextPrice, isAvailable, padCount, zoneLimitKg } from '../../src/systems/shop';
+import { drawLot } from '../../src/systems/lots';
 import { dailyClientCount } from '../../src/systems/requests';
+import { addXp, canInstall, collectMilestones, levelInfo, comboWindowS, installSkill, rewardHandSort } from '../../src/systems/progress';
+import { acceptContract, countSale, payContracts } from '../../src/systems/contracts';
+import { collectFind, damagedFind, isFind, maybeHideFind } from '../../src/systems/finds';
+import { XP, SKILLS } from '../../src/data/progress';
 import { ITEMS, type ItemId } from '../../src/data/items';
 import { MACHINES, type MachineKind } from '../../src/data/machines';
 import { DAY } from '../../src/data/economy';
@@ -49,6 +53,9 @@ const GEAR = {
   /** Hand-sorting time per announced kg for an average player, to estimate the loads that could not come in. */
   secPerKgEstimate: 0.75,
 };
+
+/** Share of the rare finds the player notices before they reach a container. */
+const FINDS_SEEN = 0.8;
 
 /** Sorting line, as measured in the browser (demo line, items dumped on the receiving floor). */
 const LINE_MODEL = {
@@ -112,6 +119,9 @@ export interface DayRow {
   impact: number;
   fine: number;
   penalty: number;
+  /** Combos, challenges, contracts and duplicate finds. */
+  bonuses: number;
+  level: number;
 }
 
 export interface SimResult {
@@ -141,6 +151,7 @@ export interface SimOptions {
 
 export function simulate(o: SimOptions): SimResult {
   const p = o.profile;
+  errSeed = 12345 + o.seed;
   const reserve = o.reserve ?? 300;
   const growIdle = o.growIdle ?? 0.2;
   const state = createInitialState(o.seed);
@@ -172,6 +183,7 @@ export function simulate(o: SimOptions): SimResult {
       const wrong = pseudo() < errorRate;
       const target = !wrong ? binOf(id) : it.material === 'waste' ? 'bin-steel' : LANDFILL_ID;
       deposit(state, target, it.material, it.massKg);
+      return !wrong;
     };
     const value = (id: ItemId) => (ITEMS[id].material === 'waste' ? 0 : ITEMS[id].massKg * MATERIAL_VALUE[ITEMS[id].material]);
     const lineTakesAll = line !== 'none';
@@ -184,6 +196,8 @@ export function simulate(o: SimOptions): SimResult {
     const queue = [...state.requests].sort((a, b) => a.arrivalMin - b.arrivalMin);
     let fees = 0, dropPaid = 0, demandS = 0, idleS = 0, unloadingUntil = 0, lineAcc = 0, robotAcc = 0, lost = 0, itemCount = carry.length;
     let work = (state.upgrades.tablet ?? 0) > 0 ? 0 : -GEAR.officeTripS;
+    let combo = 0, idleAt = 0;
+    for (const c of [...state.contracts.offers]) acceptContract(state, c.id);
     for (const id of zone) demandS += handCost(id);
     const zoneKg = () => zone.reduce((a, id) => a + ITEMS[id].massKg, 0);
     for (let t = 0; t < DAY.realDurationS; t++) {
@@ -195,7 +209,13 @@ export function simulate(o: SimOptions): SimResult {
         const r = queue.find((x) => x.status === 'queued' &&
           (x.kind === 'dropoff' ? pads.length < padCount(state) : zoneKg() <= zoneLimitKg(state)));
         if (r) {
-          const items = drawLot(r.category, r.nominalKg, state);
+          const items = maybeHideFind(state, drawLot(r.category, r.nominalKg, state)).filter((id) => {
+            if (!isFind(id)) return true;
+            if (pseudo() < FINDS_SEEN) collectFind(state, id);
+            else damagedFind(state, id);
+            return false;
+          });
+          addXp(state, XP.clientServed);
           if (r.kind === 'fee') {
             state.money += r.price;
             state.ledger.fees += r.price;
@@ -255,12 +275,16 @@ export function simulate(o: SimOptions): SimResult {
         }
         if (!pick) {
           idleS += Math.min(1, work / p.usefulShare);
+          if (idleS - idleAt > comboWindowS(state)) combo = 0;
           work = 0;
           break;
         }
+        idleAt = idleS;
         const [id] = pick.from.splice(pick.i, 1);
         work -= handCost(id);
-        put(id, p.errorRate);
+        const right = put(id, p.errorRate);
+        combo = right ? (handCost(id) / p.usefulShare <= comboWindowS(state) ? combo + 1 : 1) : 0;
+        if (right) rewardHandSort(state, { material: ITEMS[id].material, kg: ITEMS[id].massKg, combo, throwM: 0, sheltered: false });
         if (pads.length > 0 && pads[0].items.length === 0) {
           dropPaid += pads[0].price;
           state.money += pads.shift()!.price;
@@ -277,14 +301,25 @@ export function simulate(o: SimOptions): SimResult {
 
     // Sell everything before closing.
     let sales = 0;
-    for (const b of state.bins) sales += sellBin(state, b.id)?.revenue ?? 0;
+    for (const b of state.bins) {
+      const rec = sellBin(state, b.id);
+      if (!rec) continue;
+      sales += rec.revenue;
+      addXp(state, rec.revenue * XP.perEuroSold);
+      countSale(state, rec);
+    }
+    payContracts(state);
+    collectMilestones(state);
     // Cleared: every vehicle came in and nothing is left (a vehicle turned away fails the day too).
     const report = closeDay(state, leftoverKg + (notUnloaded.length > 0 ? 1e-6 : 0));
     const idle = idleS / DAY.realDurationS;
     if (state.gameOver) {
-      rows.push({ day: report.day, clients: state.requests.length, items: itemCount, lost, idle, turnedAway: notUnloaded.length, impact: report.impactAfter, fine: report.fine, penalty: report.leftoverPenalty, load, cleared: report.cleared, leftoverKg, fees: fees + dropPaid, sales, net: state.money - startMoney, money: state.money, line, bought: [] });
+      rows.push({ day: report.day, clients: state.requests.length, items: itemCount, lost, idle, turnedAway: notUnloaded.length, impact: report.impactAfter, fine: report.fine, penalty: report.leftoverPenalty, bonuses: state.ledger.bonuses, level: levelInfo(state.player.xp).level, load, cleared: report.cleared, leftoverKg, fees: fees + dropPaid, sales, net: state.money - startMoney, money: state.money, line, bought: [] });
       break;
     }
+
+    // Modules in the shop window's order, one level each in turn (their speed gains are not modeled).
+    for (const k of [...SKILLS].sort((a, b) => (state.player.skills[a.id] ?? 0) - (state.player.skills[b.id] ?? 0))) if (canInstall(state, k.id)) installSkill(state, k.id);
 
     // Evening shopping.
     const bought: string[] = [];
@@ -333,7 +368,7 @@ export function simulate(o: SimOptions): SimResult {
       }
     }
     rows.push({
-      day: report.day, clients: state.requests.length, items: itemCount, lost, idle, turnedAway: notUnloaded.length, impact: report.impactAfter, fine: report.fine, penalty: report.leftoverPenalty, load, cleared: report.cleared, leftoverKg,
+      day: report.day, clients: state.requests.length, items: itemCount, lost, idle, turnedAway: notUnloaded.length, impact: report.impactAfter, fine: report.fine, penalty: report.leftoverPenalty, bonuses: state.ledger.bonuses, level: levelInfo(state.player.xp).level, load, cleared: report.cleared, leftoverKg,
       fees: fees + dropPaid, sales, net: state.money - startMoney, money: state.money, line, bought,
     });
     startNextDay(state);
@@ -353,9 +388,9 @@ function pseudo(): number {
 
 export function formatRows(r: SimResult): string {
   const pad = (v: string | number, n: number) => String(v).padStart(n);
-  const lines = ['jour clients objets charge inactif vidé refusés reste(kg) entrées ventes    net   caisse ligne  perdus impact amende stock. achats'];
+  const lines = ['jour clients objets charge inactif vidé refusés reste(kg) entrées ventes    net   caisse ligne  perdus impact amende stock. primes niv. achats'];
   for (const x of r.rows) {
-    lines.push(`${pad(x.day, 4)} ${pad(x.clients, 7)} ${pad(x.items, 6)} ${pad(x.load.toFixed(2), 6)} ${pad(Math.round(x.idle * 100) + '%', 7)} ${x.cleared ? ' oui' : ' non'} ${pad(x.turnedAway, 7)} ${pad(Math.round(x.leftoverKg), 9)} ${pad(Math.round(x.fees), 7)} ${pad(Math.round(x.sales), 6)} ${pad(Math.round(x.net), 6)} ${pad(Math.round(x.money), 8)} ${x.line.padEnd(6)} ${pad(x.lost, 6)} ${pad(x.impact.toFixed(0), 6)} ${pad(Math.round(x.fine), 6)} ${pad(x.penalty, 6)} ${x.bought.join(', ')}`);
+    lines.push(`${pad(x.day, 4)} ${pad(x.clients, 7)} ${pad(x.items, 6)} ${pad(x.load.toFixed(2), 6)} ${pad(Math.round(x.idle * 100) + '%', 7)} ${x.cleared ? ' oui' : ' non'} ${pad(x.turnedAway, 7)} ${pad(Math.round(x.leftoverKg), 9)} ${pad(Math.round(x.fees), 7)} ${pad(Math.round(x.sales), 6)} ${pad(Math.round(x.net), 6)} ${pad(Math.round(x.money), 8)} ${x.line.padEnd(6)} ${pad(x.lost, 6)} ${pad(x.impact.toFixed(0), 6)} ${pad(Math.round(x.fine), 6)} ${pad(x.penalty, 6)} ${pad(Math.round(x.bonuses), 6)} ${pad(x.level, 4)} ${x.bought.join(', ')}`);
   }
   return lines.join('\n');
 }

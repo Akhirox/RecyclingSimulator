@@ -16,12 +16,15 @@ function median(v: number[]): number {
 describe('balance model', () => {
   const runs = (profile: keyof typeof PROFILES, seeds: number[]) => seeds.map((seed) => simulate({ profile: PROFILES[profile], days: 30, seed }));
 
-  it('pacing: the first sorting line comes after a hand-sorting phase, sooner for a better sorter', () => {
+  it('pacing: the first sorting line comes after a hand-sorting phase; a better sorter clears more days before it', () => {
     const day = (rs: ReturnType<typeof runs>) => median(rs.map((r) => r.firstBuy['line:magnet'] ?? 99));
-    const avg = day(runs('average', [1, 2, 3, 4, 5]));
+    const avg = day(runs('average', SEEDS));
     expect(avg).toBeGreaterThanOrEqual(7);
     expect(avg).toBeLessThanOrEqual(15);
-    expect(day(runs('good', [1, 2, 3]))).toBeLessThanOrEqual(avg);
+    // The model buys a line only when it can't keep up, so a good sorter may buy it later: compare the days cleared.
+    const cleared = (p: keyof typeof PROFILES) => runs(p, SEEDS).reduce((a, r) => a + r.rows.slice(0, 7).filter((x) => x.cleared).length, 0);
+    expect(cleared('good')).toBeGreaterThan(cleared('average'));
+    expect(cleared('average')).toBeGreaterThan(cleared('slow'));
     expect(day(runs('slow', [1, 2, 3]))).toBeLessThanOrEqual(25);
   });
 

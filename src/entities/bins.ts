@@ -3,10 +3,8 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import type { PhysicsWorld } from '../physics/physicsWorld';
 import type { GameState, BinState } from '../state/gameState';
 import { WORLD } from '../data/world';
-import { MATERIALS } from '../data/materials';
-import { signMaterial, contrastText } from '../render/materials';
-import { boxGeo, surface } from '../render/textures';
-import { fr } from '../i18n/fr';
+import { MATERIAL_IDS, type MaterialId } from '../data/materials';
+import { binLabelMaterial, binSculpt, heapMesh } from './binModels';
 import { BARRIER_GROUPS } from '../physics/groups';
 import { YardGround, landfillHole, type Hole } from './ground';
 
@@ -15,6 +13,8 @@ export interface BinView {
   /** Root of the bin: position = center on the ground, rotation.y = rot × 90°. Displays and piles are children. */
   group: THREE.Group;
   body: RAPIER.RigidBody;
+  /** Surface of the heap inside, once there is something in the bin. */
+  heap?: { material: MaterialId; mesh: THREE.Mesh };
 }
 
 /**
@@ -28,7 +28,7 @@ export class BinField {
   private readonly ground: YardGround;
   private batching = false;
 
-  constructor(private readonly scene: THREE.Scene, private readonly physics: PhysicsWorld, state: GameState) {
+  constructor(private readonly scene: THREE.Scene, private readonly physics: PhysicsWorld, private readonly state: GameState) {
     this.ground = new YardGround(scene, physics);
     for (const b of state.bins) this.views.push(this.build(scene, b));
     this.rebuildGround();
@@ -57,6 +57,7 @@ export class BinField {
   }
 
   frameUpdate(dt: number): void {
+    for (const v of this.views) this.updateHeap(v, dt);
     for (const [id, t0] of this.bounce) {
       const t = t0 + dt;
       const v = this.views.find((x) => x.id === id);
@@ -69,6 +70,37 @@ export class BinField {
       const e = Math.sin(t * 28) * Math.exp(-t * 9);
       v.group.scale.set(1 + 0.025 * e, 1 - 0.045 * e, 1 + 0.025 * e);
     }
+  }
+
+  /** Real-looking scrap on top of the bin's contents, rising with its fill; shows the material it holds most of. */
+  private updateHeap(v: BinView, dt: number): void {
+    const s = this.state.bins.find((b) => b.id === v.id);
+    if (!s) return;
+    let total = 0, main: MaterialId = s.accepts;
+    for (const m of MATERIAL_IDS) {
+      total += s.contents[m];
+      if (s.contents[m] > s.contents[main]) main = m;
+    }
+    const b = WORLD.bins, t = b.wallThickness;
+    if (v.heap && (total <= 0 || v.heap.material !== main)) {
+      v.group.remove(v.heap.mesh);
+      v.heap = undefined;
+    }
+    if (total <= 0) return;
+    const fill = Math.min(total / s.capacityKg, 1);
+    const floor = b.rimHeight - b.height + t;
+    const y = floor + fill * (b.height - t - 0.05);
+    if (!v.heap) {
+      const mesh = heapMesh(main, b.length - 2 * t - 0.02, b.width - 2 * t - 0.02);
+      mesh.position.y = floor;
+      v.group.add(mesh);
+      v.heap = { material: main, mesh };
+    }
+    const mesh = v.heap.mesh;
+    mesh.position.y += (y - mesh.position.y) * Math.min(1, dt * 6);
+    // The first items make a small heap in the middle, which then spreads to the walls.
+    const spread = Math.min(1, 0.4 + fill * 4);
+    mesh.scale.set(spread, Math.min(1, 0.4 + fill * 3), spread);
   }
 
   get(id: string): BinView {
@@ -128,60 +160,24 @@ export class BinField {
     const t = b.wallThickness, L = b.length, W = b.width, H = b.height;
     // Semi-buried: everything is drawn `sink` lower than a bin standing on the ground.
     const sink = H - b.rimHeight;
-    const color = MATERIALS[s.accepts].color;
     const group = new THREE.Group();
     group.name = s.id;
     scene.add(group);
     const body = this.physics.world.createRigidBody(R.RigidBodyDesc.fixed());
-
-    const part = (x: number, y: number, z: number, w: number, h: number, d: number, mat: THREE.Material) => {
-      const m = new THREE.Mesh(boxGeo(w, h, d), mat);
-      m.position.set(x, y - sink, z);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      group.add(m);
+    const part = (x: number, y: number, z: number, w: number, h: number, d: number) => {
       const col = this.physics.world.createCollider(
         R.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(x, y - sink, z).setFriction(0.8), body,
       );
       this.byCollider.set(col.handle, s.id);
     };
-    const paint = surface('paint', { color });
-    const dark = surface('paint', { color: b.bodyColor });
-    part(0, t / 2, 0, L, t, W, dark);
-    part(-L / 2 + t / 2, H / 2, 0, t, H, W, paint);
-    part(L / 2 - t / 2, H / 2, 0, t, H, W, paint);
-    part(0, H / 2, -W / 2 + t / 2, L, H, t, paint);
-    part(0, H / 2, W / 2 - t / 2, L, H, t, paint);
-    // Visual details: top rim, vertical stiffeners, lifting lugs (no colliders).
-    const deco = (x: number, y: number, z: number, w: number, h: number, d: number, mat: THREE.Material, shadow = true) => {
-      const m = new THREE.Mesh(boxGeo(w, h, d), mat);
-      m.position.set(x, y - sink, z);
-      m.castShadow = shadow;
-      m.receiveShadow = true;
-      group.add(m);
-      return m;
-    };
-    const rim = 0.07;
-    deco(0, H + rim / 2, -W / 2 + t / 2, L + 0.06, rim, t + 0.08, paint);
-    deco(0, H + rim / 2, W / 2 - t / 2, L + 0.06, rim, t + 0.08, paint);
-    deco(-L / 2 + t / 2, H + rim / 2, 0, t + 0.08, rim, W, paint);
-    deco(L / 2 - t / 2, H + rim / 2, 0, t + 0.08, rim, W, paint);
-    const ribs = Math.round(L / 0.85);
-    for (let i = 1; i < ribs; i++) {
-      const x = -L / 2 + (i * L) / ribs;
-      if (Math.abs(x) < b.label.width / 2 + 0.05) continue;
-      for (const sz of [-1, 1]) deco(x, H / 2 + sink / 2, sz * (W / 2 + 0.03), 0.08, H - sink - 0.05, 0.06, paint);
-    }
-    for (const sz of [-1, 1]) {
-      deco(-L / 2 + 0.3, H - 0.25, sz * (W / 2 + 0.08), 0.18, 0.12, 0.08, dark);
-      deco(L / 2 - 0.5, H - 0.25, sz * (W / 2 + 0.08), 0.18, 0.12, 0.08, dark);
-    }
-    // Concrete kerb around the pit, flush with the bin's walls. Its height varies a hair between bins so that two
-    // kerbs side by side never z-fight.
-    const k = b.kerb, kh = 0.06 + (hashId(s.id) % 5) * 0.003;
-    const kerb = surface('concrete', { color: 0xc9c3b8 });
-    for (const sz of [-1, 1]) deco(0, sink + kh / 2, sz * (W / 2 + k / 2), L + 2 * k, kh, k, kerb, false);
-    for (const sx of [-1, 1]) deco(sx * (L / 2 + k / 2), sink + kh / 2, 0, k, kh, W, kerb, false);
+    part(0, t / 2, 0, L, t, W);
+    part(-L / 2 + t / 2, H / 2, 0, t, H, W);
+    part(L / 2 - t / 2, H / 2, 0, t, H, W);
+    part(0, H / 2, -W / 2 + t / 2, L, H, t);
+    part(0, H / 2, W / 2 - t / 2, L, H, t);
+    // The kerb's height varies a hair between bins so that two kerbs side by side never z-fight.
+    const kh = 0.06 + (hashId(s.id) % 5) * 0.003;
+    group.add(binSculpt(s.accepts, kh).mesh());
     // Player-only walls above the rim: nobody jumps into a pit they couldn't climb out of. Items fly through.
     const bh = b.playerBarrier;
     for (const [x, z, w, d] of [[0, -W / 2, L, 0.05], [0, W / 2, L, 0.05], [-L / 2, 0, 0.05, W], [L / 2, 0, 0.05, W]]) {
@@ -190,13 +186,14 @@ export class BinField {
       );
       this.byCollider.set(col.handle, s.id);
     }
-    // Material name painted on both long sides.
+    // Plate with the material's pictogram and name on both long sides.
     const lb = b.label;
-    const labelMat = signMaterial(fr.binSigns[s.accepts], color, contrastText(color));
+    const labelMat = binLabelMaterial(s.accepts);
     for (const sz of [-1, 1]) {
       const label = new THREE.Mesh(new THREE.PlaneGeometry(lb.width, lb.height), labelMat);
-      label.position.set(0, kh + (b.rimHeight - kh) / 2, sz * (W / 2 + 0.006));
+      label.position.set(0, kh + (b.rimHeight - kh) / 2 + 0.01, sz * (W / 2 + 0.068));
       label.rotation.y = sz > 0 ? 0 : Math.PI;
+      label.receiveShadow = true;
       group.add(label);
     }
 
