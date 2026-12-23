@@ -1,4 +1,4 @@
-import { fr } from '../i18n/fr';
+import { fr, loadName } from '../i18n/fr';
 import { MATERIALS } from '../data/materials';
 import type { GameState } from '../state/gameState';
 import type { DayReport } from '../systems/day';
@@ -273,7 +273,7 @@ export class Screens {
       const edge = live ? 'var(--accent)' : r.status === 'done' ? 'var(--good)' : 'var(--line-2)';
       return `<div class="row-card plan ${r.status === 'done' ? 'done' : ''}" style="border-left-color:${edge}">
         <div class="time">${formatClock(r.arrivalMin)}</div>
-        <div><b>${fr.categories[r.category]} ${fr.offers.approxKg(r.nominalKg)}</b><div class="detail">${who}</div></div>
+        <div><b>${loadName(r)} ${fr.offers.approxKg(r.nominalKg)}</b><div class="detail">${r.theme ? `${fr.categories[r.category]} · ${who}` : who}</div></div>
         <div>${money}</div><div class="st ${live ? 'live' : ''}">${st}</div></div>`;
     }).join('');
     const dropRows = state.dropoffs.filter((d) => d.status === 'onPad' || d.status === 'pickup').map((d) => {
@@ -283,7 +283,7 @@ export class Screens {
       const st = d.status === 'pickup' && d.emptiedAtMin !== null ? fr.dropoff.rowPickup(n)
         : state.clockMin > d.deadlineMin ? `<span class="neg">${fr.dropoff.rowLate(n, Math.round((1 - f) * 100))}</span>`
           : fr.dropoff.rowOnPad(n, formatClock(d.deadlineMin));
-      return `<div class="row-card plan"><div class="time">P${n}</div><div><b>${fr.categories[r.category]} ${fr.offers.approxKg(r.nominalKg)}</b>
+      return `<div class="row-card plan"><div class="time">P${n}</div><div><b>${loadName(r)} ${fr.offers.approxKg(r.nominalKg)}</b>
         <div class="detail">${fr.vehicles[r.vehicle]}</div></div><div><span class="pos">${eur(d.fee * f)}</span></div><div class="st">${st}</div></div>`;
     }).join('');
     const arrived = state.requests.filter((r) => r.status !== 'scheduled').length;

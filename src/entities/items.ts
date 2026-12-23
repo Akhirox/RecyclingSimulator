@@ -16,6 +16,8 @@ export interface Item {
   body: RAPIER.RigidBody;
   object: THREE.Object3D;
   link: BodyLink;
+  /** How long it has been barely moving (s): see PHYSICS.settle. */
+  slowS?: number;
 }
 
 interface Template {
@@ -113,6 +115,12 @@ export class ItemManager {
       if (this.physics.world.intersectionWithShape(p, _q.copy(rot).multiply(c.rot), colliderDesc(R, c.shape).shape, R.QueryFilterFlags.EXCLUDE_DYNAMIC, ITEM_GROUPS)) return true;
     }
     return this.overlaps(defId, pos, rot);
+  }
+
+  /** Whether something fixed (ground, wall, bin, machine) stands between two points. */
+  wallBetween(a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }): boolean {
+    const R = this.physics.rapier, d = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z };
+    return !!this.physics.world.castRay(new R.Ray(a, d), 1, false, R.QueryFilterFlags.EXCLUDE_DYNAMIC | R.QueryFilterFlags.EXCLUDE_KINEMATIC, ITEM_GROUPS);
   }
 
   /** Shows a composite item cracked (1) or nearly broken (2). */

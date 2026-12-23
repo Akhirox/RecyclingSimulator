@@ -8,7 +8,7 @@ import type { CategoryId, VehicleKind } from './economy';
 export type UpgradeId =
   | 'ads' | 'pros' | 'dropoffs' | 'demolition' | 'cables'
   | 'tablet' | 'binSize' | 'extraBin' | 'zone' | 'trolley' | 'pad' | 'intercom' | 'agent'
-  | 'dock2' | 'collect';
+  | 'dock2' | 'collect' | 'heavySledge' | 'hydroSledge';
 
 export interface UpgradeDef {
   id: UpgradeId;
@@ -27,7 +27,7 @@ export interface UpgradeDef {
 
 export const UPGRADES: UpgradeDef[] = [
   { id: 'ads', group: 'growth', prices: [300, 650, 1100], clients: 2 },
-  { id: 'pros', group: 'growth', prices: [500], clients: 1, vehicles: ['van'] },
+  { id: 'pros', group: 'growth', prices: [500], clients: 1, vehicles: ['van', 'flatbed'] },
   { id: 'dropoffs', group: 'growth', prices: [600], clients: 1, vehicles: ['hookTruck'] },
   { id: 'demolition', group: 'growth', prices: [900], requires: 'pros', clients: 1, vehicles: ['dumpTruck'], categories: ['demolition'] },
   { id: 'cables', group: 'growth', prices: [1000], requires: 'pros', clients: 1, categories: ['cables'] },
@@ -37,6 +37,8 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'extraBin', group: 'gear', prices: [600, 900, 1200, 1500] },
   { id: 'zone', group: 'gear', prices: [400] },
   { id: 'trolley', group: 'gear', prices: [300] },
+  { id: 'heavySledge', group: 'gear', prices: [280] },
+  { id: 'hydroSledge', group: 'gear', prices: [1100], requires: 'heavySledge' },
   { id: 'pad', group: 'gear', prices: [700], requires: 'dropoffs' },
   { id: 'intercom', group: 'gear', prices: [350] },
   { id: 'agent', group: 'gear', prices: [900], requires: 'intercom' },

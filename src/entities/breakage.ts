@@ -1,29 +1,29 @@
 import * as THREE from 'three';
 import { BREAKING, type CrashSound } from '../data/composites';
 import { PHYSICS } from '../data/physics';
-import { hitComposite } from '../systems/composites';
+import { hammerComposite, throwComposite, type HitResult } from '../systems/composites';
 import type { Item, ItemManager } from './items';
-import type { BreakBlock } from './breakBlock';
 
 export interface BreakageDeps {
   items: ItemManager;
-  block: BreakBlock;
   isHeld: (it: Item) => boolean;
-  /** Inside a bin or over the landfill's pit: it is thrown away whole, it no longer breaks. */
+  /** Inside a bin or over the landfill's pit: a throw no longer cracks it. */
   inContainer: (p: { x: number; y: number; z: number }) => boolean;
-  /** A thrown composite hit something. `effect` 'none': not hard enough. */
+  /** A composite was damaged: by the hammer, or thrown hard at something. */
   onHit: (e: BreakHit) => void;
 }
 
 export interface BreakHit {
-  effect: 'none' | 'cracked' | 'nearly' | 'broken';
-  /** Broken by its first hit. */
+  def: Item['def'];
+  effect: 'cracked' | 'nearly' | 'broken';
+  /** Broken by its first hit, or by a perfect one. */
   clean: boolean;
-  onBlock: boolean;
+  /** Thrown, not hammered. */
+  thrown: boolean;
   crash: CrashSound;
-  /** Speed lost (m/s). */
-  dv: number;
   position: { x: number; y: number; z: number };
+  /** What it burst into. */
+  pieces: Item[];
 }
 
 interface Armed {
@@ -31,22 +31,20 @@ interface Armed {
   left: number;
   prev: THREE.Vector3;
   /** Hit in progress: speed before it, steps left to watch, hardest change so far. */
-  hit: { base: THREE.Vector3; steps: number; dv: number; onBlock: boolean } | null;
+  hit: { base: THREE.Vector3; steps: number; dv: number } | null;
   rest: number;
-  /** This throw already did something, or said it was too soft. */
-  told: boolean;
 }
 
 const _q = new THREE.Quaternion(), _p = new THREE.Vector3();
 
 /**
- * Composite items burst when the player throws them hard enough (GDD § 5.6). Only a thrown item is watched: loads
- * falling off a vehicle or a belt, sweeping and carrying never damage anything. The physics has no contact events here:
- * a hit is a sudden velocity change.
+ * Composite items (GDD § 5.6): the damage each one took, and how they burst into pieces. The sledgehammer breaks them
+ * (`strike`); what the player throws hard only cracks. Loads falling off a vehicle or a belt, sweeping and carrying never
+ * damage anything. The physics has no contact events here: a thrown item's hit is a sudden velocity change.
  */
 export class Breakage {
   private readonly armed = new Map<number, Armed>();
-  /** Damage (J/kg) taken so far, by item id. Not saved. */
+  /** Damage (in blows) taken so far, by item id. Not saved. */
   private readonly damage = new Map<number, number>();
 
   constructor(private readonly d: BreakageDeps) {}
@@ -55,7 +53,7 @@ export class Breakage {
   onLetGo(item: Item, thrown: boolean): void {
     if (!item.def.composite) return;
     if (!thrown) return this.forget(item.id);
-    this.armed.set(item.id, { item, left: BREAKING.armedS, prev: new THREE.Vector3(), hit: null, rest: 0, told: false });
+    this.armed.set(item.id, { item, left: BREAKING.armedS, prev: new THREE.Vector3(), hit: null, rest: 0 });
   }
 
   /** A machine took it: what happens next is not the player's throw. */
@@ -97,45 +95,53 @@ export class Breakage {
       if (!a.hit) {
         const dv = Math.hypot(v.x - a.prev.x, v.y - a.prev.y - g, v.z - a.prev.z);
         if (dv < BREAKING.minHitDv || a.rest > 0) continue;
-        a.hit = { base: a.prev.clone(), steps: BREAKING.windowSteps, dv: 0, onBlock: false };
+        a.hit = { base: a.prev.clone(), steps: BREAKING.windowSteps, dv: 0 };
       }
       const h = a.hit;
       h.base.y += g;
       h.dv = Math.max(h.dv, Math.hypot(v.x - h.base.x, v.y - h.base.y, v.z - h.base.z));
-      h.onBlock ||= this.d.block.touches(it);
       if (--h.steps > 0) continue;
       a.hit = null;
       a.rest = BREAKING.gapS;
-      this.resolve(a, h.dv, h.onBlock);
+      this.apply(it, throwComposite(it.def, this.damageOf(id), h.dv), true);
     }
     if (this.damage.size > 32) for (const id of this.damage.keys()) if (!this.d.items.get(id)) this.damage.delete(id);
   }
 
-  private resolve(a: Armed, dv: number, onBlock: boolean): void {
-    const it = a.item, t = it.body.translation(), position = { x: t.x, y: t.y, z: t.z };
-    const r = hitComposite(it.def, this.damageOf(it.id), dv, onBlock);
-    const first = !a.told;
-    a.told = true;
-    if (r.effect === 'none' && !first) return;
-    if (r.effect === 'broken') {
-      this.armed.delete(it.id);
-      this.damage.delete(it.id);
-      this.burst(it);
-    } else if (r.effect !== 'none') {
+  /**
+   * The hammer lands on it with this power (in blows). `push`: which way the pieces go. Null if there is nothing to
+   * break: not a composite, or taken away meanwhile.
+   */
+  strike(it: Item, power: number, perfect = false, push?: { x: number; z: number }): BreakHit | null {
+    if (!it.def.composite || this.d.items.get(it.id) !== it || this.d.isHeld(it)) return null;
+    return this.apply(it, hammerComposite(it.def, this.damageOf(it.id), power, perfect), false, push);
+  }
+
+  private apply(it: Item, r: HitResult, thrown: boolean, push?: { x: number; z: number }): BreakHit | null {
+    if (r.effect === 'none') return null;
+    const t = it.body.translation();
+    const hit: BreakHit = { def: it.def, effect: r.effect, clean: r.clean, thrown, crash: it.def.composite!.crash, position: { x: t.x, y: t.y, z: t.z }, pieces: [] };
+    if (r.effect === 'broken') hit.pieces = this.burst(it, push);
+    else {
       this.damage.set(it.id, r.damage);
       this.d.items.setDamage(it, r.effect === 'nearly' ? 2 : 1);
     }
-    this.d.onHit({ effect: r.effect, clean: r.clean, onBlock, crash: it.def.composite!.crash, dv, position });
+    this.d.onHit(hit);
+    return hit;
   }
 
-  /** Replaces the item by its pieces, side by side, drifting apart. */
-  private burst(it: Item): void {
-    const { items } = this.d, def = it.def.composite!;
+  /** Replaces a composite by its pieces, side by side, drifting apart. Gives them back (none for another item). */
+  burst(it: Item, push = { x: 0, z: 0 }): Item[] {
+    const { items } = this.d, def = it.def.composite;
+    if (!def || items.get(it.id) !== it) return [];
+    this.armed.delete(it.id);
+    this.damage.delete(it.id);
     const t = it.body.translation(), c = new THREE.Vector3(t.x, Math.max(t.y, 0.3), t.z);
-    const v = it.body.linvel(), vx = v.x * BREAKING.keepSpeed, vz = v.z * BREAKING.keepSpeed;
+    const v = it.body.linvel(), B = BREAKING;
+    const vx = v.x * B.keepSpeed + push.x * B.burstPush, vz = v.z * B.keepSpeed + push.z * B.burstPush;
     items.despawn(it);
     const first = Math.random() * Math.PI * 2;
-    def.pieces.forEach((id, i) => {
+    return def.pieces.map((id, i) => {
       const a = first + (i / def.pieces.length) * Math.PI * 2;
       const { pos, rot } = this.freeSpot(id, c, a);
       const piece = items.spawn(id, pos, rot);
@@ -144,6 +150,7 @@ export class Breakage {
       const spin = () => (Math.random() - 0.5) * BREAKING.burstSpin;
       piece.body.setLinvel({ x: ux * s + vx, y: BREAKING.burstUp, z: uz * s + vz }, true);
       piece.body.setAngvel({ x: spin(), y: spin(), z: spin() }, true);
+      return piece;
     });
   }
 
@@ -156,7 +163,7 @@ export class Breakage {
           _p.set(c.x + Math.cos(b) * r, c.y + up, c.z + Math.sin(b) * r);
           // Long pieces lie across the way out, so that they stay clear of each other.
           _q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, -b + Math.PI / 2);
-          if (!this.d.items.blocked(id, _p, _q)) return { pos: _p.clone(), rot: _q.clone() };
+          if (!this.d.items.blocked(id, _p, _q) && !this.d.items.wallBetween(c, _p)) return { pos: _p.clone(), rot: _q.clone() };
         }
       }
     }

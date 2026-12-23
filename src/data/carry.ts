@@ -105,6 +105,8 @@ export const HANDS = {
   reach: 0.72,
   /** The hands ease towards their pose at this rate (1/s). */
   followRate: 16,
+  /** Time to close on the sledgehammer's handle; then they never lag behind it (s). */
+  lockS: 0.15,
   /** Walking bob: amplitude (m) and strides per meter walked. */
   bobAmp: 0.014,
   bobPerM: 0.9,

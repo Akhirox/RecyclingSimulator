@@ -24,7 +24,7 @@ export const frHelp = {
     } as Record<TipId, string>,
     text: {
       wrongBin: 'Un mauvais objet dans une benne fait baisser sa pureté, donc son prix de vente : 10 % d\'intrus, c\'est 20 % de moins. Le panneau de la benne affiche la pureté.',
-      composite: 'Machine à laver, télé, fenêtre… Ces objets mélangent plusieurs matières : jetés entiers, c\'est une erreur. Lancez-les fort sur le bloc de casse, près du quai, puis triez les morceaux.',
+      composite: 'Machine à laver, télé, fenêtre… Ces objets mélangent plusieurs matières : jetés entiers, c\'est une erreur. Touche T : sortez la masse et cassez-les, puis triez les morceaux. Clic droit maintenu puis relâché dès que la jauge est pleine : un coup parfait.',
       zoneFull: 'Tant que le quai est encombré, les clients attendent sur la route. Dégagez d\'abord le quai, vous finirez de trier ensuite.',
       broom: 'Trop d\'objets au sol ? Touche R : sortez le balai, puis poussez les tas avec le clic gauche maintenu.',
       heavy: 'Une charge lourde vous ralentit. Rapprochez-vous un peu et lancez-la : même lourde, elle vole sur quelques mètres.',

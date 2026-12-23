@@ -87,9 +87,16 @@ Une route départementale longe le site au sud. Les clients attendent sur le bas
 |---|---|---|
 | Voiture (coffre) | 30 – 90 kg | dès le départ |
 | Voiture avec remorque | 100 – 300 kg | dès le départ |
+| Pick-up | 90 – 220 kg | dès le départ |
+| Triporteur (rare, à vélo) | 20 – 50 kg | dès le départ |
 | Fourgonnette | 200 – 500 kg | extension « Accueil des artisans » |
+| Camion plateau | 200 – 500 kg | extension « Accueil des artisans » |
 | Camion-benne | 500 – 1 200 kg | extension « Gravats de démolition » |
 | Camion porte-benne (benne déposée, § 4.3) | 150 – 400 kg | extension « Location de bennes de chantier » |
+
+**Chargement visible** : sur le pick-up, le camion plateau, le triporteur et la remorque, on voit de vrais objets du chargement, ceux du thème d'abord (§ 4.2). Ils sortent vraiment au déchargement. Une voiture porte parfois un de ses objets sur le toit.
+
+**Petites touches** : peluche, plante ou danseuse sur le tableau de bord, dés ou sapin au rétroviseur, chien sur le siège passager, autocollants à l'arrière, coffre de toit, canoë ou échelle, mascotte sur la calandre d'un camion. Réglages dans `data/vehicles.ts` (`charms`).
 
 **Conduite** : les véhicules accélèrent, ralentissent avant les virages et freinent jusqu'à l'arrêt. Leur cap suit la courbe de la route. Les roues tournent et les roues avant braquent. La caisse plonge au freinage et penche dans les virages. La remorque est articulée sur sa boule d'attelage : en marche avant, elle suit la voiture ; en marche arrière, le conducteur la garde dans l'axe.
 
@@ -109,6 +116,7 @@ Chaque matin, le **planning du jour** est tiré : 6 clients au départ, plus ceu
 
 - Le droit d'entrée est multiplié par un facteur aléatoire (0,85 à 1,25), puis encaissé **à l'arrivée** du client.
 - Le contenu réel reste une **pochette surprise** (pilier 2) : masse ±15 % et une « chance » par lot.
+- **Chargements à thème** : un peu plus de la moitié des chargements racontent une histoire (Cuisine rénovée, Fin de vide-grenier, Atelier vélo, Fin de chantier… 14 thèmes dans `data/themes.ts`), apportés par un véhicule qui va avec. Le nom s'affiche au planning, à l'arrivée et à l'accueil. Un thème change **quels** objets viennent, jamais la masse de chaque matériau : un kilo vaut autant qu'un kilo ordinaire. Les commandes n'ont pas de thème.
 - **Zone de déchargement saturée** : un véhicule ne déverse que si la zone contient moins de 400 kg d'objets. Sinon il attend au portail. Il faut trier pour faire de la place, sinon la journée prend du retard.
 - **Commandes facultatives** : chaque matin, 3 livraisons de ferraille (et de câbles une fois l'extension achetée) sont proposées, de 150 à 1 000 kg. Prix = valeur attendue pour un bon trieur × 0,6 à 0,9. Le lot est payé à la commande, puis livré 15 à 35 minutes plus tard. On ne peut plus commander après 16 h.
 
@@ -205,7 +213,7 @@ De 0 à 100, affichée en étoiles. Elle commence à 50.
 
 **Marché** : voir § 5.4 (cours qui fluctue et qui baisse quand on vend beaucoup).
 
-### 5.2 Objets (25 depuis la refonte des déchets)
+### 5.2 Objets (54, plus 8 objets mixtes et 16 trouvailles)
 
 Chaque objet est défini par : un identifiant, un nom affiché, un matériau, une masse (kg), une forme (assemblage de primitives) et une taille.
 
@@ -236,6 +244,28 @@ Chaque objet est défini par : un identifiant, un nom affiché, un matériau, un
 | Carton | ultime | 1,2 kg |
 | Seau | ultime | 1 kg |
 | Rouleau de moquette | ultime | 9 kg |
+| Caddie | acier | 14 kg |
+| Bouteille de gaz vide | acier | 10 kg |
+| Brouette | acier | 13 kg |
+| Baignoire (creuse) | acier | 32 kg |
+| Boîte de conserve | acier | 0,5 kg |
+| Antenne parabolique | alu | 4 kg |
+| Panneau de signalisation | alu | 5 kg |
+| Fût de bière | alu | 8 kg |
+| Cafetière | alu | 0,9 kg |
+| Gaine de ventilation | alu | 2 kg |
+| Bassine à confiture | cuivre | 5 kg |
+| Robinetterie | cuivre | 1,5 kg |
+| Serpentin | cuivre | 5 kg |
+| Valise | ultime | 4 kg |
+| Nain de jardin | ultime | 3,5 kg |
+| Planche à roulettes | ultime | 2,5 kg |
+| Ours en peluche | ultime | 1,2 kg |
+| Cuvette de WC | ultime | 17 kg |
+| Parasol | ultime | 4 kg |
+| Guitare | ultime | 2 kg |
+
+La liste complète est dans `data/items.ts`.
 
 Les **objets mixtes**, faits de plusieurs matières, sont décrits au § 5.6.
 
@@ -286,16 +316,29 @@ Certains objets mélangent plusieurs matières : il faut les casser avant de tri
 | Fenêtre vitrée | 10 kg | 2 profilés, planche (alu et déchet) |
 | Chaise de bureau | 8 kg | chaise en plastique, profilé, roue de vélo (déchet, alu, acier) |
 | Ventilateur | 6 kg | roue de vélo, profilé, seau (acier, alu, déchet) |
+| Micro-ondes | 12 kg | tôle froissée, couronne de fil (acier et cuivre) |
+| Petit frigo | 19 kg | tôle froissée, serpentin, sac poubelle (acier, cuivre, déchet) |
+| Vélo | 6,5 kg | cadre, 2 roues (acier et alu) |
 
 - **Jeté entier, c'est une erreur** (une seule) : dans une benne, sa masse va à ses matières et la pureté chute ; à la décharge, tout est perdu.
-- **Casser** : un objet lancé par le joueur s'abîme quand il heurte quelque chose assez fort. Les dégâts s'ajoutent et se voient (fissuré, presque cassé), puis il éclate. Un choc trop faible ne fait rien. L'énergie est comptée par kilo, pour que lourds et légers suivent la même règle.
-- **Bloc de casse** : à l'est du quai 1. Les chocs y comptent triple : une bonne charge suffit presque toujours, à deux ou trois lancers près pour la machine à laver, trop lourde pour voler vite. Rien ne se construit dessus.
-- **Seul un lancer du joueur casse** : jamais une chute de véhicule, de tapis, ni le balai. Un objet qui tombe dans une benne n'y casse plus : il y est jeté entier.
-- **Récompense** : 3 XP, plus 3 pour une « casse nette » (du premier choc). La série attend pendant qu'on porte ou lance un objet mixte, et repart pour un temps complet après un choc utile. Défis : 5, 40 et 200 objets cassés.
+- **Casser à la masse** (touche T, dès le début) : chaque coup abîme l'objet, ce qui se voit (fissuré, presque cassé), puis il éclate et ses morceaux tombent autour. Compter 1 ou 2 coups pour les objets courants, 4 pour la machine à laver.
+  - **Clic gauche** : un coup. Maintenu, les coups s'enchaînent (un toutes les 0,6 s).
+  - **Clic droit maintenu** : grand coup par-dessus la tête. Une jauge monte en 0,75 s, jusqu'à 1,9 fois un coup simple. Relâché juste après la charge complète (0,2 s, jauge verte), c'est un **coup parfait**, 20 % plus fort.
+- **Casse nette** : cassé du premier coup, ou par un coup parfait.
+- **Lancer fort** ne fait que fissurer (70 % des dégâts au plus). Une chute de véhicule, de tapis ou des mains ne fait rien, ni le balai.
+- **Récompense** : une **prime de démontage** de 0,40 € par kg, 3 XP, plus 3 pour une casse nette. La série attend pendant un coup, et repart pour un temps complet après un coup utile. Défis : 5, 40 et 200 objets cassés.
+- **Sur le reste** : un objet ordinaire est poussé (6,5 m/s au plus, et de moins en moins s'il est lourd) ; envoyé dans la bonne benne, il compte comme un lancer. Le sol, les murs et les machines font un « clang » et des étincelles, sans dégât. La masse porte à 2,4 m et ne traverse pas les murs.
+
+| Masse | Prix | Dégâts | En plus |
+|---|---|---|---|
+| Masse | départ | 1 | |
+| Masse lourde | 280 € | 1,5 | un peu plus lente ; 3 coups pour la machine à laver |
+| Masse hydraulique (après la lourde) | 1 100 € | 2,5 | onde de choc : la moitié des dégâts aux objets mixtes à moins de 1,4 m, les autres sont secoués |
+
 - **Machines et robots** : aimants et trieuses les laissent passer, ils finissent au bout de la ligne, donc en erreur si le joueur ne les a pas repris. Les robots n'y touchent pas.
 - **Fréquence** : 5 à 8 % des objets, jamais dans les deux premiers chargements d'une partie. La machine à laver contient 14 kg de cuivre : elle reste rare.
 
-Réglages dans `data/composites.ts`.
+Réglages dans `data/composites.ts` (résistance en « coups » de la première masse) et `data/hammer.ts`.
 
 ## 6. Élimination des déchets
 
@@ -371,6 +414,7 @@ La boutique (section « Équipement ») s'ouvre le soir après le bilan, et auss
 | Benne supplémentaire (à placer) | Une deuxième benne pour un matériau, ou une benne « tri plus tard » | Le manque de place |
 | Zone de déchargement agrandie | Seuil de saturation à 700 kg | Les clients qui attendent |
 | Diable / chariot | Porter les objets lourds plus vite | La lenteur avec la poutrelle |
+| Masse lourde, puis masse hydraulique | Casser en moins de coups, puis plusieurs objets à la fois (§ 5.6) | Taper trois fois sur la même machine |
 | Emplacement de dépose supplémentaire (après la location de bennes) | 3e porte-benne en même temps | Les porte-bennes qui attendent un emplacement |
 
 ### 8.5 Ligne de tri automatique (livrée)
@@ -411,6 +455,7 @@ Achat à la boutique (onglet « Ligne de tri »). **Les pièces achetées vont d
 | Lancer | Clic droit pendant qu'on porte un objet |
 | Faire tourner l'objet porté | Molette |
 | Sortir / ranger le grand balai (clic gauche maintenu : au sol) | R |
+| Sortir / ranger la masse (clic gauche : frapper ; clic droit maintenu : grand coup) | T |
 | Interagir (bureau, boutons), régler une trieuse optique, parler à un client | E |
 | Déplacer une benne ou une machine | F |
 | Sortir une machine de l'inventaire pour la poser | 1 à 6 |
@@ -432,7 +477,9 @@ Achat à la boutique (onglet « Ligne de tri »). **Les pièces achetées vont d
 
 **Le grand balai (R)** : une large tête (1,7 m) devant le joueur. Elle est levée par défaut ; tant qu'on maintient le clic gauche, elle est plaquée au sol et pousse plusieurs objets à la fois. C'est un vrai corps physique, à force limitée : il pousse un tas, mais s'arrête contre un mur ou une charge trop lourde, sans forcer les objets à travers. Avec le balai en main, on ne peut ni attraper d'objet ni déplacer de benne, et on avance un peu moins vite. Il sert surtout à pousser un tas vers l'ouverture de la décharge. Les bennes de tri, dont le rebord est à 0,8 m, demandent toujours de lancer les objets.
 
-**Le joueur est un robot de tri.** Ses mains : deux bras mécaniques jaunes à pinces, au bas de l'écran. Au repos, elles bougent avec la marche. Elles se tendent vers l'objet porté et tiennent le manche du balai. Elles sont purement visuelles.
+**La masse (T)** : pour casser les objets mixtes (§ 5.6). Elle a du poids : armé, frappe rapide, arrêt net de quelques images sur l'impact, rebond. La caméra accuse le coup, des éclats aux couleurs de l'objet volent. Le viseur devient un losange violet quand un objet mixte est à portée, avec le nombre de coups restants. Un seul outil à la fois : la masse range le balai et fait lâcher l'objet porté.
+
+**Le joueur est un robot de tri.** Ses mains : deux bras mécaniques jaunes à pinces, au bas de l'écran. Au repos, elles bougent avec la marche. Elles se tendent vers l'objet porté et tiennent le manche du balai ou de la masse. Elles sont purement visuelles.
 
 **Stabilité** : l'objet porté perd de la force dès qu'il touche d'autres objets (il pousse un tas sans le faire exploser), et la vitesse des objets libres est plafonnée juste au-dessus du lancer le plus fort.
 
@@ -476,7 +523,7 @@ Bouton « Mode dev » de l'écran titre : une partie de test à part, avec sa pr
 - Le terrain : une cour bétonnée, des bennes que l'on place où l'on veut, des emplacements pour les bennes déposées, une zone de déchargement marquée au sol, la fosse de décharge, le bureau (cabane de chantier avec écran).
 - **Sons** : tous générés par le code (WebAudio), aucun fichier. Ils sont spatialisés : on entend d'où vient le bruit.
   - Chocs : chaque objet a une famille de son (métal plein, tôle, tube, canettes, câble, bois, plastique, caoutchouc, sac, carton, gravats…). Le volume suit la force du choc et le poids de l'objet. Un choc est repéré par un brusque changement de vitesse de l'objet.
-  - Joueur : pas (plus lourds en portant), réception d'un saut, prise, lâcher, lancer, charge du lancer qui monte, balai qui racle.
+  - Joueur : pas (plus lourds en portant), réception d'un saut, prise, lâcher, lancer, charge du lancer qui monte, balai qui racle, masse (sifflement, coup sourd, puis la matière touchée).
   - Tri : quand un objet que le joueur vient de manipuler tombe dans la bonne benne, un « ding » dont la note monte à chaque bon tri enchaîné en moins de 5 s ; un buzz en cas d'erreur. Les objets arrivés par la ligne ou poussés au hasard font seulement un bruit de chute dans la benne.
   - Machines : ronronnement des tapis (venant de la machine la plus proche), roulement du plateau quand il avance, jet d'air des trieuses, claquement de l'aimant.
   - Véhicules : moteur dont le régime suit la vitesse, bip de recul des fourgons et camions, vérins du porte-benne.
@@ -680,7 +727,7 @@ Chaque étape doit rester jouable et testable.
 - [x] Camion de collecte (§ 8.8)
 - Incinérateur, particules et filtres
 - Déchets toxiques et conteneur spécial ; bennes spéciales à acheter, dont une cuve à huile avec mini-physique de liquide (bidons à vider, § 6.3)
-- [x] Objets mixtes à casser sur le bloc de casse (§ 5.6)
+- [x] Objets mixtes à casser à la masse (§ 5.6)
 - [x] Sons et retours visuels plus riches
 
 ### v0.3 — Gestion

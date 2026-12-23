@@ -4,6 +4,8 @@ import { MATERIAL_IDS, type MaterialId } from '../data/materials';
 import { BIN_DEFS } from '../data/bins';
 import { WORLD } from '../data/world';
 import type { CategoryId, VehicleKind } from '../data/economy';
+import type { ThemeId } from '../data/themes';
+import type { ItemId } from '../data/items';
 import { SHOP, type UpgradeId } from '../data/shop';
 import type { MachineKind } from '../data/machines';
 import type { RobotFilter } from '../data/robots';
@@ -50,6 +52,10 @@ export interface Request {
   id: string;
   vehicle: VehicleKind;
   category: CategoryId;
+  /** Where the load comes from (data/themes.ts), if it tells a story. */
+  theme?: ThemeId;
+  /** Open vehicle: the part of its load already drawn, the things seen on it first. */
+  onShow?: ItemId[];
   /**
    * 'fee' = a client who pays an entry fee when they arrive; 'dropoff' = a container left on a pad, paid when the
    * driver takes it back (GDD § 4.3); 'order' = a lot the player ordered and paid on the computer.
@@ -393,7 +399,7 @@ export function noUpgrades(): Record<UpgradeId, number> {
   return {
     ads: 0, pros: 0, dropoffs: 0, demolition: 0, cables: 0,
     tablet: 0, binSize: 0, extraBin: 0, zone: 0, trolley: 0, pad: 0, intercom: 0, agent: 0,
-    dock2: 0, collect: 0,
+    dock2: 0, collect: 0, heavySledge: 0, hydroSledge: 0,
   };
 }
 
