@@ -34,6 +34,7 @@ export type Command =
   | { type: 'installSkill'; playerId: number; skill: SkillId }
   | { type: 'acceptContract'; playerId: number; contractId: string }
   | { type: 'keepFind'; playerId: number }
+  | { type: 'answerWeighing'; playerId: number; bill: boolean }
   | { type: 'endDay'; playerId: number };
 
 export type CommandType = Command['type'];

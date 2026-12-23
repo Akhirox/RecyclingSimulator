@@ -69,11 +69,13 @@ Le joueur organise son espace comme il veut : il regarde une benne de tri, appui
 
 Une nouvelle partie guide le joueur en 8 étapes, dans l'ordre : attraper, trier un métal, jeter un déchet, réussir un lancer de 4 m, enchaîner 3 bons tris, installer un module, vendre une benne, vider le site. Une carte à gauche de l'écran donne l'étape et la touche ; une flèche montre l'endroit quand c'est utile. Chaque étape donne de l'expérience, et la dernière 100 €. Une ancienne sauvegarde saute ces étapes.
 
+**Astuces.** Ensuite, 17 cartes « Astuce » s'affichent une seule fois, au moment où leur sujet se présente : première erreur de tri, quai presque plein, benne bien remplie, pesée suspecte, première machine en stock… Jamais deux à la fois, avec une pause entre elles. Tout se relit à tout moment dans le **carnet de bord** (touche H). Les seuils sont dans `data/tips.ts`.
+
 ### 3.6 Des journées différentes
 
 - **Événement du jour** : 55 % des journées ont un événement, jamais deux fois le même de suite. Cours d'un métal qui flambe, grand nettoyage (plus de clients), lendemain de brocante (plus de trouvailles), taxe sur l'enfouissement, visite de l'inspecteur (prime si 2 erreurs au plus), journée calme.
 - **Annonce la veille** : le bilan et la boutique annoncent l'événement du lendemain. On peut donc garder son cuivre pour demain.
-- **Météo** : soleil, nuages, pluie ou brume. Elle ne change que l'ambiance.
+- **Météo** : soleil, nuages, pluie ou brume. Elle change l'ambiance, et aide à juger une excuse à la pesée (§ 4.6).
 - **Note du jour** (S, A, B, C ou D) : site vidé (55 points), peu d'erreurs de tri (30 points, à 0 pour 12 % d'erreurs), site vidé en avance (15 points, au complet avec 90 min d'avance). Une bonne note donne de l'expérience.
 
 ## 4. Les clients et le planning
@@ -141,6 +143,34 @@ La récompense (argent et expérience) tombe dès que la cible est atteinte. Un 
 - Le premier client arrive dès l'ouverture, le dernier au plus tard à 16 h 30. Pas de porte-benne après 16 h.
 - La dernière heure et demie sert à finir le tri et à vendre.
 
+### 4.6 La pesée au pont-bascule
+
+Chaque véhicule passe sur la balance, qui affiche son poids. À partir du jour 2, un client sur cinq environ (2 par jour au plus) pèse **plus que ce qu'il a déclaré**. Il s'arrête sur le pont et donne une raison. Le joueur s'approche et tranche : **E** facture l'écart, **G** laisse passer. Tout ce qu'il faut pour juger est visible :
+
+| Excuse | Tient debout si… |
+|---|---|
+| La bâche a pris l'eau | il pleut |
+| On est venus à plusieurs | on voit un passager dans la cabine, écart de 180 kg au plus |
+| C'est mon outillage | le véhicule est une camionnette ou un camion benne, écart de 150 kg au plus |
+| Votre balance est déréglée | jamais |
+
+- **Menteur facturé** : supplément (l'écart au tarif d'entrée × 1,3), expérience, +1 de réputation. Un menteur apporte vraiment les déchets qu'il cache.
+- **Honnête cru** : pourboire de 10 €, expérience, +3 de réputation.
+- **Honnête facturé** : le supplément est encaissé, mais −6 de réputation.
+- **Menteur cru** : rien, sauf ses déchets en plus à trier.
+- **Sans réponse** au bout de 35 s, il repart : la route ne se bloque jamais.
+
+Le **portique de contrôle** (900 €, après « Clients professionnels ») juge à la place du joueur, sans pourboire pour le jugement ni expérience.
+
+### 4.7 La réputation
+
+De 0 à 100, affichée en étoiles. Elle commence à 50.
+
+- **Monte** : site vidé le soir (+2), note S (+1), pesées bien jugées.
+- **Baisse** : client jamais servi (−3 chacun, −9 au plus), plus de 300 kg laissés le soir (−2), client honnête facturé.
+- **Effets** : droits d'entrée de −10 % à +10 % ; un client de plus par jour dès 75, un de moins sous 20.
+- Chaque nuit, elle revient d'un demi-point vers 50.
+
 ## 5. Matériaux et objets
 
 ### 5.1 Matériaux (v0.1)
@@ -188,7 +218,7 @@ Chaque objet est défini par : un identifiant, un nom affiché, un matériau, un
 | Seau | ultime | 1 kg |
 | Rouleau de moquette | ultime | 9 kg |
 
-*Hors v0.1* : **objets composites** à démonter (moteur électrique = acier + cuivre, radiateur = alu + cuivre…), qui rapportent plus une fois démontés.
+Les **objets mixtes**, faits de plusieurs matières, sont décrits au § 5.6.
 
 ### 5.3 Pureté des bennes
 
@@ -225,6 +255,28 @@ Des objets rares se cachent parfois dans le chargement d'un client : 16 pièces,
 - Chaque pièce exposée attire des visiteurs : droits d'entrée +1 %.
 - La première arrive au 5e chargement. Ensuite, la chance est de 5 % par chargement et monte de 1,5 point à chaque chargement sans trouvaille. Une pièce manquante a deux fois plus de chances de sortir.
 - Une trouvaille oubliée au sol ne fait pas rater la journée ; oubliée dans une benne de client, elle est posée à côté. Une trouvaille qui finit dans une benne ou à la décharge (par la ligne, ou jetée par erreur) est abîmée : vendue 30 % de sa valeur, pas exposée. Les robots n'y touchent pas.
+
+### 5.6 Objets mixtes
+
+Certains objets mélangent plusieurs matières : il faut les casser avant de trier les morceaux.
+
+| Objet | Masse | Morceaux |
+|---|---|---|
+| Machine à laver | 26 kg | tôle froissée, moteur électrique, fût (acier et cuivre) |
+| Vieux téléviseur | 14 kg | tôle froissée, sac poubelle (acier et déchet) |
+| Fenêtre vitrée | 10 kg | 2 profilés, planche (alu et déchet) |
+| Chaise de bureau | 8 kg | chaise en plastique, profilé, roue de vélo (déchet, alu, acier) |
+| Ventilateur | 6 kg | roue de vélo, profilé, seau (acier, alu, déchet) |
+
+- **Jeté entier, c'est une erreur** (une seule) : dans une benne, sa masse va à ses matières et la pureté chute ; à la décharge, tout est perdu.
+- **Casser** : un objet lancé par le joueur s'abîme quand il heurte quelque chose assez fort. Les dégâts s'ajoutent et se voient (fissuré, presque cassé), puis il éclate. Un choc trop faible ne fait rien. L'énergie est comptée par kilo, pour que lourds et légers suivent la même règle.
+- **Bloc de casse** : à l'est du quai 1. Les chocs y comptent triple : une bonne charge suffit presque toujours, à deux ou trois lancers près pour la machine à laver, trop lourde pour voler vite. Rien ne se construit dessus.
+- **Seul un lancer du joueur casse** : jamais une chute de véhicule, de tapis, ni le balai. Un objet qui tombe dans une benne n'y casse plus : il y est jeté entier.
+- **Récompense** : 3 XP, plus 3 pour une « casse nette » (du premier choc). La série attend pendant qu'on porte ou lance un objet mixte, et repart pour un temps complet après un choc utile. Défis : 5, 40 et 200 objets cassés.
+- **Machines et robots** : aimants et trieuses les laissent passer, ils finissent au bout de la ligne, donc en erreur si le joueur ne les a pas repris. Les robots n'y touchent pas.
+- **Fréquence** : 5 à 8 % des objets, jamais dans les deux premiers chargements d'une partie. La machine à laver contient 14 kg de cuivre : elle reste rare.
+
+Réglages dans `data/composites.ts`.
 
 ## 6. Élimination des déchets
 
@@ -347,6 +399,9 @@ Achat à la boutique (onglet « Ligne de tri »). **Les pièces achetées vont d
 | Mon robot (modules, défis, trouvailles) | C |
 | Scanner, une fois installé | V |
 | Garder une trouvaille | E |
+| Pesée suspecte, près du pont : facturer / laisser passer | E / G |
+| Carnet de bord (règles et astuces) | H |
+| Outils du mode dev | F2 |
 | Debug | F3 |
 | Pause, ou fermer le menu ouvert (ordinateur, boutique) | Échap |
 
@@ -362,7 +417,7 @@ Un réticule au centre de l'écran affiche le nom de l'objet visé, sa masse et 
 
 ### 9.1 Mon robot : expérience, modules, défis (touche C)
 
-- **Expérience** : chaque bon tri à la main rapporte (2 + 0,12 par kg), multiplié par la série (+10 % par tri, jusqu'à ×3), avec un bonus pour les lancers de plus de 5 m et +25 % depuis l'abri du préau. Le reste du travail compte aussi un peu (clients servis, ventes, journée réussie), pour qu'un centre automatisé fasse encore progresser le joueur.
+- **Expérience** : chaque bon tri à la main rapporte (1,5 + 0,08 par kg), multiplié par la série (+5 % par tri, jusqu'à ×2), avec un bonus pour les lancers de plus de 5 m et +25 % depuis l'abri du préau. Le reste du travail compte aussi un peu (clients servis, ventes, journée réussie), pour qu'un centre automatisé fasse encore progresser le joueur.
 - **Série** : deux bons tris à moins de 8 s d'écart s'enchaînent. Tous les 10, une prime en argent (2 à 10 €). Une erreur remet la série à zéro.
 - **Un niveau = un module à installer**, au choix parmi 9, sur 3 niveaux chacun :
 
@@ -381,12 +436,16 @@ Un réticule au centre de l'écran affiche le nom de l'objet visé, sa masse et 
 - **Pince grappe** : en gardant le clic gauche, passer le viseur sur un autre objet du même matériau l'ajoute à la prise. Tout part ensemble au lancer.
 - **Défis** : des cibles sur toute la partie (objets triés, plus longue série, plus long lancer, ventes, trouvailles…), payées une fois en expérience et en argent.
 
+### 9.2 Mode dev
+
+Bouton « Mode dev » de l'écran titre : une partie de test à part, avec sa propre sauvegarde. L'argent est infini et le centre ne ferme jamais. **F2** ouvre les outils : horloge (normale, ×4, arrêtée), météo, événement, fin de journée, client, client au poids suspect, tas, trouvaille, objets à casser, bennes pleines, site vidé, tout débloquer, machines, robots, ligne montée, niveau, modules, premiers pas, astuces, remise à zéro. Le panneau de debug (F3) reste disponible partout.
+
 ## 10. Direction artistique
 
 - **Style « cartoon réaliste », chaud et saturé** (depuis la refonte graphique) : formes simples mais détaillées, ombrage doux, textures peintes. *(En v0.1 : low-poly, couleurs unies, `flatShading`.)*
 - **Textures procédurales** : dessinées par le code au lancement (herbe, béton, brique, planches, tuiles, métal peint usé, terre, tôle ondulée…), avec relief. Toujours **aucun fichier externe**.
 - Rendu : ciel en dégradé, reflets du ciel sur les métaux, tons « filmiques », ombres nettes qui suivent le joueur, occlusion ambiante (coupée automatiquement si le PC est trop lent), étalonnage léger (saturation, vignette).
-- Véhicules : carrosseries aux profils arrondis avec passages de roue, vitrages, feux, rétroviseurs ; camions avec calandre chromée, gyrophares, réservoirs, pot d'échappement ; bras de levage et vérins du porte-benne.
+- Véhicules : carrosseries aux profils arrondis avec passages de roue, feux, rétroviseurs ; vraies vitres transparentes sur une cabine creuse (tableau de bord, volant, sièges), avec un conducteur en volume tiré au hasard (visage, coiffure, tenue) et parfois un passager ; camions avec calandre chromée, gyrophares, réservoirs, pot d'échappement ; bras de levage et vérins du porte-benne.
 - Objets : détails sans coût physique (lattes d'un radiateur, cercles d'un fût, rayons, flasques en bois d'une bobine) ; surfaces dédiées (tissu, plastique, bois, caoutchouc, carton).
 - Décor : clôture en planches, gazon, haies et arbres autour, collines au loin, lampadaires, coins encombrés (conteneur maritime, palettes, fûts, cuve), traces de pneus au sol.
 - Code couleur strict par matériau, partagé par les objets et les bennes (§ 5.1). Chaque benne est peinte de sa couleur, avec le nom du matériau sur ses flancs.
@@ -591,17 +650,19 @@ Chaque étape doit rester jouable et testable.
 - ~~Boutique du soir avec les premières améliorations (§ 8.4)~~ (livrée : tablette, bennes agrandies, benne supplémentaire, zone agrandie, diable, préau, emplacement P3 ; la publicité est devenue une extension)
 - [x] Contrats sur plusieurs jours (§ 4.4)
 - [x] Progression du robot joueur : expérience, modules, défis, note du jour, premiers pas (§ 3.5, 3.6, 9.1)
+- [x] Astuces au bon moment et carnet de bord (§ 3.5), mode dev (§ 9.2)
+- [x] Pesée à juger au pont-bascule (§ 4.6) et réputation du centre (§ 4.7)
 - [x] Trouvailles et vitrine (§ 5.5), événements du jour et météo (§ 3.6)
 - [x] Camion de collecte (§ 8.8)
 - Incinérateur, particules et filtres
 - Déchets toxiques et conteneur spécial ; bennes spéciales à acheter, dont une cuve à huile avec mini-physique de liquide (bidons à vider, § 6.3)
-- Objets composites et établi de démontage
+- [x] Objets mixtes à casser sur le bloc de casse (§ 5.6)
 - [x] Sons et retours visuels plus riches
 
 ### v0.3 — Gestion
 - [x] ~~Employés (trieur, cariste) avec salaires~~ remplacés par l'équipe de robots (§ 8.8)
 - ~~Séparateur à courants de Foucault~~ (remplacé par la trieuse optique réglable), broyeur, presse à balles
-- Réputation des vendeurs, outils d'inspection, négociation
+- ~~Réputation des vendeurs, outils d'inspection~~ (livrés sous une autre forme : pesée et réputation du centre), négociation
 - Événements (inspection, incendie de batterie, client pressé)
 
 ### v0.4+ — Automatisation et coop
@@ -613,4 +674,4 @@ Chaque étape doit rester jouable et testable.
 
 ## 13. Hors périmètre de la v0.1
 
-Machines, employés, incinérateur, toxiques, objets composites, négociation, réputation des vendeurs, coop, sons élaborés, assets 3D externes, menus d'options avancés.
+Machines, employés, incinérateur, toxiques, négociation, réputation des vendeurs, coop, sons élaborés, assets 3D externes, menus d'options avancés.

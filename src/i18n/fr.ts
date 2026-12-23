@@ -1,8 +1,10 @@
 import { frProgress } from './frProgress';
+import { frHelp } from './frHelp';
 
 /** All player-facing text (CLAUDE.md rule 7). */
 export const fr = {
   ...frProgress,
+  ...frHelp,
   gameTitle: 'Centre de recyclage',
   clickToPlay: 'Cliquer pour reprendre',
   paused: 'Pause',
@@ -21,7 +23,7 @@ export const fr = {
     ['Clic droit maintenu', 'Charger et lancer l\'objet porté'],
     ['Molette', 'Tourner l\'objet porté'],
     ['R', 'Sortir / ranger le grand balai (clic gauche maintenu : balai au sol, pour pousser)'],
-    ['E', 'Ordinateur du bureau / régler une trieuse optique ou un robot'],
+    ['E', 'Agir : ordinateur, machine, robot, pont-bascule'],
     ['F', 'Déplacer une benne, le préau ou une machine (en la regardant)'],
     ['1 – 7', 'Sortir une machine ou un robot de l\'inventaire pour le poser'],
     ['G', 'En posant une machine : l\'inverser'],
@@ -30,7 +32,7 @@ export const fr = {
     ['V', 'Scanner (une fois installé)'],
     ['Tab', 'Tablette (une fois achetée)'],
     ['M', 'Couper / remettre le son'],
-    ['F3', 'Debug'],
+    ['H', 'Carnet de bord : règles et astuces'],
     ['Échap', 'Pause / fermer le menu ouvert'],
   ] as [string, string][],
   materials: {
@@ -320,6 +322,7 @@ export const fr = {
       demolition: 'Gravats de démolition',
       cables: 'Câbles et électrique',
       shelter: 'Préau',
+      gantry: 'Portique de contrôle',
       pad: 'Emplacement de dépose P3',
       dock2: 'Quai n° 2',
       collect: 'Contrat de collecte',
@@ -335,6 +338,7 @@ export const fr = {
       dropoffs: 'Des porte-bennes déposent une benne pleine à vider avant l\'heure. +1 client par jour.',
       demolition: 'Des camions-bennes de chantier (500 à 1 200 kg) : poutrelles, profilés, bois. +1 client par jour.',
       cables: 'Des lots de câbles et de tuyaux riches en cuivre, et des livraisons de câbles à commander. +1 client par jour.',
+      gantry: 'Au pont-bascule, il juge les pesées suspectes à votre place : les menteurs paient, les honnêtes passent.',
       shelter: 'Un toit sur 4 poteaux au-dessus d\'une zone de tri (déplaçable avec F). Trier depuis son abri donne 25 % d\'expérience en plus.',
       pad: 'Un 3e porte-benne peut déposer sa benne en même temps.',
       dock2: 'Une deuxième zone de déchargement, à l\'est de la cour : deux véhicules déchargent en même temps. Livrée avec une benne tout-venant ; le plateau de réception s\'y pose aussi. Les bennes qui gênent sont déplacées. +3 clients par jour.',
@@ -352,6 +356,7 @@ export const fr = {
       demolition: '',
       cables: '',
       shelter: '',
+      gantry: 'les allers-retours au pont-bascule',
       pad: 'les porte-bennes qui attendent un emplacement',
       dock2: 'la file d\'attente au portail',
       collect: 'aller vendre chaque benne pleine',
@@ -612,6 +617,8 @@ export const fr = {
     progress: 'Robot joueur',
     progressStats: (level: number, xp: number, combo: number) => `niveau ${level} · ${Math.round(xp)} XP · série ${combo}`,
     line: 'Ligne de tri',
+    fixes: 'Correctifs',
+    fixStats: (pairs: number, spikes: number) => `${pairs} objets à séparer · ${spikes} sauts de souris`,
     lineStats: (pieces: number, carried: number, ejected: number, jams: number) => `${pieces} pièces · ${carried} sur les tapis · ${ejected} éjectés · ${jams} débourrages`,
     notYet: '(étape suivante)',
   },

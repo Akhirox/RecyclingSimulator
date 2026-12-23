@@ -2,6 +2,44 @@
 
 ## [Non publié] — v0.1 en cours
 
+### Objets mixtes et bloc de casse
+- **5 nouveaux objets** faits de plusieurs matières : machine à laver, vieux téléviseur, chaise de bureau, fenêtre vitrée, ventilateur. Trois variantes chacun, et trois états : entier, fissuré, presque cassé.
+- **À casser avant de trier** : lancés assez fort, ils éclatent en 2 ou 3 objets connus. Jetés entiers, c'est une erreur.
+- **Bloc de casse** près du quai 1 : les chocs y comptent triple.
+- **Retours** : bruits de verre, de tôle et de plastique, poussière, message, XP, bonus de « casse nette », défi « objets cassés », astuce.
+- **Mode dev (F2)** : bouton « Objets à casser ».
+- **Mesuré** (10 essais par cas, orientations au hasard) : à pleine charge sur le bloc, un seul lancer suffit pour quatre objets sur cinq ; la machine à laver en demande 1 à 4 à 3 m, 1 ou 2 à 5 m. À pleine charge au sol : 1 à 7 lancers, et la machine à laver n'y casse pas. Sans charge : presque jamais, et seulement après plusieurs lancers.
+- **Mesuré** : 200 chargements vidés (1 600 objets mixtes), aucun cassé.
+
+### Décisions (objets mixtes)
+- La machine à laver pèse 26 kg et non 32 : c'est la masse de ses morceaux.
+- Le téléviseur et le ventilateur ne donnent pas de cuivre : à 6 €/kg, ils faisaient arriver la première ligne et le quai 2 trop tôt. Les tables de cuivre en vrac baissent un peu en échange de la machine à laver.
+- Le bloc est dans la marge déjà interdite du quai 1 : aucune sauvegarde n'est gênée.
+- Les dégâts ne sont pas sauvegardés.
+- Dans le modèle économique, les revenus de fin de partie baissent de 10 à 20 % : le joueur passe du temps à casser, et la ligne perd les objets mixtes qu'il n'a pas repris.
+
+### Pesée, réputation, astuces, mode dev et corrections
+- **Pont-bascule** : la balance n'était qu'un décor. Elle pèse maintenant chaque véhicule. Certains clients pèsent plus que déclaré, donnent une excuse, et le joueur juge : facturer (E) ou laisser passer (G). Portique de contrôle à acheter pour l'automatiser.
+- **Réputation du centre** en étoiles : elle joue sur les droits d'entrée et le nombre de clients.
+- **Astuces** : 16 cartes affichées une fois, au bon moment, et un carnet de bord (H) pour tout relire.
+- **Mode dev** sur l'écran titre : argent infini, outils de test (F2), sauvegarde séparée.
+- **Expérience** : bien plus lente. Dans le modèle : niveau 5 vers le jour 5 ou 6, niveau 10 vers le jour 29 (avant : 5 à 7 dès le premier jour). Une ancienne sauvegarde garde son niveau.
+- **Corrigé** : bandeau de niveau coupé ; objets encastrés l'un dans l'autre, qui se séparent maintenant seuls ; sauts de caméra dus aux pics de la souris, filtrés (compteur dans F3).
+- **Sons** : pas du robot, bips de recul, chocs et robots adoucis et moins fréquents.
+- **Interface** : le cadre de niveau ne recouvre plus les jauges quand il y a deux quais.
+
+### Décisions (pesée et réputation)
+- L'excuse d'un menteur ne tient jamais debout et celle d'un honnête toujours : le joueur peut avoir raison à chaque fois.
+- Un client sans réponse repart seul : la pesée ne doit pas bloquer la file.
+- La réputation revient lentement vers 50, pour qu'un mauvais jour se rattrape.
+- La bande de réputation est étroite (±10 % sur les entrées) pour ne pas dérégler l'économie mesurée.
+
+### Cabines et conducteurs des véhicules
+- **Conducteurs** : de vrais personnages en volume, assis au volant, à la place des silhouettes plates collées au pare-brise. Visage, coiffure, casquette, lunettes, barbe et tenue tirés au hasard ; parfois un passager.
+- **Vitres transparentes** avec reflet du ciel, sur une cabine creuse : tableau de bord, volant, sièges.
+- **Phares** ronds avec réflecteur et verre bombé, sur les voitures, fourgons et camions.
+- **Fluidité** : les formes sont préparées au chargement ; l'arrivée d'un client ne les recalcule plus.
+
 ### Second quai et équipe de robots
 - **Quai n° 2** : deuxième zone de déchargement, deux véhicules à la fois, une jauge par quai, le plateau de réception s'y pose. Livré avec une **benne tout-venant**, évacuée contre paiement.
 - **Onglet « Équipe »** (ordinateur) : noms, niveaux, améliorations, postes, priorités et cadence des robots.

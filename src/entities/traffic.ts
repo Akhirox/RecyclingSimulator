@@ -43,6 +43,8 @@ interface Vehicle {
   dumpTimer: number;
   /** Times in a row the next item found no free place. */
   dumpTries: number;
+  /** Share of its speed left: brought down to stop on the weighbridge, then back up. */
+  flow: number;
   /** Called once the load is fully dumped (the vehicle then leaves). */
   onDone: (() => void) | null;
   /** Unloading dock it dumps on. */
@@ -82,9 +84,9 @@ export class Traffic {
   constructor(private readonly scene: THREE.Scene, private readonly items: ItemManager) {}
 
   /** A new client shows up at the far end of the road and joins the queue. */
-  arrive(id: string, kind: VehicleKind): void {
+  arrive(id: string, kind: VehicleKind, aboard?: number): void {
     const t = WORLD.traffic;
-    const model = buildVehicle(kind);
+    const model = buildVehicle(kind, aboard === undefined ? 'any' : aboard > 1 ? 'two' : 'alone');
     // Behind the last one, if several come at once.
     const last = this.queue.length > 0 ? this.vehicles.get(this.queue[this.queue.length - 1])!.model.root.position.x : -Infinity;
     model.root.position.set(Math.max(t.spawnX, last + t.queueSpacing), 0, t.inLaneZ);
@@ -94,8 +96,37 @@ export class Traffic {
     this.queue.push(id);
   }
 
+  /** Vehicles that must stop on the weighbridge for now (GDD § 4.6). */
+  mustStop: (id: string) => boolean = () => false;
+
+  /** How far (m) the vehicle still is from the middle of the bridge, or null when not on its way to it. */
+  private toBridge(v: Vehicle): number | null {
+    const p = v.model.root.position;
+    if (v.state !== 'entering' || Math.abs(p.z - WORLD.road.z) > 1.2) return null;
+    const d = p.x - WORLD.weighbridge.x;
+    return d > -0.3 ? d : null;
+  }
+
+  private bridgeFlow(v: Vehicle, dt: number): number {
+    const d = this.mustStop(v.id) ? this.toBridge(v) : null;
+    if (d === null) v.flow = Math.min(1, v.flow + dt * 1.2);
+    else if (d < 0.15) v.flow = 0;
+    else v.flow = Math.min(v.flow, Math.max(0.08, d / 8));
+    return v.flow;
+  }
+
+  /** The vehicle on the bridge's deck (`stopped`: held there), or null. */
+  onBridge(): { id: string; stopped: boolean } | null {
+    for (const v of this.vehicles.values()) {
+      const p = v.model.root.position;
+      if (Math.abs(p.z - WORLD.road.z) > 1.2 || Math.abs(p.x - WORLD.weighbridge.x) > WORLD.weighbridge.length / 2) continue;
+      return { id: v.id, stopped: v.state === 'entering' && v.flow === 0 };
+    }
+    return null;
+  }
+
   private vehicle(id: string, kind: VehicleKind, model: VehicleModel, state: VState): Vehicle {
-    return { id, n: ++this.seq, kind, model, state, path: null, items: [], t: 0, dumpTimer: 0, dumpTries: 0, onDone: null, dock: 0, dyn: null };
+    return { id, n: ++this.seq, kind, model, state, path: null, items: [], t: 0, dumpTimer: 0, dumpTries: 0, flow: 1, onDone: null, dock: 0, dyn: null };
   }
 
   /** Whether the road is clear from the queue to unloading dock `dock`, or to pad `pad` if `dock` is null. */
@@ -330,7 +361,7 @@ export class Traffic {
       v.t += dt;
       switch (v.state) {
         case 'entering':
-          v.path!.update(dt, v.model.root);
+          v.path!.update(dt * this.bridgeFlow(v, dt), v.model.root);
           if (v.path!.done) {
             if (v.onCollect) this.setState(v, 'collecting');
             else if (v.pickup) this.setState(v, 'waitingPad');

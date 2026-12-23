@@ -8,6 +8,7 @@ import { machinesDailyCost } from './machines';
 import { dayEvent, drawTomorrow, refreshBoost } from './dayEvents';
 import { closeContracts, drawContracts, type ContractOutcome } from './contracts';
 import { addXp, bumpStat, dayGrade, gradeXp, raiseStat } from './progress';
+import { closeReputation } from './reputation';
 import { XP, type Grade } from '../data/progress';
 import type { DayMood } from '../state/gameState';
 
@@ -103,6 +104,9 @@ export interface DayReport {
   bonuses: number;
   contracts: ContractOutcome[];
   inspection: { ok: boolean; bonus: number } | null;
+  /** Reputation after the day, and what the evening changed. */
+  reputation: number;
+  reputationChange: number;
   tomorrow: DayMood;
   gameOver: GameState['gameOver'];
 }
@@ -129,6 +133,10 @@ export function closeDay(state: GameState, leftoverKg = 0): DayReport {
   raiseStat(state, 'bestStreak', state.streak);
   addXp(state, gradeXp(grade));
   const contracts = closeContracts(state, cleared);
+  const reputationChange = closeReputation(state, {
+    cleared, gradeS: grade === 'S', leftoverKg,
+    turnedAway: state.requests.filter((r) => r.kind !== 'order').length - ledger.clients.served,
+  });
   const visit = dayEvent(state)?.inspection;
   let inspection: DayReport['inspection'] = null;
   if (visit) {
@@ -178,7 +186,7 @@ export function closeDay(state: GameState, leftoverKg = 0): DayReport {
     recyclingToday: { ...state.ledger.recycling },
     recyclingTotal: { ...state.recycling },
     grade, xp: ledger.xp, bestCombo: ledger.combo, finds: ledger.finds, handSorted: ledger.handSorted, bonuses: ledger.bonuses,
-    contracts, inspection, tomorrow: { ...state.tomorrow },
+    contracts, inspection, reputation: state.reputation, reputationChange, tomorrow: { ...state.tomorrow },
     gameOver,
   };
 }

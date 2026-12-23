@@ -245,6 +245,11 @@ export class Soundscape {
     this.scrape?.level(playing && broom.pressed ? Math.min(0.9, speed / 3.5) : 0, 0.06);
   }
 
+  /** Weighbridge: a client is asked about their weight; a right or wrong answer. */
+  weighbridge(k: 'ask' | 'right' | 'wrong'): void {
+    this.v.weighbridge(k);
+  }
+
   private machines(world: number): void {
     const { state, conveyors } = this.d;
     const line = state.machines.filter((m) => isLinePiece(m.kind));

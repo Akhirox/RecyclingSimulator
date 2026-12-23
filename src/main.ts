@@ -6,6 +6,11 @@ import { GameLoop } from './core/loop';
 import { CommandBus, LOCAL_PLAYER_ID } from './core/commands';
 import { EventBus, type GameEvents } from './core/events';
 import { Session } from './core/session';
+import { DevTools } from './core/devTools';
+import { WeighbridgeDisplay } from './entities/weighbridge';
+import { WEIGHING } from './data/weighing';
+import { askedRequest } from './systems/weighing';
+import { takeTip } from './systems/tips';
 import { FpsController } from './player/fpsController';
 import { CarrySystem } from './player/carry';
 import { buildYard } from './entities/yard';
@@ -149,6 +154,17 @@ async function bootstrap(): Promise<void> {
   const screens = new Screens(uiRoot);
 
   let progress: Progression | null = null;
+  const syncWorld = () => {
+    binField.syncFromState(state);
+    containers.resync();
+    shelter.syncFromState(state);
+    billboard.sync(state);
+    setShelterRoof(state.shelter);
+    docks.sync(state);
+    drops.syncPads(state);
+    syncMachines();
+    progress?.sync();
+  };
   const session = new Session(state, {
     items, containers, traffic, bins: binField, drops, isHeld: carry.isHeld, zoneKg, wasteKg,
     robotLive: (id) => {
@@ -157,20 +173,20 @@ async function bootstrap(): Promise<void> {
     },
     screens, hudBar, commands, play,
     dropHeld: () => commands.dispatch({ type: 'release', playerId: LOCAL_PLAYER_ID }),
-    syncWorld: () => {
-      binField.syncFromState(state);
-      containers.resync();
-      shelter.syncFromState(state);
-      billboard.sync(state);
-      setShelterRoof(state.shelter);
-      docks.sync(state);
-      drops.syncPads(state);
-      syncMachines();
-      progress?.sync();
-    },
+    syncWorld: () => syncWorld(),
     onSale: (rec) => progress?.onSale(rec),
     onBegin: () => progress?.begin(),
     onClientServed: () => progress?.onClientServed(),
+    onWeighing: (r, auto) => {
+      if (r === 'asked') {
+        if (state.upgrades.gantry === 0) { hudBar.toast(fr.weighing.toast); sound?.weighbridge('ask'); }
+        return;
+      }
+      const text = fr.weighing.results[r.kind](fr.eur0(r.eur));
+      hudBar.toast(auto && r.kind !== 'left' ? fr.weighing.auto(text) : text);
+      if (Math.abs(r.rep) >= 1) hudBar.toast(fr.reputation.toast(r.rep));
+      if (!auto) sound?.weighbridge(r.right ? 'right' : 'wrong');
+    },
     installSkill: (skill) => commands.dispatch({ type: 'installSkill', playerId: LOCAL_PLAYER_ID, skill }),
     acceptContract: (contractId) => commands.dispatch({ type: 'acceptContract', playerId: LOCAL_PLAYER_ID, contractId }),
   });
@@ -179,6 +195,13 @@ async function bootstrap(): Promise<void> {
   renderer.aoHidden.push(...dust.objects);
   events.on('containerFull', (e) => popups.spawn(e.position, e.containerId === LANDFILL_ID ? fr.toast.landfillFull : fr.toast.binFull, 'bad'));
 
+  const dev = new DevTools({
+    state, session, items, player, screens,
+    dropHeld: () => commands.dispatch({ type: 'release', playerId: LOCAL_PLAYER_ID }),
+    syncWorld, resume: play,
+  });
+  const bridge = new WeighbridgeDisplay(renderer.scene);
+  const nearBridge = () => Math.hypot(player.position.x - WORLD.weighbridge.x, player.position.z - WORLD.road.z) < WEIGHING.reachM;
   const debug = new DebugPanel(uiRoot, {
     toggleAo: () => { renderer.aoEnabled = !renderer.aoEnabled; },
     addMoney: () => { state.money += 1000; },
@@ -355,13 +378,24 @@ async function bootstrap(): Promise<void> {
       else if (isPlaying && state.phase === 'work' && !layout.isActive && state.upgrades.tablet > 0 && input.wasPressed('Tab')) session.openOffice();
       if (isPlaying && state.phase === 'work' && !layout.isActive) {
         if (input.wasPressed('KeyC')) session.openRobot();
-        if (input.wasPressed('KeyE') && !canUseOffice && progress?.findInHand) commands.dispatch({ type: 'keepFind', playerId: LOCAL_PLAYER_ID });
+        if (input.wasPressed('KeyH')) screens.showLogbook(state, () => { screens.hide(); play(); });
+        if (input.wasPressed('F2')) dev.open();
+        if (input.wasPressed('KeyE') && !canUseOffice && !(askedRequest(state) && nearBridge()) && progress?.findInHand) commands.dispatch({ type: 'keepFind', playerId: LOCAL_PLAYER_ID });
         if (input.wasPressed('KeyV')) {
           const r = playerPerks(state).scannerM;
           if (r <= 0) hudBar.toast(fr.sort.noScanner);
           else if (marks.scan(player.position, r)) sound?.scan();
           else hudBar.toast(fr.sort.scanWait);
         }
+      }
+      // Weighbridge (GDD § 4.6): what stands on it, and the player's answer.
+      const on = traffic.onBridge(), weighed = on ? state.requests.find((r) => r.id === on.id) : undefined;
+      const odd = weighed?.weighing;
+      bridge.update(frameDt, weighed ? weighed.nominalKg + (odd?.excessKg ?? 0) : 0, odd && weighed ? weighed.nominalKg : null);
+      const canAnswer = isPlaying && !layout.isActive && !!askedRequest(state) && nearBridge();
+      if (canAnswer && !canUseOffice) {
+        if (input.wasPressed('KeyE')) commands.dispatch({ type: 'answerWeighing', playerId: LOCAL_PLAYER_ID, bill: true });
+        else if (input.wasPressed('KeyG')) commands.dispatch({ type: 'answerWeighing', playerId: LOCAL_PLAYER_ID, bill: false });
       }
       marks.frameUpdate(isPlaying ? frameDt : 0, isPlaying ? progress?.tutorialTarget() ?? null : null);
       pc.update(state, frameDt);
@@ -388,6 +422,10 @@ async function bootstrap(): Promise<void> {
       hudBar.setVisible(state.phase === 'work' && !screens.isOpen);
       hudBar.update(state, zoneKg(), wasteKg());
       hudBar.updateProgress(state, run.current, run.comboLeft);
+      hudBar.updateHelp(state, isPlaying ? frameDt : 0, nearBridge(), () => (isPlaying ? takeTip(state, {
+        heldKg: carry.heldItem?.def.massKg ?? 0, findNear: !!progress?.findInHand,
+        compositeNear: !!(carry.heldItem ?? carry.aimed)?.def.composite, items: items.count, wasteKg: wasteKg(), zoneKg: zoneKg(),
+      }) : null));
       const mm = layout.movingMachine;
       hudBar.updateHotbar(state, mm?.isNew ? mm.kind : null);
       reticle.updateGauge(isPlaying ? carry.throwChargeLevel : null);
@@ -409,6 +447,7 @@ async function bootstrap(): Promise<void> {
         position: player.position,
         grounded: player.grounded,
         progress: fr.debug.progressStats(levelInfo(state.player.xp).level, state.player.xp, run.current),
+        fixes: fr.debug.fixStats(untangler.active, input.mouse.dropped),
         line: fr.debug.lineStats(conveyors.pieceCount, conveyors.stats.carried, conveyors.stats.ejected, conveyors.stats.jams),
       });
       input.endFrame();
@@ -420,7 +459,7 @@ async function bootstrap(): Promise<void> {
 
   if (import.meta.env.DEV) {
     (window as unknown as { __game: unknown }).__game = {
-      state, physics, player, input, renderer, items, carry, broom, hands, machineField, conveyors, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, shelter, billboard, sound, dust, hudBar, robots, progress, run, marks, showcase, untangler, breakage,
+      state, physics, player, input, renderer, items, carry, broom, hands, machineField, conveyors, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, shelter, billboard, sound, dust, hudBar, robots, progress, run, marks, showcase, untangler, breakage, dev,
     };
   }
 }
