@@ -28,6 +28,7 @@ export class BinField {
   /** The yard's ground, with a pit under each bin. */
   private readonly ground: YardGround;
   private batching = false;
+  private readonly models = new Map<MaterialId, THREE.Object3D>();
 
   constructor(private readonly scene: THREE.Scene, private readonly physics: PhysicsWorld, private readonly state: GameState) {
     this.ground = new YardGround(scene, physics);
@@ -155,9 +156,17 @@ export class BinField {
     this.rebuildGround();
   }
 
+  /** A bin's model alone, for the placing ghost. Kept: do not change it. */
+  model(material: MaterialId): THREE.Object3D {
+    let m = this.models.get(material);
+    if (!m) this.models.set(material, (m = binSculpt(material, 0.06, BIN_FINISH[this.finish]).mesh()));
+    return m;
+  }
+
   /** Paint finish of all the bins (GDD § 8.9). */
   setFinish(id: string): void {
     this.finish = id;
+    this.models.clear();
     for (const v of this.views) {
       const old = v.group.getObjectByName('skip') as THREE.Mesh;
       const { bin, kerb } = old.userData as { bin: BinState; kerb: number };

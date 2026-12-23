@@ -5,13 +5,13 @@ import { addWasteSkip, dockCount } from './docks';
 import { emptyMass } from '../state/gameState';
 import { binCapacityKg } from './shop';
 import { machineFootprints, machineFrame, machinePorts, receiverPose, toWorld } from './machines';
-import { binFootprint } from './layout';
+import { binFootprint, canPlaceBin, findFreeSpot } from './layout';
 import { clearDecor } from './decor';
 
 /**
  * Debug (F3): a complete sorting line, free, replacing the machines in place. The receiving floor covers the
- * unloading zone; the line runs north past the magnet and two optical sorters (aluminium, copper), each with its bin
- * under its chute on the east side, turns west along the back fence, comes back south and ends over the landfill's
+ * unloading zone; the line runs north past the crusher, the magnet and two optical sorters (aluminium, copper), each with its bin
+ * under its chute (the aluminium one on the west side), turns west along the back fence, comes back south and ends over the landfill's
  * opening.
  */
 
@@ -26,19 +26,15 @@ interface Step {
 
 /** Rotations: 1 = north (−Z), 2 = west, 3 = south. Corners turn right, or left when mirrored. */
 const STEPS: Step[] = [
+  { kind: 'crusher', rot: 1, mirror: true },
   { kind: 'magnet', rot: 1, bin: 'steel' },
-  { kind: 'belt', rot: 1 },
-  { kind: 'sorter', rot: 1, target: 'aluminium', bin: 'aluminium' },
-  { kind: 'belt', rot: 1 },
+  { kind: 'sorter', rot: 1, mirror: true, target: 'aluminium', bin: 'aluminium' },
   { kind: 'sorter', rot: 1, target: 'copper', bin: 'copper' },
   { kind: 'corner', rot: 1, mirror: true },
-  { kind: 'belt', rot: 2 },
-  { kind: 'belt', rot: 2 },
+  { kind: 'longBelt', rot: 2 },
   { kind: 'corner', rot: 2, mirror: true },
-  { kind: 'belt', rot: 3 },
-  { kind: 'belt', rot: 3 },
-  { kind: 'belt', rot: 3 },
-  { kind: 'belt', rot: 3 },
+  { kind: 'longBelt', rot: 3 },
+  { kind: 'longBelt', rot: 3 },
   { kind: 'belt', rot: 3 },
   { kind: 'corner', rot: 3 },
   { kind: 'belt', rot: 2 },
@@ -76,6 +72,12 @@ export function buildDemoLine(state: GameState): void {
   }
   state.machines = [...line1, ...line2];
   state.machineSeq = Math.max(state.machineSeq, state.machines.length);
+  // Other bins in the way go to the nearest free spot; the lines' own stay (the first of each material, and the second line's).
+  for (const b of state.bins) {
+    if (b.id.startsWith('demo-bin-') || state.bins.find((x) => x.accepts === b.accepts) === b || canPlaceBin(state, b.id, b.x, b.z, b.rot)) continue;
+    const at = findFreeSpot((x, z) => canPlaceBin(state, b.id, x, z, b.rot), b);
+    if (at) Object.assign(b, at);
+  }
   clearDecor(state, [...machineFootprints(state, undefined, true), ...state.bins.map((b) => binFootprint(b.x, b.z, b.rot))]);
 }
 

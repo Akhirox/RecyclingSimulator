@@ -11,7 +11,8 @@ import { acceptContract, countSale, payContracts } from '../../src/systems/contr
 import { collectFind, damagedFind, isFind, maybeHideFind } from '../../src/systems/finds';
 import { XP, SKILLS } from '../../src/data/progress';
 import { ITEMS, type ItemId } from '../../src/data/items';
-import { MACHINES, type MachineKind } from '../../src/data/machines';
+import { LINE_TIERS, MACHINES, type MachineKind } from '../../src/data/machines';
+import { nextTierPrice } from '../../src/systems/line';
 import { DAY } from '../../src/data/economy';
 import { ROBOT } from '../../src/data/robots';
 import type { RobotUpgradeId } from '../../src/data/team';
@@ -70,9 +71,8 @@ const GEAR = {
 /** Share of the rare finds the player notices before they reach a container. */
 const FINDS_SEEN = 0.8;
 
-/** Sorting line, as measured in the browser (demo line, items dumped on the receiving floor). */
+/** Sorting line, as measured in the browser (demo line, items dumped on the receiving floor). Its pace: LINE_TIERS. */
 const LINE_MODEL = {
-  itemsPerMin: 16,
   errorRate: 0.01,
   /** Real minutes the line works in a day (from the first arrival to closing). */
   minutesPerDay: 12.5,
@@ -188,7 +188,7 @@ export interface SimOptions {
   phase4?: Phase4[];
 }
 
-export type Phase4 = 'crew' | 'dock2' | 'collect';
+export type Phase4 = 'crew' | 'dock2' | 'collect' | 'crusher' | 'speed';
 
 export function simulate(o: SimOptions): SimResult {
   const p = o.profile;
@@ -200,8 +200,11 @@ export function simulate(o: SimOptions): SimResult {
   const firstBuy: Record<string, number> = {};
   let line: LineLevel = 'none';
   let robots = 0;
-  const phase4 = o.phase4 ?? ['crew', 'dock2', 'collect'];
+  const phase4 = o.phase4 ?? ['crew', 'dock2', 'collect', 'crusher', 'speed'];
   let line2 = false;
+  /** Speed tier of the whole installation, and the crusher in front of its first line. */
+  let tier = 1;
+  let crusher = false;
   let wasteTurn = false;
   const robotUnits = () => state.team.robots;
   let carry: ItemId[] = [];
@@ -237,8 +240,9 @@ export function simulate(o: SimOptions): SimResult {
     };
     const value = (id: ItemId): number => (ITEMS[id].composite ? ITEMS[id].composite.pieces.reduce((a, x) => a + value(x), 0) : ITEMS[id].material === 'waste' ? 0 : ITEMS[id].massKg * MATERIAL_VALUE[ITEMS[id].material]);
     const lineTakesAll = line !== 'none';
+    const linePace = (line2 ? 2 : 1) * LINE_TIERS[tier - 1].itemsPerMin;
     /** With the magnet line only, aluminium and copper ride to the landfill unless the player picks them first. */
-    const lineSorts = (id: ItemId) => !ITEMS[id].composite && (line === 'full' || (line === 'magnet' && ITEMS[id].material !== 'aluminium' && ITEMS[id].material !== 'copper'));
+    const lineSorts = (id: ItemId) => (crusher || !ITEMS[id].composite) && (line === 'full' || (line === 'magnet' && ITEMS[id].material !== 'aluminium' && ITEMS[id].material !== 'copper'));
 
     /** The player's own time for an item next to the line: once a composite is broken, the line sorts its pieces. */
     const playerCost = (id: ItemId): number => (ITEMS[id].composite ? breakCost + ITEMS[id].composite.pieces.reduce((a, x) => a + (lineSorts(x) ? 0 : handCost(x)), 0) : handCost(id));
@@ -290,11 +294,11 @@ export function simulate(o: SimOptions): SimResult {
       }
       // The line takes the floor in arrival order.
       if (lineTakesAll) {
-        lineAcc += ((line2 ? 2 : 1) * LINE_MODEL.itemsPerMin) / 60;
+        lineAcc += linePace / 60;
         while (lineAcc >= 1 && zone.length > 0) {
           lineAcc--;
           const id = zone.shift()!;
-          if (lineSorts(id)) put(id, LINE_MODEL.errorRate);
+          if (lineSorts(id)) for (const x of ITEMS[id].composite?.pieces ?? [id]) put(x, LINE_MODEL.errorRate);
           else {
             if (ITEMS[id].composite) depositMixed(state, LANDFILL_ID, compositeSplit(ITEMS[id]));
             else deposit(state, LANDFILL_ID, ITEMS[id].material, ITEMS[id].massKg);
@@ -334,7 +338,7 @@ export function simulate(o: SimOptions): SimResult {
           // The robots sort the rest: the player breaks what they leave, before it fills the zone.
           pick = { from: zone, i: zone.findIndex((id) => ITEMS[id].composite) };
         } else if (pads.length > 0) pick = { from: pads[0].items, i: 0 };
-        else if (zone.length > (lineTakesAll ? LINE_MODEL.itemsPerMin * (line2 ? 2 : 1) : 0)) {
+        else if (zone.length > (lineTakesAll ? linePace : 0)) {
           // Without a line, or when the floor holds more than a minute of the line's work: sort by hand too.
           let bi = 0;
           zone.forEach((id, i) => { if (value(id) / handCost(id) > value(zone[bi]) / handCost(zone[bi])) bi = i; });
@@ -436,8 +440,26 @@ export function simulate(o: SimOptions): SimResult {
       if (state.upgrades.dock2 > 0 && line === 'full' && !line2 && !report.cleared) {
         spend('line2', cost2, () => {
           state.money -= cost2;
-          state.machines.push(...LINE_2.map((kind, i): MachineState => ({ id: `sim2-${i}`, kind, x: 0, z: 0, rot: 0, mirror: false })));
+          state.machines.push(...LINE_2.map((kind, i): MachineState => ({ id: `sim2-${i}`, kind, x: 0, z: 0, rot: 0, mirror: false, tier })));
           return (line2 = true);
+        });
+      }
+      if (phase4.includes('crusher') && line === 'full' && !crusher) {
+        spend('crusher', MACHINES.crusher.price, () => {
+          state.money -= MACHINES.crusher.price;
+          state.machines.push({ id: 'sim-crusher', kind: 'crusher', x: 0, z: 0, rot: 0, mirror: false, tier });
+          return (crusher = true);
+        });
+      }
+      // Faster lines when the day was too much for them.
+      if (phase4.includes('speed') && line === 'full' && !report.cleared && tier < LINE_TIERS.length) {
+        const pieces = [...state.machines];
+        const price = pieces.reduce((a, m) => a + nextTierPrice(m.kind, tier)!, 0);
+        spend(`line:mk${tier + 1}`, price, () => {
+          state.money -= price;
+          tier++;
+          for (const m of pieces) m.tier = tier;
+          return true;
         });
       }
       if (phase4.includes('collect') && state.upgrades.dock2 > 0 && state.upgrades.collect === 0) buy('collect');

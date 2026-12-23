@@ -40,6 +40,9 @@ import { openDocks } from './systems/docks';
 import { levelOf, nextJob } from './systems/team';
 import { ConveyorSystem } from './entities/conveyors';
 import { MACHINES } from './data/machines';
+import { CrusherSystem } from './entities/crushers';
+import { crusherKg } from './systems/crusher';
+import { linePrompt } from './ui/linePrompt';
 import type { RobotJob } from './data/robots';
 import { buildDemoLine } from './systems/demoLine';
 import { dropPile } from './entities/spawn';
@@ -97,12 +100,19 @@ async function bootstrap(): Promise<void> {
   renderer.aoHidden.push(...decorField.aoHidden, ...landmarks.aoHidden);
   const machineField = new MachineField(renderer.scene, physics);
   const conveyors = new ConveyorSystem(items, carry.isHeld);
+  const dust = new Dust(renderer.scene);
+  const debris = new Debris(renderer.scene);
+  renderer.aoHidden.push(...debris.objects);
+  const crushers = new CrusherSystem({
+    scene: renderer.scene, items, conveyors, debris, isHeld: (it) => carry.isHeld(it) || robots.isCarried(it.id), dust: (p, k) => dust.spawn(p, k), onTaken: (id) => conveyors.onTaken?.(id),
+  });
   const robots = new RobotSystem(renderer.scene, physics, items, state, new RobotGarage(renderer.scene, physics), carry.isHeld,
     () => player.position, (p) => hudBarRef?.toast(fr.team.levelUp(p.name, levelOf(p))));
   /** Rebuilds the machines that changed; items where a piece now stands are lifted onto it. */
   const syncMachines = () => {
     const changed = machineField.syncFromState(state);
     conveyors.setMachines(state);
+    crushers.sync(state);
     robots.sync();
     for (const m of changed) conveyors.clearFootprint(m);
   };
@@ -111,6 +121,11 @@ async function bootstrap(): Promise<void> {
     syncMachines();
     if (toast) hudBarRef?.toast(toast);
   });
+  // A crusher put away: what it held lies where it stood.
+  layout.onSpill = (ids, m) => {
+    dropPile(items, ids, { x: m.x, z: m.z, w: 3, d: 3 });
+    hudBarRef?.toast(fr.line.spilled(ids.length));
+  };
   const traffic = new Traffic(renderer.scene, items);
   const drops = new DropContainers(renderer.scene, physics, items);
   drops.syncPads(state);
@@ -127,7 +142,7 @@ async function bootstrap(): Promise<void> {
   };
   // All the waste still on the site (the day's goal): every item still in the world is unsorted.
   const wasteKg = () => {
-    let kg = 0;
+    let kg = crusherKg(state);
     // A rare find left on the ground is not waste: it does not fail the day.
     for (const it of items.all()) if (!it.def.find) kg += it.def.massKg;
     return kg;
@@ -204,7 +219,6 @@ async function bootstrap(): Promise<void> {
 
   const decorTool = new DecorTool(renderer.scene, physics, input, player, decorField, state, commands, (t) => hudBar.toast(t));
 
-  const dust = new Dust(renderer.scene);
   renderer.aoHidden.push(...dust.objects);
   events.on('containerFull', (e) => popups.spawn(e.position, e.containerId === LANDFILL_ID ? fr.toast.landfillFull : fr.toast.binFull, 'bad'));
 
@@ -261,11 +275,7 @@ async function bootstrap(): Promise<void> {
   };
   const aimedPrompt = (): string => {
     const m = layout.aimedMachine;
-    if (m) {
-      if (m.kind === 'sorter') return fr.machines.pickSorter(fr.materials[m.target ?? 'aluminium']);
-      if (m.kind === 'receiver') return fr.machines.pickReceiver(!!m.overflow);
-      return fr.machines.pick(fr.machines.names[m.kind]);
-    }
+    if (m) return linePrompt(m, conveyors.status(m.id), conveyors.chuteFull(m.id), conveyors.traffic(m.id));
     return fr.layout.pick;
   };
 
@@ -331,7 +341,7 @@ async function bootstrap(): Promise<void> {
   /** The day goes on (also behind a window, or while the pointer comes back). */
   const running = () => state.phase === 'work' && !paused && !screens.stopsGame;
   sound = new Soundscape({
-    state, items, carry, player, broom, conveyors, traffic, robots, commands, camera: renderer.camera,
+    state, items, carry, player, broom, conveyors, crushers, traffic, robots, commands, camera: renderer.camera,
     onHeavyImpact: (p, k) => dust.spawn(p, k),
   });
   const run = new HandRun();
@@ -349,8 +359,6 @@ async function bootstrap(): Promise<void> {
       popups.spawn(e.position, (e.clean ? fr.composite.clean : fr.composite.broken)(String(Math.round(xp)), fr.eur0(eur)), 'good', true);
     },
   });
-  const debris = new Debris(renderer.scene);
-  renderer.aoHidden.push(...debris.objects);
   const hammer = new Sledgehammer({
     physics, player, input, items, breakage, debris, state,
     onSwing: (k) => sound?.hammerSwing(k),
@@ -397,6 +405,7 @@ async function bootstrap(): Promise<void> {
       carry.fixedUpdate(dt);
       broom.fixedUpdate(dt);
       conveyors.fixedUpdate(dt);
+      crushers.fixedUpdate(dt);
       robots.fixedUpdate(dt);
       untangler.fixedUpdate(dt);
       breakage.beforeStep();
@@ -442,9 +451,12 @@ async function bootstrap(): Promise<void> {
       broom.frameUpdate(renderer.camera, frameDt);
       hammer.frameUpdate(renderer.camera, isRunning ? frameDt : 0, isPlaying);
       if (isRunning) {
-        const recs = state.machines.filter((m) => m.kind === 'receiver');
-        machineField.frameUpdate(frameDt, recs.length === 0 || recs.some((r) => conveyors.floorRunning(r.id)), recs.some((r) => r.overflow));
+        machineField.frameUpdate(frameDt, (id) => {
+          const floor = conveyors.floorMoving(id);
+          return { status: conveyors.status(id), moving: conveyors.moving(id), floor, busy: crushers.busy(id) };
+        });
       }
+      crushers.frameUpdate(isRunning ? frameDt : 0);
       robots.frameUpdate(isRunning ? frameDt : 0);
       hands.update({
         held: carry.heldItem,
@@ -542,7 +554,7 @@ async function bootstrap(): Promise<void> {
 
   if (import.meta.env.DEV) {
     (window as unknown as { __game: unknown }).__game = {
-      state, physics, player, input, renderer, items, carry, broom, hammer, debris, hands, machineField, conveyors, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, billboard, sound, dust, hudBar, robots, progress, run, marks, showcase, untangler, breakage, dev, desk, loop, decorField, landmarks, decorTool, decorDesk,
+      state, physics, player, input, renderer, items, carry, broom, hammer, debris, hands, machineField, conveyors, crushers, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, billboard, sound, dust, hudBar, robots, progress, run, marks, showcase, untangler, breakage, dev, desk, loop, decorField, landmarks, decorTool, decorDesk,
     };
   }
 }

@@ -64,11 +64,13 @@ Le joueur organise son espace comme il veut : il regarde une benne de tri, appui
 - On ne peut rien poser sur les zones réservées : chemin des véhicules, zone de déchargement, emplacements des bennes déposées, abords de la décharge et du bureau. La **décharge ne bouge pas**.
 - Le **bureau** est une cabane où l'on entre. L'écran du PC affiche en direct l'heure, la caisse et les clients qui attendent ; cliquer dessus (ou E) ouvre l'interface en grand.
 
+- Pendant la pose, on voit le **vrai modèle en fantôme** (machine ou benne, du bon côté, avec sa vitesse) : vert si la place convient, rouge sinon. Des flèches montrent le sens de la ligne.
+
 ### 3.5 Premiers pas
 
 Une nouvelle partie guide le joueur en 8 étapes, dans l'ordre : attraper, trier un métal, jeter un déchet, réussir un lancer de 4 m, enchaîner 3 bons tris, installer un module, vendre une benne, vider le site. Une carte à gauche de l'écran donne l'étape et la touche ; une flèche montre l'endroit quand c'est utile. Chaque étape donne de l'expérience, et la dernière 100 €. Une ancienne sauvegarde saute ces étapes.
 
-**Astuces.** Ensuite, 19 cartes « Astuce » s'affichent une seule fois, au moment où leur sujet se présente : première erreur de tri, quai presque plein, benne bien remplie, pesée suspecte, première machine en stock… Jamais deux à la fois, avec une pause entre elles. Tout se relit à tout moment dans le **carnet de bord** (touche H). Les seuils sont dans `data/tips.ts`.
+**Astuces.** Ensuite, 21 cartes « Astuce » s'affichent une seule fois, au moment où leur sujet se présente : première erreur de tri, quai presque plein, benne bien remplie, pesée suspecte, première machine en stock… Jamais deux à la fois, avec une pause entre elles. Tout se relit à tout moment dans le **carnet de bord** (touche H). Les seuils sont dans `data/tips.ts`.
 
 ### 3.6 Des journées différentes
 
@@ -335,7 +337,7 @@ Certains objets mélangent plusieurs matières : il faut les casser avant de tri
 | Masse lourde | 280 € | 1,5 | un peu plus lente ; 3 coups pour la machine à laver |
 | Masse hydraulique (après la lourde) | 1 100 € | 2,5 | onde de choc : la moitié des dégâts aux objets mixtes à moins de 1,4 m, les autres sont secoués |
 
-- **Machines et robots** : aimants et trieuses les laissent passer, ils finissent au bout de la ligne, donc en erreur si le joueur ne les a pas repris. Les robots n'y touchent pas.
+- **Machines et robots** : le **broyeur** (§ 8.5) les met en morceaux tout seul. Sans lui, aimants et trieuses les laissent passer, ils finissent au bout de la ligne, donc en erreur si le joueur ne les a pas repris. Les robots n'y touchent pas.
 - **Fréquence** : 5 à 8 % des objets, jamais dans les deux premiers chargements d'une partie. La machine à laver contient 14 kg de cuivre : elle reste rare.
 
 Réglages dans `data/composites.ts` (résistance en « coups » de la première masse) et `data/hammer.ts`.
@@ -419,7 +421,7 @@ La boutique (section « Équipement ») s'ouvre le soir après le bilan, et auss
 
 ### 8.5 Ligne de tri automatique (livrée)
 
-Achat à la boutique (onglet « Ligne de tri »). **Les pièces achetées vont dans l'inventaire** (barre du bas de l'écran, une case par type de pièce, touches 1 à 6). Une touche sort une pièce de l'inventaire et montre son fantôme : clic gauche pour la poser, molette pour tourner, G pour l'inverser, clic droit (ou la même touche) pour annuler. Tant qu'il en reste en stock, la pose continue (une rangée de tapis se pose d'affilée). **X sur une pièce posée la range dans l'inventaire** ; F la déplace. Seules les pièces posées coûtent de l'électricité et de l'entretien chaque jour, débités au bilan. Une pièce en stock se revend à 50 % depuis la boutique.
+Achat à la boutique (onglet « Ligne de tri »). **Les pièces achetées vont dans l'inventaire** (barre du bas de l'écran, une case par type de pièce, touches 1 à 9 puis 0 ; les cases vides se resserrent). Une touche sort une pièce de l'inventaire et montre son fantôme : clic gauche pour la poser, molette pour tourner, G pour l'inverser, clic droit (ou la même touche) pour annuler. Tant qu'il en reste en stock, la pose continue (une rangée de tapis se pose d'affilée). **X sur une pièce posée la range dans l'inventaire** ; F la déplace. Seules les pièces posées coûtent de l'électricité et de l'entretien chaque jour, débités au bilan. Une pièce en stock se revend à 50 % depuis la boutique.
 
 **Plateau de réception** (1 200 €, 10 €/jour) : un fond mouvant de 8,6 × 7,6 m qui couvre la zone de déchargement. Les véhicules vident leur chargement directement dessus. Il avance doucement (0,35 m/s), resserre les objets dans un entonnoir puis les monte sur un seul tapis à 1,1 m. Un **détecteur de niveau** arrête le fond quand l'entonnoir contient 4 objets ou plus, et le relance à 2 : la ligne reçoit un filet régulier au lieu d'une vague (voyant vert : marche, orange : attente). Une seule place possible, la zone de déchargement ; le joueur qui se trouve dessus à la pose est remonté au-dessus. La trémie reste une deuxième entrée, pour les tas poussés au balai.
 
@@ -428,20 +430,38 @@ Achat à la boutique (onglet « Ligne de tri »). **Les pièces achetées vont d
 | Plateau de réception | 1 200 € | 10 | Sur la zone de déchargement ; envoie tout sur un seul tapis (voir plus haut). |
 | Trémie d'alimentation | 350 € | 4 | Bouche au sol (2,4 m de large) où l'on pousse les déchets au balai ; une rampe les monte sur le tapis à 1,1 m. Une barre de nivelage ne laisse passer qu'une couche. |
 | Tapis droit | 60 € | 1 | 3 m. |
+| Tapis long | 110 € | 2 | 6 m. |
 | Virage | 90 € | 1 | Quart de tour de 1,6 m de rayon, à gauche ou à droite (G). |
+| Aiguillage | 280 € | 2 | Une entrée, deux sorties : tout droit, sur le côté, ou un objet sur deux (E). Si une sortie est bloquée, tout passe par l'autre. |
 | Aimant suspendu | 600 € | 5 | Éjecte l'acier sur le côté, dans une goulotte. |
 | Trieuse optique | 1 200 € | 8 | Éjecte un matériau au choix (alu, cuivre, acier ou tout-venant ; E pour changer) par jets d'air. |
+| Broyeur | 2 400 €, après une trieuse | 15 | Broie les objets mixtes et rend leurs morceaux sur le tapis (voir plus bas). |
 
 **Règles** :
 - Les pièces s'emboîtent : posée à moins de 1,2 m de la sortie d'une autre, dans le même sens, une pièce s'aligne exactement (flèches cyan). La sortie d'une pièce non reliée fait tomber les objets au sol.
 - Les séparateurs ont une goulotte d'un côté, qui dépasse au-dessus d'une benne placée contre elle. On met une benne sous chaque goulotte, et le bout de la ligne au-dessus de l'ouverture de la décharge (une pièce peut dépasser de 1,5 m au-dessus du fossé) ou d'une benne.
 - Sur les rampes (trémie, plateau), les objets se resserrent vers le milieu en montant, pour entrer sur le tapis suivant entre ses rebords.
 - Les objets sont portés par le tapis (vitesse 0,9 m/s) et recentrés. Les objets longs s'alignent dans le sens du tapis. Un objet coincé reçoit une petite secousse, de plus en plus forte ; s'il reste coincé, il traverse un instant les autres objets pour sortir du tas.
+- Un séparateur dont la goulotte ne se vide plus (benne pleine) retient les objets au lieu de les envoyer au mauvais endroit, et sa balise passe à l'orange.
 - Le debug (F3) a un bouton « ligne de tri » qui pose une ligne complète de démonstration avec ses bennes.
 
-**Mesuré en simulation** (ligne de démonstration avec plateau : 4 chargements vidés sur le plateau, 193 objets) : 192 objets traités, 2 au mauvais endroit (99 %). Un chargement de 50 objets est traité à 90 % en 3 minutes de jeu environ.
+**Arrêt et marche.** Chaque pièce a un boîtier et une balise : verte en marche, rouge à l'arrêt, orange quand ça bourre. En visant une pièce, **N** l'arrête ou la relance ; **N maintenu** (0,55 s) fait pareil pour toute la ligne reliée : c'est l'arrêt d'urgence. Une pièce arrêtée fait attendre celles d'avant, une par une jusqu'au plateau : rien ne s'empile. Les objets d'un tapis arrêté se reprennent à la main. L'état est sauvegardé.
 
-**Plus tard** : broyeur, presse à balles, établi de démontage, employés, séparateur pour les objets mélangés.
+**Trois vitesses.** Chaque pièce s'accélère : en la visant (**U**) ou ligne entière à la boutique. Le modèle change (châssis, couleur, chevrons, moteurs, plaque), le tapis tourne plus vite et sonne plus aigu.
+
+| Niveau | Vitesse | Prix (part du prix de la pièce) | Coût par jour | Objets par minute (mesuré) |
+|---|---|---|---|---|
+| Mk I, jaune | 0,9 m/s | compris | ×1 | 22 |
+| Mk II, bleu | ×1,5 | 60 % | ×1,3 | 33 |
+| Mk III, violet | ×2,1 | 100 % de plus | ×1,7 | 50 |
+
+Une ligne avance au rythme de sa pièce la plus lente : la boutique la nomme, et l'invite d'une pièce dit quand elle fait attendre les autres (« goulot »). Une pièce rangée garde sa vitesse.
+
+**Broyeur.** Les objets mixtes (§ 5.6) sont poussés du tapis dans sa trémie, descendent entre deux rouleaux dentés (2 à 5 s selon leur masse), puis leurs morceaux reviennent un par un sur le tapis. Il contient 3 objets ; au-delà, le tapis attend. Le joueur peut y jeter des objets à la main ; un objet ordinaire ressort intact. Ce qu'il contient compte dans les déchets du site et se sauvegarde. Rangé, il rend son contenu au sol. Pas de prime de démontage : elle reste au joueur.
+
+**Mesuré en simulation** (ligne de démonstration avec broyeur, mêmes chargements vidés d'un coup, 92 à 124 objets) : 20 à 24 objets par minute en Mk I, 30 à 35 en Mk II, 46 à 54 en Mk III, pour environ 1 % au mauvais endroit à toutes les vitesses.
+
+**Plus tard** : presse à balles.
 
 ## 9. Contrôles
 
@@ -458,7 +478,9 @@ Achat à la boutique (onglet « Ligne de tri »). **Les pièces achetées vont d
 | Sortir / ranger la masse (clic gauche : frapper ; clic droit maintenu : grand coup) | T |
 | Interagir (bureau, boutons), régler une trieuse optique, parler à un client | E |
 | Déplacer une benne, une machine ou une décoration | F |
-| Sortir une machine de l'inventaire pour la poser | 1 à 6 |
+| Sortir une machine de l'inventaire pour la poser | 1 à 9, puis 0 |
+| Arrêter / relancer la machine visée (maintenir : toute la ligne) | N |
+| Accélérer la machine visée d'un niveau | U |
 | En posant une machine : l'inverser | G |
 | Ranger la machine ou la décoration visée | X |
 | Sortir une décoration du stock (encore B : la suivante) | B |
@@ -755,6 +777,7 @@ Chaque étape doit rester jouable et testable.
 ### v0.4+ — Automatisation et coop
 - ~~Tri optique~~ (livré), usine entièrement automatisée
 - [x] Second quai de déchargement (§ 8.8)
+- [x] Ligne de tri : arrêt par pièce et d'urgence, trois vitesses, broyeur, aiguillage, vrais fantômes (§ 8.5)
 - Agrandissement du terrain
 - **Coop en ligne** (hôte qui fait autorité, WebRTC ou WebSocket)
 - Emballage pour Steam (Electron / Tauri)

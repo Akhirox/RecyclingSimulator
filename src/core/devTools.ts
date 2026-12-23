@@ -9,12 +9,12 @@ import type { WeatherId } from '../data/look';
 import { COMPOSITE_IDS } from '../data/composites';
 import { DAY_EVENTS } from '../data/dayEvents';
 import { FINDS, type FindId } from '../data/finds';
-import { MACHINE_ORDER } from '../data/machines';
+import { LINE_TIERS, MACHINE_ORDER } from '../data/machines';
 import { SKILLS } from '../data/progress';
 import { UPGRADES } from '../data/shop';
 import { WORLD } from '../data/world';
 import { dropPile } from '../entities/spawn';
-import { buyMachine } from '../systems/machines';
+import { buyMachine, tierOf } from '../systems/machines';
 import { buyRobot } from '../systems/team';
 import { buildDecorYard, giveAllDecor } from '../systems/decor';
 import { buildDemoLine } from '../systems/demoLine';
@@ -111,6 +111,14 @@ export class DevTools {
       case 'machines': for (const k of MACHINE_ORDER) buyMachine(state, k); break;
       case 'robots': for (let i = 0; i < 3; i++) buyRobot(state); this.d.syncWorld(); break;
       case 'demo': buildDemoLine(state); this.d.syncWorld(); break;
+      case 'lineTier': {
+        // Every piece to the next tier, then back to the first.
+        const pieces = [...state.machines];
+        const t = pieces.length > 0 ? (tierOf(pieces[0]) % LINE_TIERS.length) + 1 : 1;
+        for (const m of pieces) m.tier = t;
+        this.d.syncWorld();
+        break;
+      }
       case 'decor': giveAllDecor(state); this.d.syncWorld(); break;
       case 'decorYard': buildDecorYard(state); this.d.syncWorld(); break;
       case 'level': { const l = levelInfo(state.player.xp); addXp(state, l.need - l.into); break; }

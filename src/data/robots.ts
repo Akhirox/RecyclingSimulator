@@ -43,6 +43,9 @@ export const ROBOT = {
   /** Height of the gripper while carrying, and above a container when dropping (m). */
   carryHeight: 1.5,
   dropHeight: 1.55,
+  /** At a crusher (GDD § 8.5): how far into its hopper it lets go, from where it stands, and how high above the rim (m). */
+  crusherReach: 1.3,
+  rimClear: 0.08,
   /** An item is picked up only once it lies still (speed, m/s) on or near the ground (center height, m). */
   stillSpeed: 0.3,
   maxItemY: 1.0,

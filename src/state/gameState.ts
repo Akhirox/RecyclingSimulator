@@ -7,7 +7,7 @@ import type { CategoryId, VehicleKind } from '../data/economy';
 import type { ThemeId } from '../data/themes';
 import type { ItemId } from '../data/items';
 import { SHOP, type UpgradeId } from '../data/shop';
-import type { MachineKind } from '../data/machines';
+import type { MachineKind, SplitMode } from '../data/machines';
 import type { RobotFocus, RobotJob } from '../data/robots';
 import type { WeatherId } from '../data/look';
 import type { DayEventId } from '../data/dayEvents';
@@ -276,6 +276,21 @@ export interface MachineState {
   target?: MaterialId;
   /** Receiving floor: overflow gates open (a full funnel sends items out sideways instead of stopping the floor). */
   overflow?: boolean;
+  /** Line piece: speed tier, 1 (or missing) to LINE_TIERS.length; stopped by the player. */
+  tier?: number;
+  stopped?: boolean;
+  /** Splitter: where it sends items. */
+  split?: SplitMode;
+  /** Crusher: what is inside. */
+  hopper?: HopperState;
+}
+
+/** What a crusher holds (GDD § 8.5): items waiting (the first one is being crushed) and pieces about to come out. */
+export interface HopperState {
+  queue: ItemId[];
+  /** Time left on the first one (s). */
+  left: number;
+  out: ItemId[];
 }
 
 /** A robot of the crew (GDD § 8.7, 8.8): bought, at work, nothing to place. */
@@ -353,6 +368,8 @@ export interface GameState {
   machines: MachineState[];
   /** Bought pieces not placed (or put away): how many of each kind. */
   inventory: Partial<Record<MachineKind, number>>;
+  /** Speed tiers (over 1) of the line pieces in the inventory. */
+  stockTiers: Partial<Record<MachineKind, number[]>>;
   /** Counter for machine ids. */
   machineSeq: number;
   team: TeamState;
@@ -424,6 +441,7 @@ export function createInitialState(seed = Date.now() | 0): GameState {
     upgrades: noUpgrades(),
     machines: [],
     inventory: {},
+    stockTiers: {},
     machineSeq: 0,
     team: newTeam(),
     decor: newDecor(),

@@ -572,9 +572,13 @@ export class RobotSystem {
   private choose(b: Bot, g: NavGrid, list: ItemView[]): { item: ItemView; stand: P2 } | null {
     const taken = new Set<number>();
     const busy: P2[] = [];
+    let compositesOnTheWay = 0;
     for (const o of this.bots.values()) {
       if (o === b) continue;
-      if (o.itemId !== null) taken.add(o.itemId);
+      if (o.itemId !== null) {
+        taken.add(o.itemId);
+        if (this.items.get(o.itemId)?.def.composite) compositesOnTheWay++;
+      }
       // Where it is picking, or headed to pick.
       if (o.task === 'pick') busy.push({ x: o.x, z: o.z });
       else if (o.task === 'toItem' && o.path.length > 0) busy.push(o.path[o.path.length - 1]);
@@ -585,7 +589,7 @@ export class RobotSystem {
     const st = b.stats, job = b.p.job;
     return chooseItem(this.state, g, list, b, (id) => taken.has(id) || this.ignored.has(id), busy, {
       maxMassKg: st.maxMassKg, takes: (it) => robotTakes(b.p, it.material, it.def), priority: this.state.team.priority,
-      crane: st.crane, containersFirst: job === 'pads',
+      crane: st.crane, containersFirst: job === 'pads', compositesOnTheWay,
       dockFirst: job === 'dock1' ? 0 : job === 'dock2' && dockCount(this.state) > 1 ? 1 : undefined,
     });
   }
@@ -661,7 +665,9 @@ export class RobotSystem {
       b.t += dt / b.stats.dropS;
       const half = 0.5;
       if (b.carried) {
-        b.arm = lerpPose(b.armFrom, this.poseToward(b, b.drop.drop, ROBOT.dropHeight), ease(b.t / half));
+        // Over a high rim: what hangs from the gripper passes above it.
+        const y = b.drop.rimY ? b.drop.rimY + ROBOT.rimClear + b.carried.halfH * 2 : ROBOT.dropHeight;
+        b.arm = lerpPose(b.armFrom, this.poseToward(b, b.drop.drop, y), ease(b.t / half));
         if (b.t >= half) {
           const { id, def } = b.carried.item;
           this.release(b);
@@ -767,7 +773,7 @@ export class RobotSystem {
   /** Basket not full, and another item of the same material close by: puts this one in the basket and goes for it. */
   private pickMore(b: Bot): boolean {
     const c = b.carried;
-    if (!c || b.basket.length >= b.stats.basket) return false;
+    if (!c || c.item.def.composite || b.basket.length >= b.stats.basket) return false;
     const mat = c.item.def.material, B = TEAM.basket;
     const kg = b.basket.reduce((a, x) => a + x.item.def.massKg, c.item.def.massKg);
     const g = this.navGrid(), following = b.p.job === 'follow';

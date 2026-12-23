@@ -6,7 +6,7 @@ export const frRobots = {
     howTo: 'Choisissez la mission de chacun dans l\'onglet Équipe de l\'ordinateur, ou en appuyant sur E devant un robot.',
     name: (n: number) => `R-${String(n).padStart(2, '0')}`,
     cardName: 'Robot trieur',
-    card: 'Ramasse, porte et trie sans se tromper, jusqu\'à 30 kg par objet. Il apprend en travaillant et rentre au garage quand il n\'y a plus rien à faire.',
+    card: 'Ramasse, porte et trie sans se tromper, jusqu\'à 30 kg par objet. S\'il y a un broyeur, il y porte les objets mixtes. Il apprend en travaillant et rentre au garage quand il n\'y a plus rien à faire.',
     owned: (n: number, max: number) => `${n} sur ${max} places au garage`,
     garageFull: 'Garage complet',
     buy: 'Acheter un robot',

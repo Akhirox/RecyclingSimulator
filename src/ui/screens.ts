@@ -12,7 +12,8 @@ import { zoneLimitKg, nextPrice, upgradeLevel, canBuy, isAvailable, EXTRA_BIN_MA
 import { UPGRADES, type UpgradeDef, type UpgradeId } from '../data/shop';
 import type { MaterialId } from '../data/materials';
 import { MACHINES, MACHINE_ORDER, LINE_ORDER, type MachineKind } from '../data/machines';
-import { canBuyMachine, machineCount, stockOf, resaleValue } from '../systems/machines';
+import { canBuyMachine, isUnlocked, machineCount, sellTier, stockOf, resaleValue } from '../systems/machines';
+import { lineSpeedHtml } from './lineView';
 import { ICONS, MACHINE_ICONS, hex, keycap } from './kit';
 import { controlsCard } from './hud';
 import { bindDecor, decorHtml, type DecorHandlers } from './decorView';
@@ -56,6 +57,8 @@ export interface RobotHandlers {
 export interface ShopHandlers {
   buy(id: UpgradeId, material?: MaterialId): void;
   buyMachine(kind: MachineKind): void;
+  /** Brings the whole line this machine belongs to one speed tier up. */
+  upgradeLine(machineId: string): void;
   sellStock(kind: MachineKind): void;
   robot(): void;
   next(): void;
@@ -440,15 +443,15 @@ export class Screens {
       const d = MACHINES[k], placed = machineCount(state, k), stock = stockOf(state, k), ok = canBuyMachine(state, k);
       const chore = mt.chores[k] ? `<div class="chore">${t.chore(mt.chores[k])}</div>` : '';
       return `<div class="card ${placed + stock > 0 ? 'owned' : ''}">
-        <div class="card-top">${MACHINE_ICONS[k]}<div><div class="card-name">${mt.names[k]}</div><div class="card-lvl">${mt.slot(i + 1)}</div></div></div>
+        <div class="card-top">${MACHINE_ICONS[k]}<div><div class="card-name">${mt.names[k]}</div><div class="card-lvl">${mt.slot((i + 1) % 10)}</div></div></div>
         <div class="stamp"><span class="badge-n ${placed > 0 ? '' : 'none'}">${mt.owned(placed)}</span><span class="badge-ok ${stock > 0 ? '' : 'none'}">${mt.inStock(stock)}</span></div>
         <div class="card-text">${mt.effects[k]}</div>${chore}
         <div class="card-foot"><div class="cost">${fr.eur0(d.price)}<small>${mt.perDay(fr.eur0(d.dailyCost))}</small></div>
-          <div class="acts"><button data-sellstock="${k}" class="${stock > 0 ? '' : 'none'}">${mt.sellOne(fr.eur0(resaleValue(k)))}</button>
-          <button class="primary" data-machine="${k}" ${ok ? '' : 'disabled'}>${ok ? t.buyShort : t.noCash}</button></div></div></div>`;
+          <div class="acts"><button data-sellstock="${k}" class="${stock > 0 ? '' : 'none'}">${mt.sellOne(fr.eur0(resaleValue(k, sellTier(state, k))))}</button>
+          <button class="primary" data-machine="${k}" ${ok ? '' : 'disabled'}>${ok ? t.buyShort : isUnlocked(state, k) ? t.noCash : fr.line.requires(mt.names[d.requires!])}</button></div></div></div>`;
     }).join('');
     let body: string;
-    if (tab === 'line') body = `<p class="help">${mt.intro}<br><b>${mt.howTo}</b></p><div class="cards">${machineCards(LINE_ORDER)}</div>`;
+    if (tab === 'line') body = `<p class="help">${mt.intro}<br><b>${mt.howTo}</b></p>${lineSpeedHtml(state)}<div class="cards">${machineCards(LINE_ORDER)}</div>`;
     else if (tab === 'robots') body = `<p class="help">${fr.robots.intro}<br><b>${fr.robots.howTo}</b></p>${buyRobotHtml(state)}${state.team.robots.length > 0 ? teamHtml(state, h.team.live) : ''}`;
     else if (tab === 'gear') body = `<p class="help">${t.gearIntro} ${t.intro}</p><div class="cards">${UPGRADES.filter((u) => u.group === 'gear').map(card).join('')}</div>`;
     else if (tab === 'decor') body = decorHtml(state);
@@ -473,6 +476,7 @@ export class Screens {
     if (tab === 'decor' && this.fresh) bindDecor(this.el, h.decor, () => this.showShop(state, h));
     this.on('[data-buy]', (b) => h.buy(b.dataset.buy as UpgradeId, b.dataset.mat as MaterialId | undefined));
     this.on('[data-machine]', (b) => h.buyMachine(b.dataset.machine as MachineKind));
+    this.on('[data-upline]', (b) => h.upgradeLine(b.dataset.upline!));
     this.on('[data-sellstock]', (b) => h.sellStock(b.dataset.sellstock as MachineKind));
     this.on('[data-act=robot]', h.robot);
     this.on('[data-act=next]', h.next);

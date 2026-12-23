@@ -11,6 +11,7 @@ import { TEAM, type TeamPriority } from '../data/team';
 import { dockCount, robotNoGo } from './docks';
 import { decorObstacles } from './decor';
 import { canDeposit, LANDFILL_ID } from './containers';
+import { crusherDrops, crusherRoom } from './crusher';
 
 /**
  * Sorting robots' decisions (GDD § 8.7): pure, no three.js / Rapier. The yard as a grid of free and blocked cells,
@@ -322,6 +323,8 @@ export interface DropSpot {
   containerId: string;
   stand: P2;
   drop: P2;
+  /** Its rim, when it is higher than a container's (m): what is dropped must pass above it. */
+  rimY?: number;
 }
 
 /** Stand and drop points around a bin: along both long sides and at its front end (its back carries a panel). */
@@ -354,11 +357,15 @@ export function landfillSpots(): DropSpot[] {
 }
 
 /**
- * Where robots may bring composite items (GDD § 5.6), which no bin takes whole: nowhere for now, so they leave them to
- * the player. A machine that takes them apart returns its stand and drop points here; the rest follows.
+ * Where robots may bring composite items (GDD § 5.6), which no bin takes whole: the crushers that run and have room.
+ * Without one, they leave them to the player.
  */
-export function compositeSpots(_state: GameState): DropSpot[] {
-  return [];
+export function compositeSpots(state: GameState): DropSpot[] {
+  return crusherDrops(state).map(({ machineId, x, z, stand }) => {
+    // Over the near half of the hopper: an arm's length away.
+    const k = Math.min(1, ROBOT.crusherReach / Math.hypot(x - stand.x, z - stand.z));
+    return { containerId: machineId, stand, drop: { x: stand.x + (x - stand.x) * k, z: stand.z + (z - stand.z) * k }, rimY: LINE.crusher.rimHeight };
+  });
 }
 
 /** Containers that take this material: its bins (the right material only), and the landfill for waste. */
@@ -470,6 +477,8 @@ export interface RobotAbility {
   crane?: boolean;
   /** The clients' containers go before the rest. */
   containersFirst?: boolean;
+  /** Composite items other robots are already taking to the crushers. */
+  compositesOnTheWay?: number;
   /** This unloading dock (0, 1) goes before the rest. */
   dockFirst?: number;
 }
@@ -507,8 +516,9 @@ export function chooseItem(
   const maxMass = can.maxMassKg ?? ROBOT.maxMassKg;
   const near = ROBOT.radius * 2 + ROBOT.clearance + 0.2;
   let best: { item: ItemView; stand: P2 } | null = null, bd = Infinity, bestRank = 0;
+  const crushable = crusherRoom(state) > (can.compositesOnTheWay ?? 0);
   for (const it of items) {
-    if (skip(it.id)) continue;
+    if (skip(it.id) || (it.composite && !crushable)) continue;
     const inContainer = can.crane ? padStandFor(state, it) : null;
     if (it.massKg > maxMass || it.y > (inContainer ? TEAM.craneMaxY : ROBOT.maxItemY) || it.speed > ROBOT.stillSpeed) continue;
     if (can.takes && !can.takes(it)) continue;

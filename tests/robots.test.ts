@@ -8,9 +8,11 @@ import {
 import { ROBOT, noFocus, type RobotJob } from '../src/data/robots';
 import { robotTakes } from '../src/systems/team';
 import { WORLD } from '../src/data/world';
-import { buyMachine, placeMachine, receiverPose, toggleOverflow, overflowSides, overflowGate } from '../src/systems/machines';
+import { buyMachine, machineFrame, placeMachine, receiverPose, toggleOverflow, overflowSides, overflowGate } from '../src/systems/machines';
 import { buildDemoLine } from '../src/systems/demoLine';
 import { LANDFILL_ID } from '../src/systems/containers';
+import { overHopper } from '../src/systems/crusher';
+import { LINE } from '../src/data/machines';
 
 const fresh = () => {
   const s = createInitialState(1);
@@ -151,6 +153,22 @@ describe('robots: choosing an item', () => {
     const items = [view({ id: 1, x: b.x, z: b.z }), view({ id: 2, x: pad.x, z: pad.z }), view({ id: 3, x: 5, composite: true })];
     expect(compositeSpots(s)).toEqual([]);
     expect(chooseItem(s, g, items, { x: 10, z: -4 }, () => false)).toBeNull();
+  });
+
+  it('takes composites to a crusher that runs and has room, no more than it holds', () => {
+    const s = fresh();
+    s.machines.push({ id: 'c1', kind: 'crusher', x: 12, z: -8, rot: 0, mirror: false });
+    const g = buildNavGrid(s), it1 = view({ id: 1, x: 8, z: -2, composite: true });
+    const [spot] = compositeSpots(s);
+    expect(spot.containerId).toBe('c1');
+    expect(chooseDrop(g, [spot], { x: 8, z: -2 })).toBe(spot);
+    // Let go over the hopper itself.
+    expect(overHopper(machineFrame(s.machines[0]), spot.drop.x, 1.6, spot.drop.z)).toBe(true);
+    const pick = (onTheWay: number) => chooseItem(s, g, [it1], { x: 10, z: -2 }, () => false, [], { compositesOnTheWay: onTheWay });
+    expect(pick(0)?.item.id).toBe(1);
+    expect(pick(LINE.crusher.capacity)).toBeNull();
+    s.machines[0].stopped = true;
+    expect(pick(0)).toBeNull();
   });
 
   it('reaches over a receiving floor\'s side wall, not into its funnel', () => {

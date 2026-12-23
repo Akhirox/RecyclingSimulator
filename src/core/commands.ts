@@ -26,6 +26,11 @@ export type Command =
   | { type: 'sellStock'; playerId: number; kind: MachineKind }
   | { type: 'setSorter'; playerId: number; machineId: string }
   | { type: 'setOverflow'; playerId: number; machineId: string }
+  | { type: 'setSplitter'; playerId: number; machineId: string }
+  | { type: 'toggleMachine'; playerId: number; machineId: string }
+  | { type: 'stopLine'; playerId: number; machineId: string; stopped: boolean }
+  | { type: 'upgradeMachine'; playerId: number; machineId: string }
+  | { type: 'upgradeLine'; playerId: number; machineId: string }
   | { type: 'buyRobot'; playerId: number }
   | { type: 'sellRobot'; playerId: number; robotId: string }
   | { type: 'robotOrder'; playerId: number; robotId: string; name?: string; job?: RobotJob; focus?: RobotFocus }

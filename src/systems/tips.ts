@@ -3,6 +3,7 @@ import type { GameState } from '../state/gameState';
 import { totalMass } from './containers';
 import { realSecondsLeft } from './day';
 import { stockTotal } from './machines';
+import { isRealLine, lines } from './line';
 import { zoneLimitKg } from './shop';
 import { waitingClient } from './reception';
 
@@ -32,6 +33,7 @@ export function tipDue(state: GameState, id: TipId, c: TipContext): boolean {
     case 'composite': return c.compositeNear;
     case 'dropoff': return state.dropoffs.some((d) => d.status === 'onPad');
     case 'machine': return stockTotal(state) > 0;
+    case 'line': return lines(state).some(isRealLine);
     case 'robot': return state.team.robots.length > 0;
     case 'decor': return Object.values(state.decor.stock).some((n) => (n ?? 0) > 0);
     case 'impact': return state.impact >= TIPS.impact;
