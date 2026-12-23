@@ -1,4 +1,4 @@
-import { MACHINES, LINE, SORTER_TARGETS, isLinePiece, type MachineKind } from '../data/machines';
+import { MACHINES, LINE, LINE_TIERS, SORTER_TARGETS, isLinePiece, type MachineKind } from '../data/machines';
 import { ROBOT, ROBOT_FILTERS, type RobotFilter } from '../data/robots';
 import { DOCKS } from '../data/docks';
 import { WORLD } from '../data/world';
@@ -17,6 +17,23 @@ import { newProfile, robotToSell, robotUpkeep, takeFromPool, upgradeRefund } fro
  * middle of its belt. Mirroring flips v. Rotations are quarter turns around +Y, three.js convention
  * (local +X → world −Z for one quarter turn), like the bins.
  */
+
+/** Speed tier of a placed piece (1 = Mk I). */
+export function tierOf(m: Pick<MachineState, 'tier'>): number {
+  return Math.min(LINE_TIERS.length, Math.max(1, m.tier ?? 1));
+}
+
+/** Speed of a piece's belt (m/s) when it runs. */
+export function pieceSpeed(m: Pick<MachineState, 'tier'>): number {
+  return LINE.speed * LINE_TIERS[tierOf(m) - 1].speed;
+}
+
+/** What it costs to bring a piece from tier 1 to `tier` (€). */
+export function tierValue(kind: MachineKind, tier: number): number {
+  let eur = 0;
+  for (let t = 1; t < tier; t++) eur += Math.round((MACHINES[kind].price * LINE_TIERS[t].price) / 5) * 5;
+  return eur;
+}
 
 /** Precomputed frame of a placed piece. */
 export interface MachineFrame {
@@ -98,8 +115,11 @@ export function receiverPose(dock = 0): { x: number; z: number; rot: number; mir
   return { x: zone.x, z: back - MACHINES.receiver.length / 2, rot: 1, mirror: false };
 }
 
-/** Input and output of a piece. The feeder's and the receiver's inputs are open floors: nothing connects to them. */
-export function machinePorts(m: Pick<MachineState, 'kind' | 'x' | 'z' | 'rot' | 'mirror'>): { input: Port | null; output: Port } {
+/**
+ * Input and output of a piece. The feeder's and the receiver's inputs are open floors: nothing connects to them.
+ * `side`: the splitter's second output.
+ */
+export function machinePorts(m: Pick<MachineState, 'kind' | 'x' | 'z' | 'rot' | 'mirror'>): { input: Port | null; output: Port; side?: Port } {
   const f = { m, ...rotOf(m.rot), mv: m.mirror ? -1 : 1 };
   const L = MACHINES[m.kind].length;
   const port = (u: number, v: number, du: number, dv: number): Port => {
@@ -109,8 +129,9 @@ export function machinePorts(m: Pick<MachineState, 'kind' | 'x' | 'z' | 'rot' | 
   const input = m.kind === 'feeder' || m.kind === 'receiver' ? null : port(-L / 2, 0, 1, 0);
   // A corner turns to the right of the flow (to the left when mirrored), around a pivot at (−L/2, R).
   const R = LINE.cornerRadius;
-  const output = m.kind === 'corner' ? port(-L / 2 + R, R, 0, 1) : port(L / 2, 0, 1, 0);
-  return { input, output };
+  const turned = () => port(-L / 2 + R, R, 0, 1);
+  const output = m.kind === 'corner' ? turned() : port(L / 2, 0, 1, 0);
+  return m.kind === 'splitter' ? { input, output, side: turned() } : { input, output };
 }
 
 /**
@@ -208,17 +229,20 @@ export function snapMachine(
     const p = machinePorts(o);
     consider(me.input, p.output);
     consider(me.output, p.input);
+    if (p.side) consider(me.input, p.side);
+    if (me.side) consider(me.side, p.input);
   }
   const b = best as { dx: number; dz: number; d: number } | null;
   if (!b) return { x, z, linked: false };
   return { x: round3(x + b.dx), z: round3(z + b.dz), linked: true };
 }
 
-/** Whether a piece's output feeds another piece's input exactly (for the "connected" lights). */
-export function feedsInto(state: GameState, m: MachineState): MachineState | null {
+/** The piece whose input this piece's output (or a splitter's second output, `side`) feeds exactly, if any. */
+export function feedsInto(state: GameState, m: MachineState, side = false): MachineState | null {
   // A robot's dock is not part of the line: nothing connects to it.
   if (!isLinePiece(m.kind)) return null;
-  const out = machinePorts(m).output;
+  const ports = machinePorts(m), out = side ? ports.side : ports.output;
+  if (!out) return null;
   for (const o of state.machines) {
     if (o.id === m.id || !isLinePiece(o.kind)) continue;
     const inp = machinePorts(o).input;
@@ -230,7 +254,13 @@ export function feedsInto(state: GameState, m: MachineState): MachineState | nul
 // --- Purchase, inventory, settings ---
 
 export function canBuyMachine(state: GameState, kind: MachineKind): boolean {
-  return state.money >= MACHINES[kind].price && (state.phase === 'work' || state.phase === 'evening');
+  return state.money >= MACHINES[kind].price && isUnlocked(state, kind) && (state.phase === 'work' || state.phase === 'evening');
+}
+
+/** Whether the player owns the machine this one needs, if any. */
+export function isUnlocked(state: GameState, kind: MachineKind): boolean {
+  const req = MACHINES[kind].requires;
+  return !req || stockOf(state, req) + machineCount(state, req) > 0;
 }
 
 const MACHINE_KINDS = Object.keys(MACHINES) as MachineKind[];
@@ -243,6 +273,22 @@ export function stockOf(state: GameState, kind: MachineKind): number {
 /** Total pieces in the inventory. */
 export function stockTotal(state: GameState): number {
   return MACHINE_KINDS.reduce((a, k) => a + stockOf(state, k), 0);
+}
+
+/** Speed tier of the next piece of this kind to come out of the inventory: the fastest first. */
+export function stockTier(state: GameState, kind: MachineKind): number {
+  return Math.max(1, ...(state.stockTiers[kind] ?? []));
+}
+
+/** Takes one tier off the list of those in stock: the fastest to place it, the slowest to sell it. */
+function takeTier(state: GameState, kind: MachineKind, which: 'fastest' | 'slowest'): number {
+  const list = [...(state.stockTiers[kind] ?? [])].sort((a, b) => b - a);
+  // Some in stock have no entry: they are tier 1.
+  if (list.length === 0 || (which === 'slowest' && stockOf(state, kind) > list.length)) return 1;
+  const t = which === 'fastest' ? list.shift()! : list.pop()!;
+  if (list.length > 0) state.stockTiers[kind] = list;
+  else delete state.stockTiers[kind];
+  return t;
 }
 
 function addStock(state: GameState, kind: MachineKind, n: number): void {
@@ -268,10 +314,12 @@ export function placeMachine(state: GameState, kind: MachineKind, x: number, z: 
   const id = `m${state.machineSeq + 1}`;
   if (!canPlaceMachine(state, id, kind, x, z, r, mir)) return null;
   state.machineSeq += 1;
+  const tier = takeTier(state, kind, 'fastest');
   addStock(state, kind, -1);
   const bot = kind === 'robot' ? takeFromPool(state) : null;
   state.machines.push({
     id, kind, x, z, rot: r, mirror: mir,
+    ...(tier > 1 ? { tier } : {}),
     ...(kind === 'sorter' ? { target: SORTER_TARGETS[1] } : {}),
     ...(kind === 'robot' ? { filter: bot!.filter ?? ROBOT_FILTERS[0], bot: bot! } : {}),
   });
@@ -282,23 +330,31 @@ export function placeMachine(state: GameState, kind: MachineKind, x: number, z: 
 export function storeMachine(state: GameState, id: string): MachineKind | null {
   const i = state.machines.findIndex((m) => m.id === id);
   if (i < 0) return null;
-  const { kind, bot, filter } = state.machines[i];
+  const { kind, bot, filter, tier } = state.machines[i];
   state.machines.splice(i, 1);
   if (kind === 'robot') state.team.pool.push({ ...(bot ?? newProfile(state)), filter });
   addStock(state, kind, 1);
+  if (tier && tier > 1) state.stockTiers[kind] = [...(state.stockTiers[kind] ?? []), tier];
   return kind;
 }
 
-/** Resale price of one piece. */
-export function resaleValue(kind: MachineKind): number {
-  return Math.round(MACHINES[kind].price * LINE.resaleFactor);
+/** Resale price of one piece, with its speed tier. */
+export function resaleValue(kind: MachineKind, tier = 1): number {
+  return Math.round((MACHINES[kind].price + tierValue(kind, tier)) * LINE.resaleFactor);
+}
+
+/** Tier of the piece that would be sold first: the slowest in stock. */
+export function sellTier(state: GameState, kind: MachineKind): number {
+  const list = state.stockTiers[kind] ?? [];
+  return list.length > 0 && stockOf(state, kind) <= list.length ? Math.min(...list) : 1;
 }
 
 /** Sells one piece from the inventory (part of its price). Returns the refund, 0 if none in stock. */
 export function sellStock(state: GameState, kind: MachineKind): number {
   if (stockOf(state, kind) <= 0) return 0;
+  const tier = takeTier(state, kind, 'slowest');
   addStock(state, kind, -1);
-  const refund = resaleValue(kind) + (kind === 'robot' ? upgradeRefund(state) : 0);
+  const refund = resaleValue(kind, tier) + (kind === 'robot' ? upgradeRefund(state) : 0);
   if (kind === 'robot') {
     const sold = robotToSell(state);
     state.team.pool = state.team.pool.filter((p) => p !== sold);
@@ -368,7 +424,12 @@ export function cycleRobotFilter(state: GameState, id: string): RobotFilter | nu
 }
 
 export function machinesDailyCost(state: GameState): number {
-  return state.machines.reduce((a, m) => a + (m.kind === 'robot' ? robotUpkeep(state, m) : MACHINES[m.kind].dailyCost), 0);
+  return state.machines.reduce((a, m) => a + (m.kind === 'robot' ? robotUpkeep(state, m) : pieceDailyCost(m.kind, tierOf(m))), 0);
+}
+
+/** Daily cost of a line piece at a speed tier (€). */
+export function pieceDailyCost(kind: MachineKind, tier: number): number {
+  return Math.ceil(MACHINES[kind].dailyCost * LINE_TIERS[tier - 1].upkeep);
 }
 
 export function machineCount(state: GameState, kind: MachineKind): number {
@@ -392,6 +453,9 @@ export interface BeltSample {
   surfaceY: number;
   /** Position along the piece (m from its middle). */
   u: number;
+  /** Distance along the flow from the input and to the output (m). */
+  fromStart: number;
+  toEnd: number;
   /** In a separator's eject zone. */
   inEjectZone: boolean;
   /** Speed the belt carries items at here (m/s). */
@@ -414,8 +478,9 @@ const H = LINE.beltHeight;
 
 /**
  * Whether the point (an item's center) is carried by this piece, and how. Fills `out` and returns true if so.
+ * `toSide`: on a splitter, the item goes to the second output.
  */
-export function sampleBelt(f: MachineFrame, px: number, py: number, pz: number, out: BeltSample): boolean {
+export function sampleBelt(f: MachineFrame, px: number, py: number, pz: number, out: BeltSample, toSide = false): boolean {
   const b = f.box, mg = LINE.margin;
   if (px < b.x0 - mg || px > b.x1 + mg || pz < b.z0 - mg || pz > b.z1 + mg) return false;
   const { u, v } = toFlow(f, px, pz);
@@ -424,7 +489,10 @@ export function sampleBelt(f: MachineFrame, px: number, py: number, pz: number, 
   if (u < -L / 2 || u > L / 2) return false;
 
   let surfaceY = H, half = LINE.beltWidth / 2, du = 1, dv = 0, offset = v, rx = 0, rv = 1, slope = 0;
-  let speed = LINE.speed, guard = true, latTarget = NaN;
+  // The whole velocity field scales with the piece's speed tier.
+  const k0 = LINE_TIERS[tierOf(f.m) - 1].speed, V = LINE.speed * k0;
+  const turns = kind === 'corner' || (kind === 'splitter' && toSide);
+  let speed = V, guard = true, latTarget = NaN, fromStart = u + L / 2, toEnd = L / 2 - u;
   if (kind === 'receiver') {
     const R = LINE.receiver;
     const t = u + L / 2;
@@ -432,14 +500,14 @@ export function sampleBelt(f: MachineFrame, px: number, py: number, pz: number, 
     if (t < R.floorLength) {
       surfaceY = R.floorHeight;
       half = floorHalf;
-      speed = R.floorSpeed;
+      speed = R.floorSpeed * k0;
       guard = false;
       latTarget = -(Math.max(-1, Math.min(1, v / half))) * R.floorDrift * speed;
     } else if (t < R.floorLength + R.funnelLength) {
       const k = (t - R.floorLength) / R.funnelLength;
       surfaceY = R.floorHeight;
       half = floorHalf + (mouthHalf - floorHalf) * k;
-      speed = R.floorSpeed + (LINE.speed - R.floorSpeed) * k;
+      speed = R.floorSpeed * k0 + (V - R.floorSpeed * k0) * k;
       // The walls close in at `taper` m per m: an item keeps its share of the width, a bit faster.
       const taper = (floorHalf - mouthHalf) / R.funnelLength;
       latTarget = -(Math.max(-1.2, Math.min(1.2, v / half))) * taper * speed * R.funnelSqueeze;
@@ -448,7 +516,7 @@ export function sampleBelt(f: MachineFrame, px: number, py: number, pz: number, 
       half = mouthHalf;
       slope = Math.atan2(H - R.floorHeight, L - t0);
       surfaceY = R.floorHeight + ((t - t0) / (L - t0)) * (H - R.floorHeight);
-      latTarget = inclineSqueeze(v, (t - t0) / (L - t0), L - t0);
+      latTarget = inclineSqueeze(v, (t - t0) / (L - t0), L - t0, k0);
     }
   } else if (kind === 'feeder') {
     half = LINE.feederMouthWidth / 2;
@@ -456,9 +524,9 @@ export function sampleBelt(f: MachineFrame, px: number, py: number, pz: number, 
     if (u > u0) {
       slope = Math.atan2(H, L / 2 - u0);
       surfaceY = ((u - u0) / (L / 2 - u0)) * H;
-      latTarget = inclineSqueeze(v, (u - u0) / (L / 2 - u0), L / 2 - u0);
+      latTarget = inclineSqueeze(v, (u - u0) / (L / 2 - u0), L / 2 - u0, k0);
     } else surfaceY = 0;
-  } else if (kind === 'corner') {
+  } else if (turns) {
     // Quarter circle of radius R around the pivot at (−L/2, R): from the input edge to the right-hand edge.
     const R = LINE.cornerRadius;
     const pu = u + L / 2, pv = v - R;
@@ -471,7 +539,9 @@ export function sampleBelt(f: MachineFrame, px: number, py: number, pz: number, 
     du = -rv;
     dv = rx;
     // Outward = toward positive offset.
-    if (v < -MACHINES.corner.left || v > MACHINES.corner.right) return false;
+    if (v < -MACHINES[kind].left || v > MACHINES[kind].right) return false;
+    fromStart = Math.atan2(pu, -pv) * R;
+    toEnd = (Math.PI / 2) * R - fromStart;
   }
   if (Math.abs(offset) > half + mg) return false;
   const above = py - surfaceY;
@@ -482,18 +552,20 @@ export function sampleBelt(f: MachineFrame, px: number, py: number, pz: number, 
   out.ax = a.x * cs;
   out.az = a.z * cs;
   out.ay = Math.sin(slope);
-  const l = kind === 'corner' ? dirToWorld(f, rx, rv) : dirToWorld(f, 0, 1);
+  const l = turns ? dirToWorld(f, rx, rv) : dirToWorld(f, 0, 1);
   out.lx = l.x;
   out.lz = l.z;
   out.offset = offset;
   out.surfaceY = surfaceY;
   out.u = u;
+  out.fromStart = fromStart;
+  out.toEnd = toEnd;
   out.inEjectZone = (kind === 'magnet' || kind === 'sorter') && Math.abs(u) <= LINE.ejectZone;
   out.speed = speed;
-  out.latTarget = Number.isNaN(latTarget) ? Math.max(-LINE.maxCenteringSpeed, Math.min(LINE.maxCenteringSpeed, -LINE.centering * offset)) : latTarget;
+  out.latTarget = Number.isNaN(latTarget) ? k0 * Math.max(-LINE.maxCenteringSpeed, Math.min(LINE.maxCenteringSpeed, -LINE.centering * offset)) : latTarget;
   out.guard = guard;
   // Turning from +u to +v is a negative rotation around +Y (mirrored: positive).
-  out.yawRate = kind === 'corner' ? (-f.mv * LINE.speed) / LINE.cornerRadius : 0;
+  out.yawRate = turns ? (-f.mv * V) / LINE.cornerRadius : 0;
   return true;
 }
 
@@ -501,12 +573,12 @@ export function sampleBelt(f: MachineFrame, px: number, py: number, pz: number, 
  * Sideways velocity on an incline, `k` (0..1) of the way up a `len` m incline: the allowed width shrinks from the
  * mouth to LINE.inclineTopHalf at the top, and items close in at least as fast (plain centering if that is faster).
  */
-function inclineSqueeze(v: number, k: number, len: number): number {
+function inclineSqueeze(v: number, k: number, len: number, speedFactor: number): number {
   const mouthHalf = LINE.feederMouthWidth / 2, top = LINE.inclineTopHalf;
   const allowed = mouthHalf + (top - mouthHalf) * k;
   const squeeze = -(Math.max(-1.5, Math.min(1.5, v / allowed))) * ((mouthHalf - top) / len) * LINE.speed * 1.3;
   const center = Math.max(-LINE.maxCenteringSpeed, Math.min(LINE.maxCenteringSpeed, -LINE.centering * v));
-  return Math.abs(squeeze) > Math.abs(center) ? squeeze : center;
+  return (Math.abs(squeeze) > Math.abs(center) ? squeeze : center) * speedFactor;
 }
 
 /**
@@ -532,7 +604,7 @@ export function ejects(m: MachineState, material: MaterialId): boolean {
   return false;
 }
 
-/** Whether a separator takes this item out. Never a composite: a line can't open it, it rides on to the end. */
+/** Whether a separator takes this item out. Never a composite: only a crusher opens it (systems/crusher.ts). */
 export function ejectsItem(m: MachineState, def: ItemDef): boolean {
   return !def.composite && !def.find && ejects(m, def.material);
 }

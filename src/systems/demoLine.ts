@@ -8,8 +8,8 @@ import { machineFrame, machinePorts, receiverPose, toWorld } from './machines';
 
 /**
  * Debug (F3): a complete sorting line, free, replacing the machines in place. The receiving floor covers the
- * unloading zone; the line runs north past the magnet and two optical sorters (aluminium, copper), each with its bin
- * under its chute on the east side, turns west along the back fence, comes back south and ends over the landfill's
+ * unloading zone; the line runs north past the crusher, the magnet and two optical sorters (aluminium, copper), each with its bin
+ * under its chute (the aluminium one on the west side), turns west along the back fence, comes back south and ends over the landfill's
  * opening.
  */
 
@@ -24,19 +24,15 @@ interface Step {
 
 /** Rotations: 1 = north (−Z), 2 = west, 3 = south. Corners turn right, or left when mirrored. */
 const STEPS: Step[] = [
+  { kind: 'crusher', rot: 1, mirror: true },
   { kind: 'magnet', rot: 1, bin: 'steel' },
-  { kind: 'belt', rot: 1 },
-  { kind: 'sorter', rot: 1, target: 'aluminium', bin: 'aluminium' },
-  { kind: 'belt', rot: 1 },
+  { kind: 'sorter', rot: 1, mirror: true, target: 'aluminium', bin: 'aluminium' },
   { kind: 'sorter', rot: 1, target: 'copper', bin: 'copper' },
   { kind: 'corner', rot: 1, mirror: true },
-  { kind: 'belt', rot: 2 },
-  { kind: 'belt', rot: 2 },
+  { kind: 'longBelt', rot: 2 },
   { kind: 'corner', rot: 2, mirror: true },
-  { kind: 'belt', rot: 3 },
-  { kind: 'belt', rot: 3 },
-  { kind: 'belt', rot: 3 },
-  { kind: 'belt', rot: 3 },
+  { kind: 'longBelt', rot: 3 },
+  { kind: 'longBelt', rot: 3 },
   { kind: 'belt', rot: 3 },
   { kind: 'corner', rot: 3 },
   { kind: 'belt', rot: 2 },

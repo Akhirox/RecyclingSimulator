@@ -33,7 +33,10 @@ import { DockMarkings } from './entities/dock2';
 import { openDocks } from './systems/docks';
 import { levelOf, profileOf } from './systems/team';
 import { ConveyorSystem } from './entities/conveyors';
-import { MACHINES } from './data/machines';
+import { isLinePiece, MACHINES } from './data/machines';
+import { CrusherSystem } from './entities/crushers';
+import { crusherKg } from './systems/crusher';
+import { linePrompt } from './ui/linePrompt';
 import { buildDemoLine } from './systems/demoLine';
 import { dropPile } from './entities/spawn';
 import { Hud } from './ui/hud';
@@ -85,6 +88,9 @@ async function bootstrap(): Promise<void> {
   const docks = new DockMarkings(renderer.scene);
   const machineField = new MachineField(renderer.scene, physics);
   const conveyors = new ConveyorSystem(items, carry.isHeld);
+  const dust = new Dust(renderer.scene);
+  const crushers = new CrusherSystem({ scene: renderer.scene, items, conveyors, isHeld: carry.isHeld, dust: (p, k) => dust.spawn(p, k) });
+  renderer.aoHidden.push(...crushers.objects);
   const robots = new RobotSystem(renderer.scene, physics, items, state, carry.isHeld, () => player.position,
     (h, id) => machineField.linkCollider(h, id),
     (dock) => {
@@ -95,6 +101,7 @@ async function bootstrap(): Promise<void> {
   const syncMachines = () => {
     const changed = machineField.syncFromState(state);
     conveyors.setMachines(state);
+    crushers.sync(state);
     robots.sync();
     for (const m of changed) conveyors.clearFootprint(m);
   };
@@ -103,6 +110,11 @@ async function bootstrap(): Promise<void> {
     syncMachines();
     if (toast) hudBarRef?.toast(toast);
   });
+  // A crusher put away: what it held lies where it stood.
+  layout.onSpill = (ids, m) => {
+    dropPile(items, ids, { x: m.x, z: m.z, w: 3, d: 3 });
+    hudBarRef?.toast(fr.line.spilled(ids.length));
+  };
   const traffic = new Traffic(renderer.scene, items);
   const drops = new DropContainers(renderer.scene, physics, items);
   drops.syncPads(state);
@@ -119,7 +131,7 @@ async function bootstrap(): Promise<void> {
   };
   // All the waste still on the site (the day's goal): every item still in the world is unsorted.
   const wasteKg = () => {
-    let kg = 0;
+    let kg = crusherKg(state);
     // A rare find left on the ground is not waste: it does not fail the day.
     for (const it of items.all()) if (!it.def.find) kg += it.def.massKg;
     return kg;
@@ -186,7 +198,6 @@ async function bootstrap(): Promise<void> {
     acceptContract: (contractId) => commands.dispatch({ type: 'acceptContract', playerId: LOCAL_PLAYER_ID, contractId }),
   });
 
-  const dust = new Dust(renderer.scene);
   renderer.aoHidden.push(...dust.objects);
   events.on('containerFull', (e) => popups.spawn(e.position, e.containerId === LANDFILL_ID ? fr.toast.landfillFull : fr.toast.binFull, 'bad'));
 
@@ -245,8 +256,7 @@ async function bootstrap(): Promise<void> {
       if (r) return fr.machines.pickRobot(profileOf(state, m).name, fr.robots.status[r.status], fr.robots.filters[m.filter ?? 'all']);
     }
     if (m) {
-      if (m.kind === 'sorter') return fr.machines.pickSorter(fr.materials[m.target ?? 'aluminium']);
-      if (m.kind === 'receiver') return fr.machines.pickReceiver(!!m.overflow);
+      if (isLinePiece(m.kind)) return linePrompt(m, conveyors.status(m.id), conveyors.chuteFull(m.id), conveyors.traffic(m.id));
       return fr.machines.pick(fr.machines.names[m.kind]);
     }
     return fr.layout.pick;
@@ -282,7 +292,7 @@ async function bootstrap(): Promise<void> {
   /** The day goes on (also behind a window, or while the pointer comes back). */
   const running = () => state.phase === 'work' && !paused && !screens.stopsGame;
   sound = new Soundscape({
-    state, items, carry, player, broom, conveyors, traffic, robots, commands, camera: renderer.camera,
+    state, items, carry, player, broom, conveyors, crushers, traffic, robots, commands, camera: renderer.camera,
     onHeavyImpact: (p, k) => dust.spawn(p, k),
   });
   const run = new HandRun();
@@ -327,6 +337,7 @@ async function bootstrap(): Promise<void> {
       carry.fixedUpdate(dt);
       broom.fixedUpdate(dt);
       conveyors.fixedUpdate(dt);
+      crushers.fixedUpdate(dt);
       robots.fixedUpdate(dt);
       untangler.fixedUpdate(dt);
       breakage.beforeStep();
@@ -363,9 +374,12 @@ async function bootstrap(): Promise<void> {
       else carry.aimed = null; // Nothing is aimed at with the broom out: no stale target.
       broom.frameUpdate(renderer.camera, frameDt);
       if (isRunning) {
-        const recs = state.machines.filter((m) => m.kind === 'receiver');
-        machineField.frameUpdate(frameDt, recs.length === 0 || recs.some((r) => conveyors.floorRunning(r.id)), recs.some((r) => r.overflow));
+        machineField.frameUpdate(frameDt, (id) => {
+          const floor = conveyors.floorMoving(id);
+          return { status: conveyors.status(id), moving: conveyors.moving(id), floor, busy: crushers.busy(id) };
+        });
       }
+      crushers.frameUpdate(isRunning ? frameDt : 0);
       robots.frameUpdate(isRunning ? frameDt : 0);
       hands.update({
         held: carry.heldItem,
@@ -464,7 +478,7 @@ async function bootstrap(): Promise<void> {
 
   if (import.meta.env.DEV) {
     (window as unknown as { __game: unknown }).__game = {
-      state, physics, player, input, renderer, items, carry, broom, hands, machineField, conveyors, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, billboard, sound, dust, hudBar, robots, progress, run, marks, showcase, untangler, breakage, dev,
+      state, physics, player, input, renderer, items, carry, broom, hands, machineField, conveyors, crushers, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, billboard, sound, dust, hudBar, robots, progress, run, marks, showcase, untangler, breakage, dev,
     };
   }
 }

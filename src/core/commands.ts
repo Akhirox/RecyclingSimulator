@@ -25,6 +25,11 @@ export type Command =
   | { type: 'setSorter'; playerId: number; machineId: string }
   | { type: 'setRobot'; playerId: number; machineId: string }
   | { type: 'setOverflow'; playerId: number; machineId: string }
+  | { type: 'setSplitter'; playerId: number; machineId: string }
+  | { type: 'toggleMachine'; playerId: number; machineId: string }
+  | { type: 'stopLine'; playerId: number; machineId: string; stopped: boolean }
+  | { type: 'upgradeMachine'; playerId: number; machineId: string }
+  | { type: 'upgradeLine'; playerId: number; machineId: string }
   | { type: 'robotOrder'; playerId: number; machineId: string; name?: string; filter?: RobotFilter; post?: RobotPost }
   | { type: 'robotUpgrade'; playerId: number; machineId: string; upgrade: RobotUpgradeId }
   | { type: 'teamOrder'; playerId: number; mode?: TeamMode; priority?: TeamPriority }

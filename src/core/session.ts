@@ -27,6 +27,7 @@ import { fr } from '../i18n/fr';
 import { buyUpgrade } from '../systems/shop';
 import { buyMachine, canBuyMachine, sellStock } from '../systems/machines';
 import { MACHINE_ORDER } from '../data/machines';
+import { upgradeLine } from '../systems/line';
 import { pickWeighted } from '../systems/rng';
 import { ENVIRONMENT, SAVE, VEHICLES, type CategoryId } from '../data/economy';
 import { answerWeighing, askedRequest, makeWeighing, mustStop, tickWeighing, type WeighResult } from '../systems/weighing';
@@ -111,7 +112,15 @@ export class Session {
       if (!canBuyMachine(this.state, cmd.kind)) return;
       if (!buyMachine(this.state, cmd.kind)) return;
       this.saveEvening();
-      this.d.hudBar.toast(fr.machines.delivered(fr.machines.names[cmd.kind], MACHINE_ORDER.indexOf(cmd.kind) + 1));
+      this.d.hudBar.toast(fr.machines.delivered(fr.machines.names[cmd.kind], (MACHINE_ORDER.indexOf(cmd.kind) + 1) % 10));
+      if (this.d.screens.isOpen) this.openShop();
+    });
+    d.commands.register('upgradeLine', (cmd) => {
+      const tier = upgradeLine(this.state, cmd.machineId);
+      if (tier === null) return;
+      this.d.syncWorld();
+      this.saveEvening();
+      this.d.hudBar.toast(fr.line.lineUpgraded(fr.line.tier(tier)));
       if (this.d.screens.isOpen) this.openShop();
     });
     d.commands.register('sellStock', (cmd) => {
@@ -462,6 +471,7 @@ export class Session {
       team: this.teamHandlers(),
       buy: (upgrade, material) => cmd.dispatch({ type: 'buyUpgrade', playerId: LOCAL_PLAYER_ID, upgrade, material }),
       buyMachine: (kind) => cmd.dispatch({ type: 'buyMachine', playerId: LOCAL_PLAYER_ID, kind }),
+      upgradeLine: (machineId) => cmd.dispatch({ type: 'upgradeLine', playerId: LOCAL_PLAYER_ID, machineId }),
       robot: () => this.openRobot(),
       sellStock: (kind) => cmd.dispatch({ type: 'sellStock', playerId: LOCAL_PLAYER_ID, kind }),
       next: () => {

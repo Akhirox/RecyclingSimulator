@@ -1,0 +1,55 @@
+import type { SplitMode } from '../data/machines';
+import type { PieceStatus } from '../entities/conveyors';
+
+const MK = ['Mk I', 'Mk II', 'Mk III'];
+
+/** Player-facing text about running the sorting line: stop, speed tiers, splitter, crusher. `fr.line`. */
+export const frLine = {
+  tier: (t: number) => MK[t - 1],
+  crusherSign: 'BROYEUR',
+  crusherWarning: 'DANGER : NE PAS MONTER',
+  status: { run: 'en marche', stop: 'arrêtée', wait: 'attend la suite', jam: 'bourrage' } as Record<PieceStatus, string>,
+  chuteFull: 'goulotte pleine : videz la benne',
+  perMin: (n: number) => `${n} objets/min`,
+  bottleneck: (pct: number) => `goulot : fait attendre la ligne ${pct} % du temps`,
+  inside: (n: number) => `${n} à broyer`,
+  stopKey: (stopped: boolean) => `B : ${stopped ? 'relancer' : 'arrêter'} (maintenir : toute la ligne)`,
+  upgradeKey: (tier: string, eur: string) => `U : ${tier}, ${eur}`,
+  moveKeys: 'F : déplacer · X : ranger',
+  splitKey: (mode: string) => `E : aiguillage (${mode})`,
+  sorterKey: (mat: string) => `E : trie ${mat}`,
+  gateKey: (open: boolean) => `E : ${open ? 'fermer' : 'ouvrir'} les trappes`,
+  split: { alternate: 'un sur deux', straight: 'tout droit', side: 'sur le côté' } as Record<SplitMode, string>,
+  splitSet: (mode: string) => `Aiguillage : ${mode}`,
+  stopped: (name: string) => `${name} : arrêt. Ce qui arrive attend derrière`,
+  started: (name: string) => `${name} : en marche`,
+  allStopped: (n: number) => `ARRÊT D'URGENCE : ligne arrêtée (${n} machine${n > 1 ? 's' : ''})`,
+  allStarted: (n: number) => `Ligne relancée (${n} machine${n > 1 ? 's' : ''})`,
+  upgraded: (name: string, tier: string) => `${name} passe en ${tier}`,
+  lineUpgraded: (tier: string) => `Toute la ligne passe en ${tier}`,
+  maxTier: 'Déjà au niveau le plus rapide',
+  noCash: (eur: string) => `Il faut ${eur} pour l'accélérer`,
+  spilled: (n: number) => `Broyeur rangé : ${n} objet${n > 1 ? 's' : ''} ressorti${n > 1 ? 's' : ''} au sol`,
+  shop: {
+    title: 'Vitesse des lignes',
+    intro: 'Mk I (jaune), Mk II (bleu), Mk III (violet) : tapis plus rapides, plus d\'objets par minute, plus d\'électricité. Une ligne avance au rythme de sa pièce la plus lente. Vous pouvez aussi accélérer une seule pièce : visez-la et appuyez sur U.',
+    line: (n: number) => `Ligne ${n}`,
+    pieces: (n: number) => `${n} pièces`,
+    rate: (n: number) => `environ ${n} objets/min`,
+    slow: (names: string) => `Freinée par : ${names}`,
+    even: 'Toutes les pièces vont à la même vitesse',
+    stopped: (n: number) => `${n} arrêtée${n > 1 ? 's' : ''}`,
+    upgrade: (tier: string, eur: string) => `Tout en ${tier} : ${eur}`,
+    best: 'Vitesse maximale',
+    perDay: (eur: string) => `${eur} / jour`,
+  },
+  requires: (name: string) => `Il faut d'abord : ${name}`,
+  names: { longBelt: 'Tapis roulant long (6 m)', splitter: 'Aiguillage', crusher: 'Broyeur' },
+  short: { longBelt: 'Tapis 6 m', splitter: 'Aiguillage', crusher: 'Broyeur' },
+  effects: {
+    longBelt: 'Deux tapis en un, pour les grandes distances.',
+    splitter: 'Envoie les objets tout droit, sur le côté, ou un sur deux (E). Pour partager une ligne chargée entre deux rangées de machines, ou contourner une partie de la ligne. Si un côté est bloqué, tout passe par l\'autre.',
+    crusher: 'Les objets mixtes (machine à laver, télé, fenêtre…) sont poussés dans la trémie, broyés, et leurs morceaux reviennent un par un sur le tapis, prêts à être triés. Le reste passe tout droit. Placez-le avant l\'aimant et les trieuses. On peut aussi y jeter les objets à la main.',
+  },
+  chores: { longBelt: '', splitter: '', crusher: 'casser les objets mixtes à la main' },
+};

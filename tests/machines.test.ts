@@ -23,7 +23,7 @@ function piece(kind: MachineState['kind'], x: number, z: number, rot = 0, mirror
   return { id, kind, x, z, rot, mirror, ...(kind === 'sorter' ? { target: 'aluminium' as const } : {}) };
 }
 
-const sample = (): BeltSample => ({ ax: 0, ay: 0, az: 0, lx: 0, lz: 0, offset: 0, surfaceY: 0, u: 0, inEjectZone: false, speed: 0, latTarget: 0, guard: true, yawRate: 0 });
+const sample = (): BeltSample => ({ ax: 0, ay: 0, az: 0, lx: 0, lz: 0, offset: 0, surfaceY: 0, u: 0, fromStart: 0, toEnd: 0, inEjectZone: false, speed: 0, latTarget: 0, guard: true, yawRate: 0 });
 
 describe('sorting line: geometry', () => {
   it('footprints follow the rotation and the chute side', () => {
@@ -420,8 +420,9 @@ describe('sorting line: demo line (F3)', () => {
       const mat = m.kind === 'magnet' ? 'steel' : m.target!;
       const bin = s.bins.find((b) => b.accepts === mat)!;
       const bf = binFootprint(bin.x, bin.z, bin.rot), mf = machineFootprint(m.kind, m.x, m.z, m.rot, m.mirror);
-      // Flow north, chute east.
-      expect(bf.x0).toBeCloseTo(mf.x1, 3);
+      // Flow north, chute east, or west when mirrored.
+      if (m.mirror) expect(bf.x1).toBeCloseTo(mf.x0, 3);
+      else expect(bf.x0).toBeCloseTo(mf.x1, 3);
       expect(bf.z0).toBeLessThan(m.z - LINE.ejectZone - 0.5);
       expect(bf.z1).toBeGreaterThan(m.z + LINE.ejectZone + 0.5);
     }

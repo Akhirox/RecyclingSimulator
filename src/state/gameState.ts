@@ -4,7 +4,8 @@ import { BIN_DEFS } from '../data/bins';
 import { WORLD } from '../data/world';
 import type { CategoryId, VehicleKind } from '../data/economy';
 import { SHOP, type UpgradeId } from '../data/shop';
-import type { MachineKind } from '../data/machines';
+import type { MachineKind, SplitMode } from '../data/machines';
+import type { ItemId } from '../data/items';
 import type { RobotFilter } from '../data/robots';
 import type { WeatherId } from '../data/look';
 import type { DayEventId } from '../data/dayEvents';
@@ -253,8 +254,23 @@ export interface MachineState {
   filter?: RobotFilter;
   /** Receiving floor: overflow gates open (a full funnel sends items out sideways instead of stopping the floor). */
   overflow?: boolean;
+  /** Line piece: speed tier, 1 (or missing) to LINE_TIERS.length; stopped by the player. */
+  tier?: number;
+  stopped?: boolean;
+  /** Splitter: where it sends items. */
+  split?: SplitMode;
+  /** Crusher: what is inside. */
+  hopper?: HopperState;
   /** Robot's dock: its robot's identity, experience and upgrades. */
   bot?: RobotProfile;
+}
+
+/** What a crusher holds (GDD § 8.5): items waiting (the first one is being crushed) and pieces about to come out. */
+export interface HopperState {
+  queue: ItemId[];
+  /** Time left on the first one (s). */
+  left: number;
+  out: ItemId[];
 }
 
 /** A robot of the crew (GDD § 8.8). It keeps this when its dock is moved, put away and placed again. */
@@ -312,6 +328,8 @@ export interface GameState {
   machines: MachineState[];
   /** Bought pieces not placed (or put away): how many of each kind. */
   inventory: Partial<Record<MachineKind, number>>;
+  /** Speed tiers (over 1) of the line pieces in the inventory. */
+  stockTiers: Partial<Record<MachineKind, number[]>>;
   /** Counter for machine ids. */
   machineSeq: number;
   team: TeamState;
@@ -382,6 +400,7 @@ export function createInitialState(seed = Date.now() | 0): GameState {
     upgrades: noUpgrades(),
     machines: [],
     inventory: {},
+    stockTiers: {},
     machineSeq: 0,
     team: newTeam(),
     collectionPaused: false,

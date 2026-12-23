@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { AUDIO, IMPACT, PLAYER_SOUND, DAY_SOUND, VEHICLE_SOUND, ITEM_SOUND, COMBO_SCALE } from '../data/audio';
 import { PHYSICS } from '../data/physics';
-import { MACHINES } from '../data/machines';
+import { LINE, MACHINES } from '../data/machines';
+import type { CrusherSystem } from '../entities/crushers';
 import type { CrashSound } from '../data/composites';
 import type { GameState } from '../state/gameState';
 import type { ItemManager, Item } from '../entities/items';
@@ -17,7 +18,7 @@ import type { CommandBus } from '../core/commands';
 import type { GameEvents } from '../core/events';
 import { LANDFILL_ID } from '../systems/containers';
 import { realSecondsLeft } from '../systems/day';
-import { machineFrame, toWorld } from '../systems/machines';
+import { machineFrame, pieceSpeed, toWorld } from '../systems/machines';
 import { AudioEngine, type Vec3 } from './engine';
 import { Voices, type Loop } from './voices';
 
@@ -28,6 +29,7 @@ export interface SoundscapeDeps {
   player: FpsController;
   broom: Broom;
   conveyors: ConveyorSystem;
+  crushers: CrusherSystem;
   traffic: Traffic;
   robots: RobotSystem;
   commands: CommandBus;
@@ -58,6 +60,7 @@ export class Soundscape {
   // Loops
   private conveyor: Loop | null = null;
   private clatter: Loop | null = null;
+  private crusher: Loop | null = null;
   private scrape: Loop | null = null;
   private charge: Loop | null = null;
   private wind: Loop | null = null;
@@ -79,6 +82,8 @@ export class Soundscape {
           return () => (d.state.money > before ? this.v.cash() : this.v.denied());
         case 'buyUpgrade':
         case 'buyMachine':
+        case 'upgradeMachine':
+        case 'upgradeLine':
         case 'placeOrder':
           return () => (d.state.money < before ? this.v.buy() : this.v.denied());
         case 'placeMachine':
@@ -88,7 +93,14 @@ export class Soundscape {
         case 'storeMachine':
           return () => this.v.machineUp();
         case 'setSorter':
+        case 'setSplitter':
           return () => this.v.click();
+        case 'toggleMachine':
+        case 'stopLine':
+          return () => {
+            const m = d.state.machines.find((x) => x.id === cmd.machineId);
+            if (m) this.v.machineSwitch(!m.stopped, cmd.type === 'stopLine', { x: m.x, y: 1, z: m.z });
+          };
         default:
           return undefined;
       }
@@ -259,14 +271,17 @@ export class Soundscape {
     if (pieces.length > 0 || rec) {
       this.conveyor ??= this.v.conveyorLoop({ x: 0, y: 1, z: 0 });
       // The drone comes from the nearest piece.
-      let best = Infinity, bx = 0, bz = 0;
+      let best = Infinity, bx = 0, bz = 0, speed = 1;
       for (const m of line) {
+        if (!conveyors.moving(m.id)) continue;
         const c = toWorld(machineFrame(m), MACHINES[m.kind].length / 2, 0);
         const d2 = (c.x - _pos.x) ** 2 + (c.z - _pos.z) ** 2;
-        if (d2 < best) { best = d2; bx = c.x; bz = c.z; }
+        if (d2 < best) { best = d2; bx = c.x; bz = c.z; speed = pieceSpeed(m) / LINE.speed; }
       }
-      this.conveyor?.at({ x: bx, y: 1, z: bz });
-      this.conveyor?.level(0.9 * world, 0.2);
+      // Everything stopped: silence.
+      if (best < Infinity) this.conveyor?.at({ x: bx, y: 1, z: bz });
+      this.conveyor?.set('speed', speed);
+      this.conveyor?.level(best < Infinity ? 0.9 * world : 0, 0.2);
     } else if (this.conveyor) {
       this.conveyor.stop();
       this.conveyor = null;
@@ -275,10 +290,20 @@ export class Soundscape {
       const c = toWorld(machineFrame(rec), 3.8, 0);
       this.clatter ??= this.v.clatterLoop({ x: c.x, y: 0.3, z: c.z });
       this.clatter?.at({ x: c.x, y: 0.3, z: c.z });
-      this.clatter?.level(conveyors.floorRunning(rec.id) ? world : 0, 0.15);
+      this.clatter?.level(conveyors.floorRunning(rec.id) && !rec.stopped ? world : 0, 0.15);
     } else if (this.clatter) {
       this.clatter.stop();
       this.clatter = null;
+    }
+    // Crushers: the growl of the nearest one at work, and its teeth.
+    const near = this.d.crushers.working().sort((a, b) => (a.x - _pos.x) ** 2 + (a.z - _pos.z) ** 2 - (b.x - _pos.x) ** 2 - (b.z - _pos.z) ** 2)[0];
+    if (near) this.crusher ??= this.v.crusherLoop(near);
+    if (near) this.crusher?.at(near);
+    this.crusher?.level(near ? world : 0, 0.25);
+    for (const n of this.d.crushers.noises.splice(0)) {
+      if (!world) continue;
+      if (n.kind === 'done') this.v.crash(n.crash, true, n);
+      else this.v.crusherBite(n.crash, n.kind === 'in' ? 1 : 0.6, n);
     }
     for (const e of conveyors.ejections.splice(0)) {
       if (!world) continue;

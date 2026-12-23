@@ -88,7 +88,7 @@ export const frHelp = {
     event: (e: string) => `Événement : ${e}`,
     actions: {
       endDay: 'Finir la journée', client: 'Faire venir un client', suspect: 'Client au poids suspect', lot: 'Tas à trier', find: 'Trouvaille', composites: 'Objets à casser',
-      clean: 'Vider le site', fillBins: 'Remplir les bennes', unlock: 'Tout débloquer', machines: 'Une machine de chaque', demo: 'Ligne de tri montée',
+      clean: 'Vider le site', fillBins: 'Remplir les bennes', unlock: 'Tout débloquer', machines: 'Une machine de chaque', demo: 'Ligne de tri montée', lineTier: 'Ligne : vitesse suivante',
       robots: '3 robots en stock', level: '+1 niveau', modules: 'Tous les modules', tutorial: 'Refaire les premiers pas', tips: 'Revoir les astuces', restart: 'Nouvelle partie de test',
     },
     done: 'Fait',

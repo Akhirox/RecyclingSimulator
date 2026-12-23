@@ -9,7 +9,7 @@ import type { MaterialId } from './materials';
  * systems/machines.ts), not by friction: the belt surfaces themselves are frictionless.
  */
 
-export type MachineKind = 'receiver' | 'feeder' | 'belt' | 'corner' | 'magnet' | 'sorter' | 'robot';
+export type MachineKind = 'receiver' | 'feeder' | 'belt' | 'longBelt' | 'corner' | 'splitter' | 'magnet' | 'sorter' | 'crusher' | 'robot';
 
 export interface MachineDef {
   kind: MachineKind;
@@ -27,6 +27,8 @@ export interface MachineDef {
   right: number;
   /** Whether it can be mirrored (G while placing it): corners turn the other way, separators eject on the left. */
   mirrorable: boolean;
+  /** Must be owned (placed or in stock) before this one is sold. */
+  requires?: MachineKind;
 }
 
 export const MACHINES: Record<MachineKind, MachineDef> = {
@@ -35,17 +37,22 @@ export const MACHINES: Record<MachineKind, MachineDef> = {
   receiver: { kind: 'receiver', price: 1200, dailyCost: 10, length: 13.4, left: 4.5, right: 4.5, mirrorable: false },
   feeder: { kind: 'feeder', price: 350, dailyCost: 4, length: 6, left: 1.35, right: 1.35, mirrorable: false },
   belt: { kind: 'belt', price: 60, dailyCost: 1, length: 3, left: 0.8, right: 0.8, mirrorable: false },
+  longBelt: { kind: 'longBelt', price: 110, dailyCost: 2, length: 6, left: 0.8, right: 0.8, mirrorable: false },
   // A quarter circle of radius LINE.cornerRadius: from its input (middle of the back edge) to its output on the right.
   corner: { kind: 'corner', price: 90, dailyCost: 1, length: 2.4, left: 0.8, right: 1.6, mirrorable: true },
+  // A straight belt and a corner from the same input: a second output on the right (left when mirrored).
+  splitter: { kind: 'splitter', price: 280, dailyCost: 2, length: 3, left: 0.8, right: 1.6, mirrorable: true },
   // Separators: their housing stands on posts 1.25 m left of the center line, clear of items riding on the rails.
   magnet: { kind: 'magnet', price: 600, dailyCost: 5, length: 3, left: 1.35, right: 1.8, mirrorable: true },
   sorter: { kind: 'sorter', price: 1200, dailyCost: 8, length: 3, left: 1.35, right: 1.8, mirrorable: true },
+  // Crusher: a belt running past a hopper on its right; the pieces come back onto the belt further on. See LINE.crusher.
+  crusher: { kind: 'crusher', price: 2400, dailyCost: 15, length: 4.5, left: 0.8, right: 2.6, mirrorable: true, requires: 'sorter' },
   // Sorting robot (GDD § 8.7): its dock, a charging pad; the robot drives out from it (see data/robots.ts).
   robot: { kind: 'robot', price: 1500, dailyCost: 12, length: 1.4, left: 0.7, right: 0.7, mirrorable: false },
 };
 
 /** The sorting line's pieces, in the shop's order. */
-export const LINE_ORDER: MachineKind[] = ['receiver', 'feeder', 'belt', 'corner', 'magnet', 'sorter'];
+export const LINE_ORDER: MachineKind[] = ['receiver', 'feeder', 'belt', 'longBelt', 'corner', 'splitter', 'magnet', 'sorter', 'crusher'];
 /** Robots, in the shop's order. */
 export const ROBOT_ORDER: MachineKind[] = ['robot'];
 /** Inventory order: hotbar slot i holds MACHINE_ORDER[i]. */
@@ -55,6 +62,34 @@ export const MACHINE_ORDER: MachineKind[] = [...LINE_ORDER, ...ROBOT_ORDER];
 export function isLinePiece(kind: MachineKind): boolean {
   return kind !== 'robot';
 }
+
+/** A line piece's speed tier (Mk I, II, III): what it changes. */
+export interface LineTier {
+  /** Speed, times the first tier's. */
+  speed: number;
+  /** Price of going from the tier before to this one, as a share of the piece's price. */
+  price: number;
+  /** Daily cost, times the first tier's (rounded up). */
+  upkeep: number;
+  /**
+   * Items a whole line at this tier takes from its receiving floor per minute, as measured in the browser (demo line,
+   * floor always loaded). For the shop and the economy model: the physics sets the real figure.
+   */
+  itemsPerMin: number;
+  /** Accent paint and frame paint. */
+  accent: number;
+  frame: number;
+}
+
+export const LINE_TIERS: LineTier[] = [
+  { speed: 1, price: 0, upkeep: 1, itemsPerMin: 16, accent: 0xe8c22a, frame: 0x3e6d8c },
+  { speed: 1.5, price: 0.6, upkeep: 1.6, itemsPerMin: 24, accent: 0x27b6e6, frame: 0xd5dadd },
+  { speed: 2.1, price: 1, upkeep: 2.4, itemsPerMin: 32, accent: 0xa65cff, frame: 0x33373f },
+];
+
+/** Where the splitter sends items, in the order E cycles through. */
+export type SplitMode = 'alternate' | 'straight' | 'side';
+export const SPLIT_MODES: SplitMode[] = ['alternate', 'straight', 'side'];
 
 /** What the optical sorter can be set to eject, in the order E cycles through. */
 export const SORTER_TARGETS: MaterialId[] = ['steel', 'aluminium', 'copper', 'waste'];
@@ -193,6 +228,51 @@ export const LINE = {
    */
   jamGhostAfter: 2,
   jamGhostS: 1.5,
+  /**
+   * Holding back. A piece whose items can't go on (the next piece is stopped, is itself waiting, or still has an item
+   * less than `entryGap` m from its input) waits once one of them is less than `exitZone` m from its end.
+   */
+  exitZone: 0.4,
+  entryGap: 0.7,
+  /** Separators: this many items at rest on the chute (its bin is full) make the piece wait. */
+  chuteFull: 4,
+  chuteRestSpeed: 0.25,
+  /** A piece shows as jammed this long (s) after an item stuck on it needed this many nudges in a row. */
+  jamShowS: 4,
+  jamShowNudges: 2,
+  /** Holding B this long (s) does the same to the whole connected line. */
+  holdS: 0.55,
+  /** Traffic figures of a piece (items per minute, share of the time it holds the others back): averaged over (s). */
+  flowWindowS: 45,
+  /** From this share of the time, the prompt calls it the bottleneck. */
+  bottleneckShare: 0.12,
+  /**
+   * Crusher, in its flow frame (m). Mixed items are pushed off the belt around `ejectU` into the hopper; the pieces
+   * slide back onto the belt at `outU`. While pieces wait to come out, the belt before `gateU` gives way.
+   */
+  crusher: {
+    ejectU: -1.05,
+    gateU: 0.3,
+    outU: 1.35,
+    hopper: { u0: -2.05, u1: -0.05, v0: 0.72, v1: 2.4 },
+    /** Rim on the belt's side and around the rest; top of the rollers. */
+    lipHeight: 1.04,
+    rimHeight: 1.5,
+    rollerY: 0.62,
+    /** An item whose center is over the hopper and lower than this falls in. */
+    takeBelow: 1.85,
+    /** Where the pieces are let go: beside the belt, above the return slide. */
+    outV: 0.86,
+    outHeight: 0.5,
+    /** Speed at which they are pushed onto the belt (m/s). */
+    outPush: 1.5,
+    /** Items it holds: the one being crushed and those waiting. */
+    capacity: 3,
+    /** Time to crush one (s): fixed, plus per kg; an item that is not mixed just goes through. */
+    baseS: 2.2,
+    perKgS: 0.08,
+    throughS: 0.6,
+  },
   /** Magnetic snap when placing: a piece's input is pulled onto another's output closer than this (m). */
   snapDistance: 1.2,
   /** Share of the price paid back when a machine in the inventory is sold. */
@@ -217,5 +297,6 @@ export const LINE = {
     chute: 0xa7adb3,
     feeder: 0xe3b22b,
     roller: 0x8d949b,
+    crusher: 0xd9622b,
   },
 };

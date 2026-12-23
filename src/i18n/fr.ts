@@ -1,10 +1,12 @@
 import { frProgress } from './frProgress';
 import { frHelp } from './frHelp';
+import { frLine } from './frLine';
 
 /** All player-facing text (CLAUDE.md rule 7). */
 export const fr = {
   ...frProgress,
   ...frHelp,
+  line: frLine,
   gameTitle: 'Centre de recyclage',
   clickToPlay: 'Cliquer pour reprendre',
   freePointer: 'Cliquez pour reprendre les commandes',
@@ -26,8 +28,10 @@ export const fr = {
     ['R', 'Sortir / ranger le grand balai (clic gauche maintenu : balai au sol, pour pousser)'],
     ['E', 'Agir : ordinateur, machine, robot, pont-bascule'],
     ['F', 'Déplacer une benne ou une machine (en la regardant)'],
-    ['1 – 7', 'Sortir une machine ou un robot de l\'inventaire pour le poser'],
+    ['1 – 0', 'Sortir une machine de l\'inventaire pour la poser'],
     ['G', 'En posant une machine : l\'inverser'],
+    ['B', 'Arrêter / relancer la machine visée (maintenir : toute la ligne)'],
+    ['U', 'Accélérer la machine visée (niveau suivant)'],
     ['X', 'Ranger la machine visée dans l\'inventaire'],
     ['C', 'Mon robot : modules, défis, trouvailles'],
     ['V', 'Scanner (une fois installé)'],
@@ -364,7 +368,7 @@ export const fr = {
   machines: {
     title: 'Ligne de tri',
     intro: 'Des machines qui trient à votre place. Le plateau de réception se pose sur la zone de déchargement : les véhicules vident directement dessus, et il envoie tout sur un seul tapis. L\'aimant sort l\'acier, les trieuses optiques sortent le matériau choisi, chacune dans une goulotte. Posez une benne sous chaque goulotte et finissez la ligne au-dessus d\'une benne ou de la décharge.',
-    howTo: 'Les machines achetées vont dans votre inventaire (en bas de l\'écran) : touches 1 à 6 pour en sortir une et la poser. Elles se raccordent toutes seules bout à bout (flèches bleues). X range une machine dans l\'inventaire. Électricité et entretien facturés chaque soir, pour les machines posées.',
+    howTo: 'Les machines achetées vont dans votre inventaire (en bas de l\'écran) : touches 1 à 9 pour en sortir une et la poser. Elles se raccordent toutes seules bout à bout (flèches bleues). X range une machine dans l\'inventaire. Électricité et entretien facturés chaque soir, pour les machines posées.',
     owned: (n: number) => `${n} posée${n > 1 ? 's' : ''}`,
     inStock: (n: number) => `${n} en stock`,
     perDay: (eur: string) => `${eur} / jour une fois posée`,
@@ -378,6 +382,7 @@ export const fr = {
       magnet: 'Aimant suspendu',
       sorter: 'Trieuse optique',
       robot: 'Robot trieur',
+      ...frLine.names,
     } as Record<string, string>,
     short: {
       receiver: 'Plateau',
@@ -387,6 +392,7 @@ export const fr = {
       magnet: 'Aimant',
       sorter: 'Trieuse',
       robot: 'Robot',
+      ...frLine.short,
     } as Record<string, string>,
     effects: {
       receiver: 'Un fond mouvant de 8,6 × 7,6 m qui couvre la zone de déchargement : les véhicules vident dessus, il avance doucement, se resserre en entonnoir et monte tout sur un seul tapis. Quand la ligne est pleine, il s\'arrête ; E ouvre ses trappes de débord pour les robots. Une seule place possible : la zone de déchargement.',
@@ -396,6 +402,7 @@ export const fr = {
       magnet: 'Sort l\'acier de la ligne vers sa goulotte. Posez la benne Acier sous la goulotte.',
       sorter: 'Une caméra repère le matériau choisi et un jet d\'air l\'envoie dans la goulotte. E pour changer de matériau.',
       robot: 'Livré avec sa borne de recharge. Posez la borne où vous voulez : le robot ramasse les objets qui traînent à moins de 12 m et porte chacun dans la bonne benne (le tout-venant à la décharge). Il ne trie jamais faux, mais il est plus lent que vous et ne soulève pas plus de 30 kg. E sur la borne : tout, les métaux ou le tout-venant.',
+      ...frLine.effects,
     } as Record<string, string>,
     chores: {
       receiver: 'ramasser chaque déchargement à la main',
@@ -405,6 +412,7 @@ export const fr = {
       magnet: 'trier l\'acier à la main',
       sorter: 'trier l\'alu et le cuivre à la main',
       robot: 'ramasser ce qui traîne dans la cour',
+      ...frLine.chores,
     } as Record<string, string>,
     magnetSign: 'AIMANT',
     receiverSign: 'MARCHE',

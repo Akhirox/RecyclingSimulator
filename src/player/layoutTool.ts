@@ -9,13 +9,17 @@ import { LOCAL_PLAYER_ID, type CommandBus } from '../core/commands';
 import { WORLD } from '../data/world';
 import { PLAYER } from '../data/player';
 import { MACHINES, MACHINE_ORDER, LINE, isLinePiece, type MachineKind } from '../data/machines';
+import type { ItemId } from '../data/items';
+import { Ghost } from '../render/ghost';
+import { emptyHopper } from '../systems/crusher';
+import { cycleSplit, nextTierPrice, setLineStopped, toggleStop, upgradePiece } from '../systems/line';
 import { binFootprint, canPlaceBin, moveBin, snap, type Rect } from '../systems/layout';
 import { openDocks } from '../systems/docks';
 import { profileOf } from '../systems/team';
 import { fr } from '../i18n/fr';
 import {
   canPlaceMachine, machineFootprint, machinePorts, moveMachine, snapMachine, cycleSorterTarget, cycleRobotFilter, toggleOverflow, placeMachine, storeMachine,
-  stockOf, receiverPose, toWorld,
+  stockOf, stockTier, receiverPose, tierOf, toWorld,
 } from '../systems/machines';
 
 /** What can be moved: a bin, a placed machine, or a new piece taken from the inventory. */
@@ -37,20 +41,24 @@ interface Moving {
 const _eye = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 /** Hotbar keys: slot i holds MACHINE_ORDER[i]. */
-export const HOTBAR_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7'];
+export const HOTBAR_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0'];
 
 /**
  * Yard layout (GDD § 3.4): look at a bin or a machine, F to pick it up; it follows the aim on a grid,
  * the wheel rotates it by quarter turns, left click places it (green footprint), right click or F cancels.
- * Machines come from the inventory (keys 1–6), snap onto each other's ends, G mirrors them, X puts them back in the
- * inventory; E sets an optical sorter. The receiving floor has a single spot, on the unloading zone.
+ * Machines come from the inventory (keys 1–0), snap onto each other's ends, G mirrors them, X puts them back in the
+ * inventory; E sets a sorter or a splitter, B stops and restarts (held: the whole line), U buys a speed tier. The receiving floor has a single spot, on the unloading zone.
  */
 export class LayoutTool {
   private moving: Moving | null = null;
   private aimedTarget: Target | null = null;
-  private readonly ghost: THREE.Group;
-  private readonly ghostBox: THREE.Mesh;
-  private readonly ghostMat: THREE.MeshBasicMaterial;
+  private readonly ghost: Ghost;
+  /** What the ghost shows now (kind, side, tier or material). */
+  private ghostKey = '';
+  /** B held on a machine: since when (ms), and what the first press did. */
+  private holdingB: { id: string; since: number; stopped: boolean } | null = null;
+  /** What was inside a crusher put away. */
+  onSpill: ((ids: ItemId[], at: MachineState) => void) | null = null;
   /** Machines: arrows at the input and the output, showing the flow. */
   private readonly arrows: THREE.Mesh[];
   private readonly arrowMat: THREE.MeshBasicMaterial;
@@ -70,11 +78,7 @@ export class LayoutTool {
     /** After a machine was placed, moved, put away or set. */
     private readonly onMachinesChanged: (toast?: string) => void,
   ) {
-    this.ghost = new THREE.Group();
-    this.ghostMat = new THREE.MeshBasicMaterial({ color: WORLD.layout.validColor, transparent: true, opacity: 0.35, depthWrite: false });
-    this.ghostBox = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), this.ghostMat);
-    this.ghostBox.renderOrder = 2;
-    this.ghost.add(this.ghostBox);
+    this.ghost = new Ghost(scene);
     // Flat arrow pointing to +X, 1.1 m long.
     const shape = new THREE.Shape();
     shape.moveTo(-0.55, -0.12).lineTo(0.15, -0.12).lineTo(0.15, -0.3).lineTo(0.55, 0).lineTo(0.15, 0.3).lineTo(0.15, 0.12).lineTo(-0.55, 0.12).closePath();
@@ -82,13 +86,11 @@ export class LayoutTool {
     this.arrowMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthTest: false, side: THREE.DoubleSide });
     this.arrows = [0, 1].map(() => {
       const a = new THREE.Mesh(arrowGeo, this.arrowMat);
-      a.renderOrder = 3;
-      this.ghost.add(a);
+      a.renderOrder = 4;
+      a.visible = false;
+      scene.add(a);
       return a;
     });
-    this.ghost.visible = false;
-    scene.add(this.ghost);
-
     commands.register('moveBin', (c) => {
       if (moveBin(this.state, c.binId, c.x, c.z, c.rot)) {
         const b = this.state.bins.find((x) => x.id === c.binId)!;
@@ -105,8 +107,10 @@ export class LayoutTool {
       }
     });
     commands.register('storeMachine', (c) => {
+      const m = this.state.machines.find((x) => x.id === c.machineId), inside = m ? emptyHopper(m) : [];
       const kind = storeMachine(this.state, c.machineId);
-      if (kind) this.onMachinesChanged(fr.machines.stored(fr.machines.names[kind], MACHINE_ORDER.indexOf(kind) + 1));
+      if (kind) this.onMachinesChanged(fr.machines.stored(fr.machines.names[kind], (MACHINE_ORDER.indexOf(kind) + 1) % 10));
+      if (m && inside.length > 0) this.onSpill?.(inside, m);
     });
     commands.register('setSorter', (c) => {
       const mat = cycleSorterTarget(this.state, c.machineId);
@@ -116,11 +120,36 @@ export class LayoutTool {
       const open = toggleOverflow(this.state, c.machineId);
       if (open !== null) this.onMachinesChanged(open ? fr.machines.overflowOpen : fr.machines.overflowClosed);
     });
+    commands.register('setSplitter', (c) => {
+      const mode = cycleSplit(this.state, c.machineId);
+      if (mode) this.onMachinesChanged(fr.line.splitSet(fr.line.split[mode]));
+    });
+    commands.register('toggleMachine', (c) => {
+      const stopped = toggleStop(this.state, c.machineId);
+      const name = this.nameOf(c.machineId);
+      if (stopped !== null) this.onMachinesChanged(stopped ? fr.line.stopped(name) : fr.line.started(name));
+    });
+    commands.register('stopLine', (c) => {
+      const n = setLineStopped(this.state, c.machineId, c.stopped);
+      if (n > 0) this.onMachinesChanged(c.stopped ? fr.line.allStopped(n) : fr.line.allStarted(n));
+    });
+    commands.register('upgradeMachine', (c) => {
+      const m = this.state.machines.find((x) => x.id === c.machineId);
+      const price = m && isLinePiece(m.kind) ? nextTierPrice(m.kind, tierOf(m)) : null;
+      if (!m) return;
+      if (price === null) this.onMachinesChanged(fr.line.maxTier);
+      else if (!upgradePiece(this.state, m.id)) this.onMachinesChanged(fr.line.noCash(fr.eur0(price)));
+      else this.onMachinesChanged(fr.line.upgraded(fr.machines.names[m.kind], fr.line.tier(tierOf(m))));
+    });
     commands.register('setRobot', (c) => {
       const f = cycleRobotFilter(this.state, c.machineId);
       const m = this.state.machines.find((x) => x.id === c.machineId);
       if (f && m) this.onMachinesChanged(fr.machines.robotSet(profileOf(this.state, m).name, fr.robots.filters[f]));
     });
+  }
+
+  private nameOf(id: string): string {
+    return fr.machines.names[this.state.machines.find((m) => m.id === id)?.kind ?? 'belt'];
   }
 
   get isActive(): boolean {
@@ -170,12 +199,21 @@ export class LayoutTool {
       this.startNew(kind);
     }
     const m = this.moving;
+    this.holdStop();
     if (!m) {
       this.aimedTarget = canStart ? this.raycast() : null;
       const t = this.aimedTarget;
+      const line = this.aimedMachine && isLinePiece(this.aimedMachine.kind) ? this.aimedMachine : null;
       if (t && inp.wasPressed('KeyF')) this.start(t);
       else if (t?.type === 'machine' && inp.wasPressed('KeyX')) {
         this.commands.dispatch({ type: 'storeMachine', playerId: LOCAL_PLAYER_ID, machineId: t.id });
+      } else if (line && inp.wasPressed('KeyB')) {
+        this.commands.dispatch({ type: 'toggleMachine', playerId: LOCAL_PLAYER_ID, machineId: line.id });
+        this.holdingB = { id: line.id, since: performance.now(), stopped: !!line.stopped };
+      } else if (line && inp.wasPressed('KeyU')) {
+        this.commands.dispatch({ type: 'upgradeMachine', playerId: LOCAL_PLAYER_ID, machineId: line.id });
+      } else if (line?.kind === 'splitter' && inp.wasPressed('KeyE')) {
+        this.commands.dispatch({ type: 'setSplitter', playerId: LOCAL_PLAYER_ID, machineId: line.id });
       } else if (t?.type === 'machine' && inp.wasPressed('KeyE') && this.aimedMachine?.kind === 'sorter') {
         this.commands.dispatch({ type: 'setSorter', playerId: LOCAL_PLAYER_ID, machineId: t.id });
       } else if (t?.type === 'machine' && inp.wasPressed('KeyE') && this.aimedMachine?.kind === 'receiver') {
@@ -199,7 +237,6 @@ export class LayoutTool {
     m.x = snap(hx);
     m.z = snap(hz);
     let f: Rect;
-    let height = WORLD.bins.rimHeight;
     let kind: MachineKind | null = null;
     if (t.type === 'bin') {
       f = binFootprint(m.x, m.z, m.rot);
@@ -225,7 +262,6 @@ export class LayoutTool {
       }
       f = machineFootprint(kind, m.x, m.z, m.rot, m.mirror);
       m.valid = canPlaceMachine(this.state, id, kind, m.x, m.z, m.rot, m.mirror) && !this.playerBlocks(kind, m, f);
-      height = kind === 'receiver' ? LINE.receiver.floorHeight + 0.4 : kind === 'robot' ? 0.3 : LINE.beltHeight;
       this.placeArrows(kind, m);
       if (inp.wasPressed('KeyX')) {
         this.cancel();
@@ -234,10 +270,11 @@ export class LayoutTool {
       }
     }
     for (const a of this.arrows) a.visible = kind !== null && isLinePiece(kind);
-    this.ghost.visible = true;
-    this.ghostBox.position.set((f.x0 + f.x1) / 2, 0.02, (f.z0 + f.z1) / 2);
-    this.ghostBox.scale.set(f.x1 - f.x0, height, f.z1 - f.z0);
-    this.ghostMat.color.setHex(m.valid ? L.validColor : L.invalidColor);
+    this.showGhost(t, kind, m.mirror);
+    // A hair above the ground: the flat parts do not flicker with it, nor with the piece it still stands on.
+    this.ghost.root.position.set(m.x, 0.012, m.z);
+    this.ghost.root.rotation.y = (m.rot * Math.PI) / 2;
+    this.ghost.setValid(m.valid);
     this.arrowMat.color.setHex(m.linked ? 0x6fe3ff : 0xffffff);
 
     if (inp.wasButtonPressed(0) && m.valid) {
@@ -291,7 +328,31 @@ export class LayoutTool {
       this.bins.setCollidersEnabled(id, true);
     }
     this.moving = null;
-    this.ghost.visible = false;
+    this.ghost.show(null);
+    this.ghostKey = '';
+    for (const a of this.arrows) a.visible = false;
+  }
+
+  /** The real model of what is being placed; rebuilt only when it changes. */
+  private showGhost(t: Target, kind: MachineKind | null, mirror: boolean): void {
+    const bin = t.type === 'bin' ? this.state.bins.find((b) => b.id === t.id) : undefined;
+    const m = t.type === 'machine' ? this.state.machines.find((x) => x.id === t.id) : undefined;
+    const tier = m ? tierOf(m) : kind ? stockTier(this.state, kind) : 1;
+    const key = bin ? `bin|${bin.accepts}` : `${kind}|${mirror}|${tier}`;
+    if (key === this.ghostKey) return;
+    this.ghostKey = key;
+    this.ghost.show(bin ? this.bins.model(bin.accepts) : this.machines.model(kind!, mirror, tier));
+  }
+
+  /** B kept down after stopping or restarting a machine: the whole connected line follows. */
+  private holdStop(): void {
+    const h = this.holdingB;
+    if (!h) return;
+    if (!this.input.isDown('KeyB')) this.holdingB = null;
+    else if (performance.now() - h.since >= LINE.holdS * 1000) {
+      this.holdingB = null;
+      this.commands.dispatch({ type: 'stopLine', playerId: LOCAL_PLAYER_ID, machineId: h.id, stopped: h.stopped });
+    }
   }
 
   /** Arrows on the ghost: into the input, out of the output (the feeder's and receiver's inputs are their floors). */

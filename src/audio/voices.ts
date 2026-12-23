@@ -282,6 +282,30 @@ export class Voices {
     this.ring(s.o, s.t + 0.02, 160, [1, 2.3, 3.7], 0.4, 0.18);
   }
 
+  /** A line machine stopping (its motor winds down on a clunk) or starting again. `whole`: the entire line. */
+  machineSwitch(on: boolean, whole: boolean, pos: Vec3): void {
+    const s = this.start('sfx', 1.4, whole ? undefined : pos);
+    if (!s) return;
+    this.burst(s.o, s.t, 0.03, 0.35, { type: 'bandpass', freq: 1500, q: 1.5 });
+    if (on) {
+      this.tone(s.o, s.t + 0.05, 48, 0.8, 0.16, 'sawtooth', 120, 0.25);
+      if (whole) for (const k of [0, 0.22]) this.tone(s.o, s.t + k, 620, 0.16, 0.09, 'triangle');
+      return;
+    }
+    this.tone(s.o, s.t + 0.02, 130, whole ? 1.1 : 0.6, 0.2, 'sawtooth', 26);
+    this.tone(s.o, s.t, 62, 0.22, 0.5);
+    if (whole) for (const k of [0, 0.2, 0.4]) this.tone(s.o, s.t + k, 470, 0.17, 0.1, 'square', 300);
+  }
+
+  /** Crusher: something heavy dropping into it, or its teeth biting. */
+  crusherBite(crash: CrashSound, k: number, pos: Vec3): void {
+    const s = this.start('sfx', 0.5, pos);
+    if (!s) return;
+    this.tone(s.o, s.t, rnd(60, 85), 0.16, 0.4 * k, 'sawtooth', 38);
+    this.burst(s.o, s.t, rnd(0.08, 0.2), 0.42 * k, { type: 'bandpass', freq: crash === 'glass' ? rnd(1900, 3000) : crash === 'sheet' ? rnd(600, 1200) : rnd(900, 1600), q: 1.1 });
+    if (crash === 'sheet') this.ring(s.o, s.t, rnd(170, 300), [1, 1.8, 2.7], 0.16, 0.1 * k);
+  }
+
   machineUp(): void {
     const s = this.start('ui', 0.5);
     if (!s) return;
@@ -437,7 +461,7 @@ export class Voices {
 
   /** Conveyor drive: a low motor drone and a light rattle. */
   conveyorLoop(pos: Vec3): Loop | null {
-    return this.loop('sfx', pos, (ctx, out) => {
+    return this.loop('sfx', pos, (ctx, out, params) => {
       const o = ctx.createOscillator();
       o.type = 'sawtooth';
       o.frequency.value = 49;
@@ -460,7 +484,40 @@ export class Voices {
       lg.gain.value = 0.03;
       lfo.connect(lg).connect(ng.gain);
       n.connect(bp).connect(ng).connect(out);
+      // Faster belts whine higher.
+      params.speed = (v, t) => {
+        o.frequency.setTargetAtTime(49 * (0.45 + 0.55 * v), t, 0.2);
+        lp.frequency.setTargetAtTime(160 * v, t, 0.2);
+        bp.frequency.setTargetAtTime(1100 * (0.6 + 0.4 * v), t, 0.2);
+        lfo.frequency.setTargetAtTime(6.5 * v, t, 0.2);
+      };
       return [o, n, lfo];
+    });
+  }
+
+  /** Crusher at work: a low growl, throbbing as the teeth pass. */
+  crusherLoop(pos: Vec3): Loop | null {
+    return this.loop('sfx', pos, (ctx, out) => {
+      const o = ctx.createOscillator(), o2 = ctx.createOscillator();
+      o.type = o2.type = 'sawtooth';
+      o.frequency.value = 37;
+      o2.frequency.value = 55.6;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 260;
+      const g = ctx.createGain();
+      g.gain.value = 0.2;
+      const lfo = ctx.createOscillator(), lg = ctx.createGain();
+      lfo.frequency.value = 7.3;
+      lg.gain.value = 0.09;
+      lfo.connect(lg).connect(g.gain);
+      const n = this.e.noise(true, true), ng = ctx.createGain();
+      ng.gain.value = 0.35;
+      o.connect(lp);
+      o2.connect(lp);
+      n.connect(ng).connect(lp);
+      lp.connect(g).connect(out);
+      return [o, o2, lfo, n];
     });
   }
 

@@ -6,7 +6,7 @@ import { MACHINE_ORDER, type MachineKind } from '../data/machines';
 import { queuedCount } from '../systems/requests';
 import { payoutFactor } from '../systems/dropoffs';
 import { zoneLimitKg } from '../systems/shop';
-import { stockOf, stockTotal } from '../systems/machines';
+import { stockOf, stockTier, stockTotal } from '../systems/machines';
 import { goalHtml } from './goalView';
 import { levelBar, todayLines } from './progressViews';
 import { canInstallAny, tutorialStep } from '../systems/progress';
@@ -223,8 +223,8 @@ export class HudBar {
     if (!show) return;
     const slots = MACHINE_ORDER.map((k, i) => {
       const n = stockOf(s, k);
-      return `<div class="slot ${n === 0 ? 'empty' : ''} ${selected === k ? 'sel' : ''}"><span class="key">${i + 1}</span>
-        ${n > 0 ? `<span class="qty">×${n}</span>` : ''}${MACHINE_ICONS[k]}<span class="nm">${fr.machines.short[k]}</span></div>`;
+      return `<div class="slot ${n === 0 ? 'empty' : ''} ${selected === k ? 'sel' : ''}"><span class="key">${(i + 1) % 10}</span>
+        ${n > 0 ? `<span class="qty">×${n}</span>` : ''}${stockTier(s, k) > 1 ? `<span class="mk">${fr.line.tier(stockTier(s, k))}</span>` : ''}${MACHINE_ICONS[k]}<span class="nm">${fr.machines.short[k]}</span></div>`;
     }).join('');
     this.set(this.hotbar, `<div class="title">${fr.machines.hotbarTitle}</div><div class="slots">${slots}</div>`);
   }
