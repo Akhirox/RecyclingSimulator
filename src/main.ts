@@ -35,6 +35,7 @@ import { DebugPanel } from './ui/debugPanel';
 import { Soundscape } from './audio/soundscape';
 import { RobotSystem } from './entities/robots';
 import { Dust } from './render/dust';
+import { setShelterRoof } from './render/weather';
 import { currentPrice } from './systems/market';
 import { createInitialState } from './state/gameState';
 import { LANDFILL_ID } from './systems/containers';
@@ -55,7 +56,8 @@ async function bootstrap(): Promise<void> {
   const commands = new CommandBus();
   const events = new EventBus<GameEvents>();
 
-  buildYard(renderer.scene, physics);
+  const yard = buildYard(renderer.scene, physics);
+  renderer.aoHidden.push(...yard.aoHidden);
   const items = new ItemManager(renderer.scene, physics);
   const player = new FpsController(physics, input);
   const carry = new CarrySystem(physics, items, player, input, commands);
@@ -132,6 +134,7 @@ async function bootstrap(): Promise<void> {
       containers.resync();
       shelter.syncFromState(state);
       billboard.sync(state);
+      setShelterRoof(state.shelter);
       drops.syncPads(state);
       syncMachines();
       carry.minSpeedFactor = carryMinSpeedFactor(state);
@@ -310,6 +313,8 @@ async function bootstrap(): Promise<void> {
       hudBar.updateHotbar(state, mm?.isNew ? mm.kind : null);
       reticle.updateGauge(isPlaying ? carry.throwChargeLevel : null);
       reticle.update(carry.aimed?.def ?? null, carry.heldItem?.def ?? null, isPlaying);
+      renderer.setAtmosphere(state.clockMin, 'clear', frameDt);
+      yard.update(frameDt, renderer.atmosphere);
       renderer.render();
 
       if (frameDt > 0) fps += (1 / frameDt - fps) * 0.05;

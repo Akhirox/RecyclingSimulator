@@ -4,22 +4,41 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { LOOK } from '../data/look';
+import { ATMOSPHERE, LOOK, type WeatherId } from '../data/look';
 import { PLAYER } from '../data/player';
+import { newSample, sampleAtmosphere, sunDirection, WeatherMix, type AtmosphereSample } from './atmosphere';
+import { Sky } from './sky';
+import { Rain } from './weather';
+import { setGroundWetness } from './groundMaterial';
 
 /**
- * Renderer, scene, camera and lights (GDD § 10). Warm sun with sharp shadows that follow the camera, sky gradient,
- * filmic tone mapping and ambient occlusion (can be turned off from the debug panel).
+ * Renderer, scene, camera and lights (GDD § 10). The sun, the sky, the fog and the ambient light follow the time of
+ * day and the weather (setAtmosphere); sharp shadows that follow the camera, filmic tone mapping and ambient
+ * occlusion (can be turned off from the debug panel).
  */
 export class Renderer {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   private readonly sun: THREE.DirectionalLight;
-  private readonly sky: THREE.Mesh;
+  private readonly fill: THREE.DirectionalLight;
+  private readonly hemi: THREE.HemisphereLight;
+  private readonly sky = new Sky();
+  private readonly rain: Rain;
+  private readonly pmrem: THREE.PMREMGenerator;
+  private envTarget: THREE.WebGLRenderTarget | null = null;
+  private readonly envAt = { clock: -1e9, grey: -1 };
+  /** Look of the sky and the light right now (read by the yard: lamps, wind...). */
+  readonly atmosphere: AtmosphereSample = newSample();
+  private weather: WeatherMix | null = null;
+  private clock = 0;
   private readonly composer: EffectComposer;
   private readonly ao: GTAOPass;
-  private readonly sunDir = new THREE.Vector3(...LOOK.sun.dir).normalize();
+  /** Towards the sun's disc, and towards the light (moved by small steps, never too low). */
+  private readonly discDir = new THREE.Vector3(0, 1, 0);
+  private readonly sunDir = new THREE.Vector3(0, 1, 0);
+  private readonly sunRight = new THREE.Vector3(1, 0, 0);
+  private readonly sunUp = new THREE.Vector3(0, 0, 1);
   aoEnabled = LOOK.ao.enabled;
   /**
    * Objects the AO must not see (transparent effects such as dust): the AO pass draws the scene with its own opaque
@@ -37,30 +56,21 @@ export class Renderer {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = LOOK.exposure;
     container.appendChild(this.renderer.domElement);
 
-    this.scene.background = new THREE.Color(LOOK.fog.color);
-    this.scene.fog = new THREE.Fog(LOOK.fog.color, LOOK.fog.near, LOOK.fog.far);
-    this.sky = skyDome();
-    this.scene.add(this.sky);
+    this.scene.fog = new THREE.Fog(0xffffff, ATMOSPHERE.fog.near, ATMOSPHERE.fog.far);
+    this.scene.add(this.sky.group);
     // Image-based light and reflections from the same sky (metals need something to reflect).
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    const envScene = new THREE.Scene();
-    envScene.add(skyDome(50));
-    this.scene.environment = pmrem.fromScene(envScene, 0.04).texture;
-    this.scene.environmentIntensity = LOOK.envIntensity;
-    pmrem.dispose();
+    this.pmrem = new THREE.PMREMGenerator(this.renderer);
 
-    this.camera = new THREE.PerspectiveCamera(PLAYER.fovDeg, window.innerWidth / window.innerHeight, 0.05, 400);
+    this.camera = new THREE.PerspectiveCamera(PLAYER.fovDeg, window.innerWidth / window.innerHeight, 0.05, LOOK.viewDistance);
     this.camera.rotation.order = 'YXZ';
 
-    this.scene.add(new THREE.HemisphereLight(LOOK.hemi.sky, LOOK.hemi.ground, LOOK.hemi.intensity));
-    const fill = new THREE.DirectionalLight(LOOK.fill.color, LOOK.fill.intensity);
-    fill.position.set(-this.sunDir.x, 0.3, -this.sunDir.z);
-    this.scene.add(fill);
+    this.hemi = new THREE.HemisphereLight();
+    this.fill = new THREE.DirectionalLight(LOOK.fill.color);
+    this.scene.add(this.hemi, this.fill);
 
-    const sun = new THREE.DirectionalLight(LOOK.sun.color, LOOK.sun.intensity);
+    const sun = new THREE.DirectionalLight();
     sun.castShadow = true;
     sun.shadow.mapSize.set(LOOK.sun.shadowMap, LOOK.sun.shadowMap);
     const s = LOOK.sun.shadowHalf;
@@ -70,6 +80,9 @@ export class Renderer {
     sun.shadow.radius = 3;
     this.scene.add(sun, sun.target);
     this.sun = sun;
+    this.rain = new Rain(this.scene);
+    this.aoHidden.push(this.sky.group, ...this.rain.objects);
+    this.setAtmosphere(0, 'clear', 0);
 
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: LOOK.msaa });
@@ -127,14 +140,61 @@ export class Renderer {
     return this.renderer.domElement;
   }
 
+  /**
+   * Time of day and weather, each frame. `clockMin` = minutes since midnight (0 = no day yet: the title screen's
+   * golden hour). The weather fades from one to the next; a jump of the clock (new day, load) applies at once.
+   */
+  setAtmosphere(clockMin: number, weather: WeatherId, frameDt: number): void {
+    const A = ATMOSPHERE;
+    const clock = clockMin > 0 ? clockMin : A.titleMin;
+    if (!this.weather || Math.abs(clock - this.clock) > A.snapMin) this.weather = new WeatherMix(weather);
+    else this.weather.approach(weather, 1 - Math.exp((-3 * frameDt) / A.transitionS));
+    this.clock = clock;
+
+    const s = sampleAtmosphere(clock, this.weather, this.atmosphere);
+    const step = LOOK.sun.stepDeg;
+    const snap = (v: number) => Math.round(v / step) * step;
+    sunDirection(s.sunAz, s.sunEl, this.discDir);
+    sunDirection(snap(s.sunAz), Math.max(LOOK.sun.minLightEl, snap(s.sunEl)), this.sunDir);
+    this.sunRight.set(0, 1, 0).cross(this.sunDir).normalize();
+    this.sunUp.crossVectors(this.sunDir, this.sunRight);
+    this.sun.color.copy(s.sun);
+    this.sun.intensity = s.sunIntensity;
+    this.fill.position.set(-this.sunDir.x, 0.3, -this.sunDir.z);
+    this.fill.intensity = s.fillIntensity;
+    this.hemi.color.copy(s.hemiSky);
+    this.hemi.groundColor.copy(s.hemiGround);
+    this.hemi.intensity = s.hemiIntensity;
+    this.renderer.toneMappingExposure = s.exposure;
+    const fog = this.scene.fog as THREE.Fog;
+    fog.color.copy(s.horizon);
+    fog.near = s.fogNear;
+    fog.far = s.fogFar;
+    this.scene.environmentIntensity = LOOK.envIntensity * s.env;
+    this.sky.update(s, this.discDir, frameDt);
+    this.rain.update(s.rain, frameDt);
+    setGroundWetness(s.wet);
+
+    const e = this.envAt;
+    if (Math.abs(clock - e.clock) >= A.envEveryMin || Math.abs(s.grey - e.grey) >= A.envWeatherStep) {
+      Object.assign(e, { clock, grey: s.grey });
+      const old = this.envTarget;
+      this.envTarget = this.sky.renderEnvironment(this.pmrem);
+      this.scene.environment = this.envTarget.texture;
+      old?.dispose();
+    }
+  }
+
   /** Keeps the sun's shadow box centered on the camera, snapped to its texels so shadows don't shimmer. */
   private followSun(cam: THREE.Camera): void {
     const texel = (2 * LOOK.sun.shadowHalf) / LOOK.sun.shadowMap;
     const p = cam.position;
-    const tx = Math.round(p.x / texel) * texel, tz = Math.round(p.z / texel) * texel;
-    this.sun.target.position.set(tx, 0, tz);
-    this.sun.position.set(tx, 0, tz).addScaledVector(this.sunDir, LOOK.sun.distance);
-    this.sky.position.copy(p);
+    const u = p.x * this.sunRight.x + p.z * this.sunRight.z, v = p.x * this.sunUp.x + p.z * this.sunUp.z;
+    const t = this.sun.target.position.set(p.x, 0, p.z);
+    t.addScaledVector(this.sunRight, Math.round(u / texel) * texel - u);
+    t.addScaledVector(this.sunUp, Math.round(v / texel) * texel - v);
+    this.sun.position.copy(t).addScaledVector(this.sunDir, LOOK.sun.distance);
+    this.sky.group.position.copy(p);
   }
 
   /** Renders with the post-processing (or with another camera, for debug captures). */
@@ -177,39 +237,4 @@ function gradeShader(): THREE.ShaderMaterialParameters & { uniforms: Record<stri
         gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
       }`,
   };
-}
-
-/** Big inverted sphere with a vertical gradient (zenith → horizon → ground). Ignores fog and depth. */
-function skyDome(radius: number = LOOK.sky.radius): THREE.Mesh {
-  const k = LOOK.sky;
-  const mat = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    fog: false,
-    uniforms: {
-      zenith: { value: new THREE.Color(k.zenith) },
-      horizon: { value: new THREE.Color(k.horizon) },
-      ground: { value: new THREE.Color(k.ground) },
-    },
-    vertexShader: /* glsl */ `
-      varying vec3 vDir;
-      void main() {
-        vDir = normalize(position);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform vec3 zenith; uniform vec3 horizon; uniform vec3 ground;
-      varying vec3 vDir;
-      void main() {
-        float y = vDir.y;
-        vec3 c = y > 0.0 ? mix(horizon, zenith, pow(smoothstep(0.0, 1.0, y), 0.55)) : mix(horizon, ground, smoothstep(0.0, -0.2, y));
-        gl_FragColor = vec4(c, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  });
-  const m = new THREE.Mesh(new THREE.SphereGeometry(radius, 32, 16), mat);
-  m.renderOrder = -1;
-  m.frustumCulled = false;
-  return m;
 }
