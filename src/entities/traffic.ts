@@ -83,10 +83,10 @@ export class Traffic {
 
   constructor(private readonly scene: THREE.Scene, private readonly items: ItemManager) {}
 
-  /** A new client shows up at the far end of the road and joins the queue. */
-  arrive(id: string, kind: VehicleKind, aboard?: number): void {
+  /** A new client shows up at the far end of the road and joins the queue. `onShow`: what is seen on an open vehicle. */
+  arrive(id: string, kind: VehicleKind, aboard?: number, onShow?: ItemId[]): void {
     const t = WORLD.traffic;
-    const model = buildVehicle(kind, aboard === undefined ? 'any' : aboard > 1 ? 'two' : 'alone');
+    const model = buildVehicle(kind, aboard === undefined ? 'any' : aboard > 1 ? 'two' : 'alone', onShow);
     // Behind the last one, if several come at once.
     const last = this.queue.length > 0 ? this.vehicles.get(this.queue[this.queue.length - 1])!.model.root.position.x : -Infinity;
     model.root.position.set(Math.max(t.spawnX, last + t.queueSpacing), 0, t.inLaneZ);

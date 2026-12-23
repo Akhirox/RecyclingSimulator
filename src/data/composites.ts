@@ -4,7 +4,8 @@ import type { ItemId } from './items';
  * Composite items (GDD § 5.6): several materials in one object. Binned whole they are a mistake; thrown hard enough,
  * they burst into existing items that are then sorted as usual. Their colliders are in data/items.ts.
  */
-export type CompositeId = 'washingMachine' | 'crtTv' | 'officeChair' | 'glazedWindow' | 'deskFan';
+export type CompositeId = 'washingMachine' | 'crtTv' | 'officeChair' | 'glazedWindow' | 'deskFan'
+  | 'microwave' | 'miniFridge' | 'bicycle';
 
 /** What they sound like when they crack and burst. */
 export type CrashSound = 'glass' | 'sheet' | 'plastic';
@@ -28,6 +29,9 @@ export const COMPOSITES: Record<CompositeId, CompositeDef> = {
   officeChair: { pieces: ['plasticChair', 'windowProfile', 'bikeWheel'], minDv: 8.2, toughness: 36, crash: 'plastic' },
   glazedWindow: { pieces: ['windowProfile', 'plank', 'windowProfile'], minDv: 8.2, toughness: 30, crash: 'glass' },
   deskFan: { pieces: ['bikeWheel', 'windowProfile', 'bucket'], minDv: 8.2, toughness: 45, crash: 'sheet' },
+  microwave: { pieces: ['crumpledSheet', 'wireCoil'], minDv: 7.6, toughness: 45, crash: 'glass' },
+  miniFridge: { pieces: ['crumpledSheet', 'heatCoil', 'trashBag'], minDv: 7, toughness: 18, crash: 'sheet' },
+  bicycle: { pieces: ['bikeFrame', 'bikeWheel', 'bikeWheel'], minDv: 8.2, toughness: 40, crash: 'sheet' },
 };
 export const COMPOSITE_IDS = Object.keys(COMPOSITES) as CompositeId[];
 

@@ -38,7 +38,7 @@ export function makeWeighing(state: GameState, r: Pick<Request, 'vehicle' | 'nom
 export function drawWeighings(state: GameState, requests: Request[]): void {
   const W = WEIGHING;
   if (state.day < W.fromDay) return;
-  const paying = requests.filter((r) => r.kind === 'fee');
+  const paying = requests.filter((r) => r.kind === 'fee' && !W.exempt.includes(r.vehicle));
   let n = 0;
   for (const [i, r] of paying.entries()) {
     if (n >= W.maxPerDay) break;

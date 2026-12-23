@@ -164,13 +164,16 @@ export const WORLD = {
     openS: 1.1,
     tipAngleDeg: 42,
     hatchAngleDeg: 80,
-    bodyColors: [0xc0392b, 0x2e86c1, 0xecf0f1, 0x34495e, 0x27ae60, 0xd68910, 0x7d3c98],
+    bodyColors: [0xc0392b, 0x2e86c1, 0xecf0f1, 0x34495e, 0x27ae60, 0xd68910, 0x7d3c98, 0x8fb9a8, 0xe58a6b, 0x5b6b3a],
     chassisColor: 0x2a2c30, wheelColor: 0x1b1b1d, glassColor: 0x9cc3db,
     /** Per vehicle: overall length, width, delay between two dumped items (s), dump height (m). */
     kinds: {
       car: { length: 4.2, width: 1.8, dumpIntervalS: 0.25, dumpY: 0.9 },
       carTrailer: { length: 8.0, width: 1.8, dumpIntervalS: 0.08, dumpY: 0.8 },
       van: { length: 5.4, width: 2.1, dumpIntervalS: 0.12, dumpY: 1.0 },
+      pickup: { length: 5.0, width: 1.95, dumpIntervalS: 0.12, dumpY: 0.9 },
+      flatbed: { length: 6.2, width: 2.15, dumpIntervalS: 0.08, dumpY: 1.1 },
+      cargoTrike: { length: 2.7, width: 1.1, dumpIntervalS: 0.3, dumpY: 0.8 },
       dumpTruck: { length: 7.2, width: 2.5, dumpIntervalS: 0.045, dumpY: 1.3 },
       hookTruck: { length: 7.0, width: 2.5, dumpIntervalS: 0, dumpY: 0 },
     },

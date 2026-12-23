@@ -23,7 +23,7 @@ import { LOCAL_PLAYER_ID } from './commands';
 import { sellBin } from '../systems/market';
 import { beginDay, advanceClock, canEndDay, closeDay, startNextDay, isCleared } from '../systems/day';
 import { spawnArrivals, nextToUnload, startUnloading, finishUnloading, placeOrder, makeClient, arrivalWeights } from '../systems/requests';
-import { fr } from '../i18n/fr';
+import { fr, loadName } from '../i18n/fr';
 import { buyUpgrade } from '../systems/shop';
 import { buyMachine, canBuyMachine, sellStock } from '../systems/machines';
 import { MACHINE_ORDER } from '../data/machines';
@@ -233,8 +233,8 @@ export class Session {
     if (s.phase !== 'work') return;
     this.keepRich();
     for (const r of spawnArrivals(s)) {
-      this.d.traffic.arrive(r.id, r.vehicle, r.weighing?.aboard);
-      const what = `${fr.categories[r.category]} ${fr.offers.approxKg(r.nominalKg)}`;
+      this.d.traffic.arrive(r.id, r.vehicle, r.weighing?.aboard, r.onShow);
+      const what = `${loadName(r)} ${fr.offers.approxKg(r.nominalKg)}`;
       this.d.hudBar.toast(r.kind === 'order' ? fr.toast.orderArrived(what)
         : r.kind === 'dropoff' ? fr.toast.dropoffArrived(what, fr.eur0(r.price))
           : fr.toast.clientArrived(fr.vehicles[r.vehicle], what, fr.eur0(r.price)));

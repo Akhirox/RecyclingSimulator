@@ -65,6 +65,18 @@ export class Sculpt {
     return this;
   }
 
+  /** A finished model, with its own paints, as one more part. */
+  graft(geo: THREE.BufferGeometry, at: V3 = [0, 0, 0], rot: V3 = [0, 0, 0], scale = 1): this {
+    const base = this.pos.length / 3;
+    this.add(geo, 'white', at, rot, scale);
+    const C = geo.attributes.color, S = geo.attributes.surf;
+    for (let i = 0; i < C.count; i++) {
+      for (let k = 0; k < 3; k++) this.col[(base + i) * 3 + k] = C.array[i * 3 + k];
+      for (let k = 0; k < 4; k++) this.surf[(base + i) * 4 + k] = S.array[i * 4 + k];
+    }
+    return this;
+  }
+
   box(ink: Ink, w: number, h: number, d: number, at?: V3, rot?: V3, bevel?: number): this {
     return this.add(bevelBox(w, h, d, bevel), ink, at, rot);
   }

@@ -10,6 +10,7 @@ import {
 import { beginDay, advanceClock, canEndDay, closeDay, startNextDay, isCleared, clearBonus, realSecondsLeft, GAME_MIN_PER_S } from '../src/systems/day';
 import { deposit, LANDFILL_ID, recyclingRate } from '../src/systems/containers';
 import { MATERIALS } from '../src/data/materials';
+import { ITEMS } from '../src/data/items';
 import { CATEGORIES, REQUESTS, DAY, COSTS, ENVIRONMENT, MARKET, SCHEDULE, ORDERS, DAY_GOAL, type CategoryId } from '../src/data/economy';
 import { CONTAINERS } from '../src/data/bins';
 
@@ -103,11 +104,13 @@ describe('market (GDD § 5.4)', () => {
 describe('lots, clients and orders', () => {
   it('draws roughly the announced mass', () => {
     const s = fresh();
+    // A lot stops with the item that reaches its target: it can be over by that item, at most the heaviest one.
+    const heaviest = Math.max(...Object.values(ITEMS).map((d) => d.massKg));
     for (const t of ALL_CATS) {
       for (let i = 0; i < 50; i++) {
         const m = lotMass(drawLot(t, 400, s));
         expect(m).toBeGreaterThanOrEqual(400 * REQUESTS.massFactor[0]);
-        expect(m).toBeLessThan(400 * REQUESTS.massFactor[1] + 30);
+        expect(m).toBeLessThan(400 * REQUESTS.massFactor[1] + heaviest);
       }
     }
   });

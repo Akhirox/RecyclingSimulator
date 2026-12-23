@@ -20,7 +20,9 @@ export const WEIGHING = {
   /** What a person can check: people weigh at most this (kg); tools need a work vehicle and weigh at most this. */
   peopleMaxKg: 180,
   toolsMaxKg: 150,
-  workVehicles: ['van', 'dumpTruck'] as VehicleKind[],
+  workVehicles: ['van', 'dumpTruck', 'flatbed', 'pickup'] as VehicleKind[],
+  /** Too small to hide anything. */
+  exempt: ['cargoTrike'] as VehicleKind[],
   roundKg: 5,
   /** Supplement: hidden kg × the entry fee per kg × this, at least `minEur`. */
   billFactor: 1.3,

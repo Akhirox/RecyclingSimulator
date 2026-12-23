@@ -294,7 +294,7 @@ export class Soundscape {
       seen.add(s.id);
       let vs = this.vehicles.get(s.id);
       if (!vs) {
-        vs = { engine: this.v.engineLoop({ x: s.x, y: 0.8, z: s.z }), hyd: null, beepT: 0 };
+        vs = { engine: VEHICLE_SOUND.silent.includes(s.kind) ? null : this.v.engineLoop({ x: s.x, y: 0.8, z: s.z }), hyd: null, beepT: 0 };
         this.vehicles.set(s.id, vs);
       }
       const pos = { x: s.x, y: 0.8, z: s.z };
@@ -303,7 +303,7 @@ export class Soundscape {
       vs.engine?.set('hz', VEHICLE_SOUND.idleHz + sp * VEHICLE_SOUND.hzPerMps);
       vs.engine?.set('load', Math.min(1, sp / 5 + (s.hydraulics ? 0.4 : 0)));
       vs.engine?.level((s.idle && sp < 0.1 ? 0.45 : 0.8) * world, 0.25);
-      if (s.hydraulics && !vs.hyd) vs.hyd = this.v.hydraulicLoop(pos);
+      if (s.hydraulics && !vs.hyd && !VEHICLE_SOUND.silent.includes(s.kind)) vs.hyd = this.v.hydraulicLoop(pos);
       vs.hyd?.at(pos);
       vs.hyd?.level(s.hydraulics ? world : 0, 0.15);
       if (world && s.v < -0.15 && VEHICLE_SOUND.beeper.includes(s.kind)) {

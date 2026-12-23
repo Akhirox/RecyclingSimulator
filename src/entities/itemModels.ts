@@ -4,6 +4,7 @@ import type { FindId } from '../data/findShapes';
 import type { CompositeId } from '../data/composites';
 import { FIND_MODELS } from './findModels';
 import { COMPOSITE_MODELS } from './compositeModels';
+import { VARIETY_MODELS, type VarietyId } from './varietyModels';
 import { Sculpt, sculptMaterial, shade, tint, type Ink } from '../render/sculpt';
 import { ball, bevelBox, extrude, lathe, rng, rod, sheet, softBox, torus, tube, warp, type V2, type V3 } from '../render/geometry';
 
@@ -41,7 +42,7 @@ function bag(profile: V2[], seg: number, sx: number, sz: number, fold: number, s
   });
 }
 
-const BASE_MODELS: Record<Exclude<ItemId, FindId | CompositeId>, ItemModel> = {
+const BASE_MODELS: Record<Exclude<ItemId, FindId | CompositeId | VarietyId>, ItemModel> = {
   // --- Steel ---------------------------------------------------------------------------------------------------
   beam: {
     variants: 2,
@@ -594,7 +595,7 @@ function creasedSpiral(out: V2[], inn: V2[], depth: number): THREE.BufferGeometr
   return extrude([...out, ...[...inn].reverse()], depth, 0);
 }
 
-export const ITEM_MODELS: Record<ItemId, ItemModel> = { ...BASE_MODELS, ...COMPOSITE_MODELS, ...FIND_MODELS };
+export const ITEM_MODELS: Record<ItemId, ItemModel> = { ...BASE_MODELS, ...VARIETY_MODELS, ...COMPOSITE_MODELS, ...FIND_MODELS };
 
 const cache = new Map<string, THREE.BufferGeometry>();
 

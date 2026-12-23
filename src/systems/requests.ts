@@ -2,7 +2,7 @@ import { BASE_ACCESS, CATEGORIES, DROPOFF, ORDERS, REQUESTS, SCHEDULE, VEHICLES,
 import { UPGRADES } from '../data/shop';
 import { bookDropoff, freePad } from './dropoffs';
 import type { GameState, OrderOffer, Request } from '../state/gameState';
-import { expectedValuePerKg, drawLot } from './lots';
+import { drawLot, drawOnShow, drawTheme, expectedValuePerKg } from './lots';
 import { compositesAllowed } from './composites';
 import { currentPrices } from './market';
 import { pickWeighted, randRange, type RngState } from './rng';
@@ -59,7 +59,8 @@ export function makeClient(
   const kind: Request['kind'] = vehicle === 'hookTruck' ? 'dropoff' : 'fee';
   const perKg = kind === 'dropoff' ? DROPOFF.feePerKg : CATEGORIES[category].feePerKg;
   const price = round(nominalKg * perKg * randRange(state, REQUESTS.feeFactor) * entryFeeFactor(state), REQUESTS.roundEur);
-  return { id, vehicle, category, kind, nominalKg, price, arrivalMin, status: 'scheduled' };
+  const theme = drawTheme(vehicle, category, state);
+  return { id, vehicle, category, ...(theme && { theme }), kind, nominalKg, price, arrivalMin, status: 'scheduled' };
 }
 
 /**
@@ -161,6 +162,7 @@ export function spawnArrivals(state: GameState): Request[] {
       continue;
     }
     r.status = 'queued';
+    r.onShow = drawOnShow(r, state, compositesAllowed(state));
     out.push(r);
   }
   return out;
@@ -204,7 +206,7 @@ export function startUnloading(state: GameState, id: string, dock = 0): ItemId[]
     state.money += r.price;
     state.ledger.fees += r.price;
   }
-  return maybeHideFind(state, drawLot(r.category, loadKg(r), state, compositesAllowed(state)));
+  return maybeHideFind(state, drawLot(r.category, loadKg(r), state, compositesAllowed(state), r.theme, r.onShow));
 }
 
 export function finishUnloading(state: GameState, id: string): void {
