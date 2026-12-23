@@ -1,3 +1,4 @@
+import { SCENERY_SOLIDS } from '../src/data/decor';
 import { describe, it, expect } from 'vitest';
 import { createInitialState } from '../src/state/gameState';
 import {
@@ -185,6 +186,13 @@ describe('robots: the garage and waiting', () => {
       expect(isFree(g, front), `bay ${i}`).toBe(true);
       expect(connected(g, front, { x: 0, z: -2 })).toBe(true);
     }
+  });
+
+  it('no prop of the scenery stands in the garage or on its forecourt', () => {
+    const G = ROBOT.garage, m = 0.1; // The scenery's rectangles have a 10 cm margin.
+    const area = { x0: G.x0, z0: G.z0, x1: G.spareX + ROBOT.radius, z1: G.z0 + G.bays * G.pitch };
+    const hits = SCENERY_SOLIDS.filter((r) => r.x0 + m < area.x1 && r.x1 - m > area.x0 && r.z0 + m < area.z1 && r.z1 - m > area.z0);
+    expect(hits).toEqual([]);
   });
 
   it('the demo line, with both docks, does not cut the yard in two: robots from the garage reach a container for everything', () => {

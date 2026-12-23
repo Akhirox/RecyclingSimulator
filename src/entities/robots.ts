@@ -113,6 +113,9 @@ interface Bot {
   queueT: number;
   /** Waiting for the player to move (s), and until it looks for another way round them (s). */
   askT: number;
+  /** How often it has asked them, and how long it still ignores them after that (s). */
+  asks: number;
+  passT: number;
   detourIn: number;
   /** Already took a detour around what is in its way (once per wait). */
   detoured: boolean;
@@ -890,7 +893,12 @@ export class RobotSystem {
     const P = ROBOT.player, p = this.playerPos();
     const dist = Math.hypot(p.x - b.x, p.z - b.z);
     b.askT = Math.max(0, b.askT - dt * 0.2);
-    if (dist > ROBOT.seeM) return false;
+    b.passT = Math.max(0, b.passT - dt);
+    if (dist > ROBOT.seeM) {
+      b.asks = 0;
+      return false;
+    }
+    if (b.passT > 0) return false;
     // How close the next leg passes, as far as it sees; a leg that leads away from the player is fine.
     const wp = b.path[b.wp], lx = wp.x - b.x, lz = wp.z - b.z, len = Math.hypot(lx, lz) || 1;
     const t = Math.max(0, Math.min(len, ROBOT.seeM, ((p.x - b.x) * lx + (p.z - b.z) * lz) / len));
@@ -899,7 +907,7 @@ export class RobotSystem {
     b.askT += dt * 1.2;
     b.stuckT = 0;
     b.detourIn -= dt;
-    if (b.detourIn <= 0) {
+    if (b.askT < P.patienceS && b.detourIn <= 0) {
       b.detourIn = ROBOT.detourS;
       const end = b.path[b.path.length - 1], path = findPath(this.navGrid(), b, end, [p]);
       if (path) {
@@ -910,8 +918,13 @@ export class RobotSystem {
     b.speed = 0;
     b.blocked = b.askT > ROBOT.detourS;
     if (b.askT < P.patienceS) return true;
-    // The only way: it asks, then goes for something else, or takes its load to another place.
+    // The only way: it asks, then goes for something else, or takes its load to another place. Asked often enough, it
+    // slips past: a robot never stays stuck because the player went for a coffee.
     b.askT = 0;
+    if (++b.asks >= P.asks) {
+      b.asks = 0;
+      b.passT = P.passS;
+    }
     if (this.time > b.talkAt) this.say(b, fr.robots.says.sorry, 'ok');
     if (b.task === 'toItem') this.giveUp(b, true);
     else if (b.task === 'toDrop') this.toDrop(b);
@@ -1158,7 +1171,7 @@ export class RobotSystem {
     return {
       p, slot, x: park.x, z: park.z, heading: 0, speed: 0, body, view,
       task: 'idle', parked: true, path: [], wp: 0, target: null, itemId: null, drop: null, carried: null, basket: [],
-      arm: { ...REST }, armFrom: { ...REST }, t: 0, scanT: 0.5, best: 0, stuckT: 0, replans: 0, yieldT: 0, queueT: 0, askT: 0, detourIn: 0, detoured: false,
+      arm: { ...REST }, armFrom: { ...REST }, t: 0, scanT: 0.5, best: 0, stuckT: 0, replans: 0, yieldT: 0, queueT: 0, askT: 0, asks: 0, passT: 0, detourIn: 0, detoured: false,
       blocked: false, limit: null, idleT: 0, aside: false, anchor: { ...park }, stillT: 0, duck: 0, busyS: 0, dayS: 0,
       stats: robotStats(this.state, p), badge, bubble, gesture: null, gestureIn: 4, talkAt: 0, greeted: false,
     };

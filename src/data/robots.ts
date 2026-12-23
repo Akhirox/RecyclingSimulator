@@ -79,8 +79,9 @@ export const ROBOT = {
   /** Goes round what stands in its way by veering this much (rad), if there is room `veerM` (m) to that side. */
   veerRad: 0.8,
   veerM: 0.95,
-  /** The player in its way: it never passes closer than `touchM` (m); in the only way through, asked after `patienceS`. */
-  player: { touchM: 0.88, patienceS: 4 },
+  /** The player in its way: it never passes closer than `touchM` (m); in the only way through, asked after `patienceS`;
+   * asked `asks` times for nothing, it slips past, for `passS`. */
+  player: { touchM: 0.88, patienceS: 4, asks: 3, passS: 3 },
   /** Waiting in line for a stand point (m), at most this long before it looks for another one (s). */
   queueM: 1.35,
   queueS: 3,
