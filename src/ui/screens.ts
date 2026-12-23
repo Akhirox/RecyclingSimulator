@@ -71,7 +71,7 @@ export class Screens {
   /** What Échap does on the open screen (close it, or go back one level), or null when it can't be closed. */
   private onEscape: (() => void) | null = null;
   private officeTab: OfficeTab = 'site';
-  private shopTab: ShopTab = 'line';
+  private shopTab: ShopTab = 'gear';
   private robotTab: RobotTab = 'modules';
   /** Picture of a rare find (rendered by the game), set by main. */
   findPicture: (id: string) => string | null = () => null;

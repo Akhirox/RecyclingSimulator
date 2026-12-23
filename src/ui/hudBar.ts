@@ -8,7 +8,7 @@ import { payoutFactor } from '../systems/dropoffs';
 import { zoneLimitKg } from '../systems/shop';
 import { stockOf, stockTotal } from '../systems/machines';
 import { goalHtml } from './goalView';
-import { levelBar } from './progressViews';
+import { levelBar, todayLines } from './progressViews';
 import { canInstallAny, tutorialStep } from '../systems/progress';
 import { TUTORIAL } from '../data/progress';
 import { ICONS, MACHINE_ICONS, meter, promptHtml, esc } from './kit';
@@ -93,7 +93,7 @@ export class HudBar {
     // Money and goal.
     const waste = Math.round(wasteKg);
     this.updateMoney(s.money);
-    this.set(this.goalEl, `<div class="hud-goal"><div class="head">${ICONS.check}${fr.goal.title}</div><div class="body">${goalHtml(s, waste)}</div></div>`);
+    this.set(this.goalEl, `<div class="hud-goal"><div class="head">${ICONS.check}${fr.goal.title}</div><div class="body">${goalHtml(s, waste)}</div>${todayLines(s)}</div>`);
     // Alerts: clients at the gate, drop-off containers, a saturated zone.
     const waiting = queuedCount(s);
     const zone = Math.min(1, zoneKg / zoneLimitKg(s));

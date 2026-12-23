@@ -99,6 +99,15 @@ export function contractsHtml(state: GameState): string {
     <div class="section-title">${ICONS.star}${fr.contracts.offers}</div><div class="rows">${offers || (state.day < CONTRACTS.fromDay ? `<p class="help">${fr.contracts.noOffers}</p>` : '')}</div>`;
 }
 
+/** Today's event and the running contracts, as short lines under the day's goal (HUD). */
+export function todayLines(state: GameState): string {
+  const e = state.today.event;
+  const event = e ? `<div class="today-ev"><b>${fr.events.names[e]}</b> ${fr.events.effects[e]}</div>` : '';
+  const lines = state.contracts.active.map((c) => `<div class="obj"><span class="mark"></span><span class="label">${contractText(c)}</span>
+    <span class="state">${Math.floor(c.done)}/${c.target}</span><span class="bar"><span style="width:${Math.min(100, (c.done / c.target) * 100).toFixed(0)}%"></span></span></div>`).join('');
+  return event || lines ? `<div class="today">${event}${lines}</div>` : '';
+}
+
 export function moodHtml(mood: DayMood, title: string): string {
   const icon = mood.weather === 'rain' ? ICONS.rain : mood.weather === 'clear' ? ICONS.sun : ICONS.cloud;
   const e = mood.event;
