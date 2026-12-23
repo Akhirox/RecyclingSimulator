@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ATMOSPHERE, type SkyKey, type WeatherId, type WeatherLook } from '../data/look';
+import { ATMOSPHERE, LOOK, type SkyKey, type WeatherId, type WeatherLook } from '../data/look';
 
 /** The sky and light values for one instant, after the time of day and the weather are mixed. */
 export interface AtmosphereSample {
@@ -85,6 +85,7 @@ export function sampleAtmosphere(clockMin: number, w: WeatherMix, out: Atmospher
   out.zenith.lerp(tmp, l.grey);
   out.cloudLight.lerp(tmp.multiplyScalar(1.3), l.grey * 0.8);
   out.cloudShade.lerp(tmp.multiplyScalar(0.68), l.grey * 0.8);
+  for (const c of [out.zenith, out.horizon, out.glow, out.cloudLight, out.cloudShade]) c.multiplyScalar(LOOK.sky.gain);
   tmp.setRGB(1, 1, 1);
   out.sun.lerp(tmp, l.grey * 0.5);
   out.sunIntensity *= l.sun;

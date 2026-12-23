@@ -58,6 +58,7 @@ async function bootstrap(): Promise<void> {
 
   const yard = buildYard(renderer.scene, physics);
   renderer.aoHidden.push(...yard.aoHidden);
+  renderer.aoPartial.push(...yard.aoPartial);
   const items = new ItemManager(renderer.scene, physics);
   const player = new FpsController(physics, input);
   const carry = new CarrySystem(physics, items, player, input, commands);

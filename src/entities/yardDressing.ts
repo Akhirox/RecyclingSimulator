@@ -104,7 +104,7 @@ function entrance(kit: Kit, lights: YardLights, out: Dressing): void {
 
   // Planters with bushes on both sides of the gates, a letter box by the entry.
   for (const x of [gx - span / 2 - 1.5, ex + span / 2 + 1.5]) {
-    kit.box('planks', TIMBER, x, 0.28, z + 0.5, 1.5, 0.56, 0.6);
+    kit.box('boards', 0xf0dcc0, x, 0.28, z + 0.5, 1.5, 0.56, 0.6);
     out.bushes.push({ x: x - 0.35, z: z + 0.5, y: 0.42, scale: 0.5 }, { x: x + 0.35, z: z + 0.5, y: 0.42, scale: 0.55 });
     out.flowers.push({ x: x - 0.1, z: z + 0.65, y: 0.52, scale: 1.1 }, { x: x + 0.5, z: z + 0.62, y: 0.52, scale: 1 });
   }
@@ -217,7 +217,7 @@ function office(kit: Kit, solid: Solid, lights: YardLights, out: Dressing): void
 
   // Planters in front, drinks machine and bench beside.
   for (const p of s.planters) {
-    kit.box('planks', TIMBER, p.x, 0.25, p.z, 1.1, 0.5, 0.5);
+    kit.box('boards', 0xf0dcc0, p.x, 0.25, p.z, 1.1, 0.5, 0.5);
     solid(p.x, 0.25, p.z, 1.1, 0.5, 0.5);
     out.bushes.push({ x: p.x - 0.25, z: p.z, y: 0.38, scale: 0.42 }, { x: p.x + 0.28, z: p.z, y: 0.38, scale: 0.38 });
     out.flowers.push({ x: p.x, z: p.z - 0.12, y: 0.46, scale: 1 }, { x: p.x + 0.4, z: p.z - 0.14, y: 0.46, scale: 0.9 });

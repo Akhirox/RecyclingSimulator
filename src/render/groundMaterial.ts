@@ -86,7 +86,9 @@ export function yardGroundMaterial(maps: YardMaps): THREE.MeshStandardMaterial {
       vec4 h = fract(sin(vec4(dot(cell, vec2(12.99, 78.23)), dot(cell, vec2(39.35, 11.14)), dot(cell, vec2(73.16, 52.24)), dot(cell, vec2(9.15, 27.17)))) * 43758.5453);
       vec2 us = w / ${f(slab.tile)} + h.xy * 5.0;
       vec3 con = textureGrad(uSlab, us, dx / ${f(slab.tile)}, dy / ${f(slab.tile)}).rgb * uConcrete;
-      con *= 0.94 + 0.1 * h.z + (big.r - 0.5) * 0.16;
+      con *= 0.92 + 0.11 * h.z + (big.r - 0.5) * 0.2;
+      // A few slabs were poured later (lighter) or are older.
+      con *= 1.0 + 0.09 * step(0.88, h.w) - 0.1 * step(h.w, 0.1);
       con = mix(con, con * vec3(1.03, 1.0, 0.95), h.w);
       vec2 jd = min(fr, 1.0 - fr) * ${f(g.slab)};
       float jw = ${f(g.joint / 2)};
@@ -120,13 +122,13 @@ export function yardGroundMaterial(maps: YardMaps): THREE.MeshStandardMaterial {
 
       // Water: damp film everywhere, puddles where the mask says so. Dry under the roofs.
       float wet = uWet * (1.0 - underRoof(vWorld + vec3(0.0, 0.1, 0.0)));
-      float level = mk.a + (mid.b - 0.5) * 0.25;
+      float level = mk.a + (mid.b - 0.5) * 0.2 + (texture2D(uNoise, w * 0.55).r - 0.5) * 0.16;
       float puddle = smoothstep(0.0, 0.09, level - mix(0.82, 0.4, wet)) * step(0.02, mk.a);
       float damp = max(wet * (0.75 + 0.25 * mid.r), smoothstep(-0.16, 0.02, level - mix(0.82, 0.4, wet)) * step(0.02, mk.a) * 0.6);
-      col *= mix(1.0, mix(0.6, 0.72, a), damp);
-      col *= mix(1.0, 0.72, puddle);
-      gRough = mix(gRough, 0.42, damp * 0.8);
-      gRough = mix(gRough, 0.06, puddle);
+      col *= mix(1.0, mix(0.52, 0.62, a), damp);
+      col *= mix(1.0, 0.6, puddle);
+      gRough = mix(gRough, 0.3, damp * 0.85);
+      gRough = mix(gRough, 0.07 + 0.12 * uWet, puddle);
       nS *= (1.0 - puddle) * mix(1.0, 0.5, wet);
       gNormal = normalize(vec3(nS.x, 1.0, nS.y));
       diffuseColor.rgb = gUp > 0.5 ? col : con * 0.6;
@@ -148,7 +150,8 @@ export function terrainMaterial(fields: THREE.Texture, extent: number): THREE.Me
       vec4 big = texture2D(uNoise, w * 0.013), mid = texture2D(uNoise, w * 0.09 + 0.4);
       vec3 grass = mix(texture2D(uTurf, ut).rgb, texture2D(uTurf, ut.yx * 0.57 + 0.21).rgb, smoothstep(0.35, 0.65, mid.g));
       grass *= 0.8 + 0.4 * big.r + 0.2 * (mid.r - 0.5);
-      grass = mix(grass, grass * vec3(1.22, 1.06, 0.8), smoothstep(0.45, 0.8, big.g) * 0.8);
+      grass *= vec3(0.94, 0.92, 0.92);
+      grass = mix(grass, grass * vec3(1.18, 1.04, 0.84), smoothstep(0.45, 0.8, big.g) * 0.8);
       vec3 far = texture2D(uFields, w / ${(2 * extent).toFixed(1)} + 0.5).rgb * (0.86 + 0.28 * mid.b);
       float d = max(abs(w.x), abs(w.y));
       diffuseColor.rgb = mix(grass, far, smoothstep(75.0, 120.0, d)) * mix(1.0, 0.72, uWet);

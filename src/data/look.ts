@@ -52,7 +52,8 @@ export const LOOK = {
   viewDistance: 1100,
   /** Sky reflections and ambient light from the sky. */
   envIntensity: 0.5,
-  sky: { radius: 260, ground: 0x8f9a72 },
+  /** `gain` brightens the sky (and the haze) before the filmic curve, which darkens it. */
+  sky: { radius: 260, ground: 0x8f9a72, gain: 1.28 },
   sun: {
     /** The shadow box follows the camera: half size and texture size. */
     shadowHalf: 30, shadowMap: 4096, distance: 70,
@@ -67,7 +68,7 @@ export const LOOK = {
   msaa: 4,
   /** Turn the AO off if the average frame time over `frames` frames (after the warm-up) is above maxFrameMs. */
   autoQuality: { warmupMs: 4000, frames: 180, maxFrameMs: 22 },
-  grade: { saturation: 1.16, contrast: 1.07, vignette: 0.32, warmth: 0.02 },
+  grade: { saturation: 1.16, contrast: 1.07, vignette: 0.24, warmth: 0.02 },
 };
 
 export const ATMOSPHERE = {
@@ -96,18 +97,18 @@ export const ATMOSPHERE = {
       cloudLight: 0xfffaf0, cloudShade: 0xb3bdd0, lamps: 0,
     },
     { // Golden hour.
-      at: 1050, zenith: 0x4b83c4, horizon: 0xf8dcae, glow: 0xffc068, sun: 0xffc47c, sunIntensity: 3.7, sunAz: 252, sunEl: 21,
-      hemiSky: 0xcfd4ec, hemiGround: 0x8a6f52, hemiIntensity: 0.66, fillIntensity: 0.5, exposure: 0.96,
-      cloudLight: 0xfff0d2, cloudShade: 0xc6a9b0, lamps: 0.1,
+      at: 1050, zenith: 0x3f80cc, horizon: 0xffd596, glow: 0xffb254, sun: 0xffc07a, sunIntensity: 4.0, sunAz: 252, sunEl: 21,
+      hemiSky: 0xdcdce4, hemiGround: 0x94724e, hemiIntensity: 0.66, fillIntensity: 0.5, exposure: 0.96,
+      cloudLight: 0xffeccb, cloudShade: 0xcfa896, lamps: 0.1,
     },
     { // The sun gets low.
-      at: 1105, zenith: 0x4f6fb4, horizon: 0xf9bb8c, glow: 0xff9248, sun: 0xffa05c, sunIntensity: 3.1, sunAz: 266, sunEl: 11,
-      hemiSky: 0xcdc4e6, hemiGround: 0x876458, hemiIntensity: 0.8, fillIntensity: 0.5, exposure: 1.02,
+      at: 1105, zenith: 0x4f6fb4, horizon: 0xf9bb8c, glow: 0xff9248, sun: 0xffab6c, sunIntensity: 3.3, sunAz: 266, sunEl: 11,
+      hemiSky: 0xdbd2e0, hemiGround: 0x8f6e58, hemiIntensity: 0.85, fillIntensity: 0.5, exposure: 1.02,
       cloudLight: 0xffd3a4, cloudShade: 0xa987a8, lamps: 0.65,
     },
     { // Pink dusk at closing time.
-      at: 1140, zenith: 0x3c4f96, horizon: 0xf09a92, glow: 0xff7446, sun: 0xff8a5e, sunIntensity: 2.1, sunAz: 274, sunEl: 4.5,
-      hemiSky: 0xbcb6ea, hemiGround: 0x7d5a62, hemiIntensity: 1.0, fillIntensity: 0.45, exposure: 1.1,
+      at: 1140, zenith: 0x3c4f96, horizon: 0xf09a92, glow: 0xff7446, sun: 0xffa078, sunIntensity: 2.2, sunAz: 274, sunEl: 4.5,
+      hemiSky: 0xd2cbe4, hemiGround: 0x86695f, hemiIntensity: 1.15, fillIntensity: 0.45, exposure: 1.1,
       cloudLight: 0xffb795, cloudShade: 0x7f6c9e, lamps: 1,
     },
   ] as SkyKey[],
@@ -120,7 +121,7 @@ export const ATMOSPHERE = {
     mist: { cover: 0.6, grey: 0.72, greyTint: 0xd8dfe0, sun: 0.4, hemi: 1.8, env: 1.4, exposure: 1.0, fogNear: 0.12, fogFar: 0.15, wet: 0.25, rain: 0, lamps: 0.5 },
   } as Record<WeatherId, WeatherLook>,
   /** Painted cumulus clouds around the horizon, turning slowly around the camera. */
-  clouds: { seed: 4, count: 26, driftDegPerS: 0.1, minEl: 5, maxEl: 40, minSize: 34, maxSize: 86 },
+  clouds: { seed: 4, count: 30, driftDegPerS: 0.1, minEl: 5, maxEl: 38, minSize: 36, maxSize: 96 },
   rain: {
     drops: 2600,
     /** Size (m) of the box of rain around the camera, and speed (m/s). */

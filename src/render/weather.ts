@@ -103,7 +103,7 @@ export class Rain {
           float hide = max(underRoof(p), step(p.y, 0.0));
           hide = max(hide, step(uAmount, fract(seed.w * 7.31)));
           vec3 w = p - dir * position.y * ${r.length.toFixed(2)} + side * position.x * ${r.width.toFixed(4)} * (1.0 + dist * 0.12);
-          vA = (1.0 - position.y) * smoothstep(0.4, 1.6, dist) * (1.0 - smoothstep(9.0, 13.0, dist));
+          vA = (1.0 - position.y) * smoothstep(1.2, 2.8, dist) * (1.0 - smoothstep(9.0, 13.0, dist));
           gl_Position = hide > 0.5 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(w, 1.0);
         }`,
       fragmentShader: /* glsl */ `

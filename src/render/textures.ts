@@ -7,7 +7,7 @@ import * as THREE from 'three';
  */
 export type SurfaceKind =
   | 'grass' | 'concrete' | 'asphalt' | 'brick' | 'planks' | 'wood' | 'paint' | 'blocks' | 'dirt'
-  | 'corrugated' | 'hazard' | 'shingles' | 'grain' | 'rubber' | 'cardboard' | 'fabric' | 'plastic' | 'slab' | 'tarmac' | 'turf';
+  | 'corrugated' | 'hazard' | 'shingles' | 'grain' | 'rubber' | 'cardboard' | 'fabric' | 'plastic' | 'slab' | 'tarmac' | 'turf' | 'boards';
 
 interface Painter {
   /** Canvas size (px) and meters covered by one repeat. */
@@ -425,6 +425,30 @@ const PAINTERS: Record<SurfaceKind, Painter> = {
       for (let i = 0; i < 40; i++) p.blotch(r() * s, r() * s, 30 + r() * 80, pick(r, ['#5e6167', '#6f7277', '#686a6d']), 0.35);
       p.noise(10, 26);
       for (let i = 0; i < 5000; i++) p.rect(r() * s, r() * s, 1 + r() * 1.6, 1 + r() * 1.6, pick(r, ['#83868a', '#54565c', '#8f8d87']), 0.4 + r() * 0.5);
+    },
+  },
+  /** Weathered fence boards: greyish tan, one tone per board. */
+  boards: {
+    size: 512, tile: 2, normal: 1.4, roughness: 0.9,
+    draw(p) {
+      const s = p.size, n = 10, w = s / n, r = p.rnd;
+      p.fill('#4d4238', 0.1);
+      for (let i = 0; i < n; i++) {
+        const x = i * w + 1.5;
+        p.rect(x, 0, w - 3, s, pick(r, ['#b59d80', '#c0a98c', '#a8917a', '#b8a288', '#ad9472', '#c4b094']), 0.7);
+        for (let k = 0; k < 10; k++) {
+          const gx = x + 3 + r() * (w - 9);
+          p.c.strokeStyle = rgba(pick(r, ['#7c6650', '#d8c6aa']), 0.32);
+          p.c.lineWidth = 0.8 + r();
+          p.c.beginPath();
+          p.c.moveTo(gx, 0);
+          for (let y = 0; y <= s; y += 32) p.c.lineTo(gx + Math.sin((y / s) * Math.PI * 2 + k) * 2, y);
+          p.c.stroke();
+        }
+        if (r() < 0.5) p.blotch(x + r() * w, r() * s, 4 + r() * 6, '#6e543c', 0.6, -0.2);
+        for (const y of [s * 0.14, s * 0.64]) p.rect(x + w / 2 - 2, y, 3, 3, '#45403a', 0.9);
+      }
+      p.noise(8, 10);
     },
   },
   turf: {

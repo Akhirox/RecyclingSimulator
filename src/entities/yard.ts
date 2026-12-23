@@ -26,6 +26,8 @@ import { dressYard } from './yardDressing';
 export interface Yard {
   /** What the AO pass must not draw: far away, transparent, or leafy (its material ignores the cut-outs). */
   aoHidden: THREE.Object3D[];
+  /** Plants the AO pass draws without their leaf cards. */
+  aoPartial: THREE.Mesh[];
   /** Each frame: lamps, wind, smoke, birds, wind turbines. */
   update(frameDt: number, atmosphere: AtmosphereSample): void;
 }
@@ -49,7 +51,6 @@ export function buildYard(scene: THREE.Scene, physics: PhysicsWorld): Yard {
   const dressing = dressYard(root, physics, lights);
   lights.build(root);
 
-  // Leaves: lit and casting shadows, but kept out of the AO pass.
   const plants = new THREE.Group(), far = new THREE.Group();
   root.add(plants, far);
   buildPlants(plants, dressing.bushes, dressing.flowers);
@@ -59,9 +60,13 @@ export function buildYard(scene: THREE.Scene, physics: PhysicsWorld): Yard {
   const life = new SceneryLife(root, marks.rotors, marks.chimneys);
   far.traverse((o) => { if (!marks.rotors.includes(o)) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
 
+  const aoPartial: THREE.Mesh[] = [], aoHidden: THREE.Object3D[] = [far, ...lights.objects, ...life.objects];
+  for (const o of plants.children as THREE.Mesh[]) (o.geometry.userData.aoCount ? aoPartial : aoHidden).push(o);
+
   const lamp = root.getObjectByName('office-lamp') as THREE.PointLight;
   return {
-    aoHidden: [plants, far, ...lights.objects, ...life.objects],
+    aoHidden,
+    aoPartial,
     update(dt, a) {
       life.update(dt, a);
       lights.update(a);
@@ -294,7 +299,7 @@ function buildOffice(root: THREE.Object3D, physics: PhysicsWorld): void {
   // Open door leaf against the front wall, outside.
   deco(root, dx0 - 0.04, o.door.height / 2 - 0.02, z0 - 0.04 - o.door.width / 2 + 0.05, 0.05, o.door.height - 0.06, o.door.width - 0.1, surface('planks', { color: 0xd9a070 }));
   // Flower box under the window.
-  deco(root, (wx0 + wx1) / 2, wb - 0.3, z0 - 0.25, o.window.width, 0.3, 0.35, surface('planks'));
+  deco(root, (wx0 + wx1) / 2, wb - 0.3, z0 - 0.25, o.window.width, 0.3, 0.35, surface('boards'));
 
   // Floor and timber frame (corner posts, tie beams, ridge).
   deco(root, o.x, 0.01, o.z, o.w - 2 * t, 0.02, o.d - 2 * t, surface('planks', { color: 0xd8b48c }), false);
@@ -410,10 +415,10 @@ export function officeScreenPose(): { x: number; y: number; z: number } {
 function buildFence(root: THREE.Object3D, physics: PhysicsWorld): void {
   const H = WORLD.ground.halfSize;
   const f = SCENERY.fence;
-  const planks = surface('planks', { color: f.tint });
+  const planks = surface('boards', { color: f.tint });
   const base = surface('blocks');
   const post = surface('paint', { color: f.postColor, metalness: 0.35 });
-  const cap = surface('wood', { color: f.tint });
+  const cap = surface('boards', { color: 0xd8c8b4 });
   const g = WORLD.gates;
   /** One straight run from a to b (along X if alongX), outward normal sign for posts. */
   const run = (cx: number, cz: number, len: number, alongX: boolean) => {
@@ -456,7 +461,7 @@ function buildFence(root: THREE.Object3D, physics: PhysicsWorld): void {
     const arm = deco(root, 0, 0, 0, g.width - 0.4, 0.12, 0.12, surface('hazard', { color: 0xffd0c8 }));
     arm.geometry.translate(-(g.width - 0.4) / 2, 0, 0);
     arm.position.set(px, 1.05, H + 0.5);
-    arm.rotation.z = -1.3;
+    arm.rotation.z = -1.54;
   }
 }
 

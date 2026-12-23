@@ -262,16 +262,17 @@ function paintYellow(ctx: Ctx): void {
 function paintPuddles(ctx: Ctx): void {
   const rnd = seeded(SCENERY.seed + 9);
   ctx.globalCompositeOperation = 'lighten';
-  const blob = (x: number, z: number, r: number, k: number) => {
+  const blob = (x: number, z: number, r: number, k: number, flat = 0) => {
     const g = ctx.createRadialGradient(x, z, 0, x, z, r);
     const v = Math.round(255 * k);
     g.addColorStop(0, `rgb(${v},${v},${v})`);
+    if (flat) g.addColorStop(flat, `rgb(${v},${v},${v})`);
     g.addColorStop(1, 'rgb(0,0,0)');
     ctx.fillStyle = g;
     ctx.fillRect(x - r, z - r, 2 * r, 2 * r);
   };
   for (const p of SCENERY.ground.puddles) {
-    for (let i = 0; i < 5; i++) blob(p.x + (rnd() - 0.5) * p.r * 1.5, p.z + (rnd() - 0.5) * p.r * 1.1, p.r * (0.55 + rnd() * 0.6), p.k * (0.8 + rnd() * 0.2));
+    for (let i = 0; i < 5; i++) blob(p.x + (rnd() - 0.5) * p.r * 1.5, p.z + (rnd() - 0.5) * p.r * 1.1, p.r * (0.55 + rnd() * 0.6), p.k * (0.9 + rnd() * 0.1), 0.45);
   }
   // Many small basins which only fill up in the rain.
   for (let i = 0; i < SCENERY.ground.rainPuddles; i++) {
@@ -358,6 +359,36 @@ function paintTint(ctx: Ctx): void {
     ctx.moveTo(x, z);
     ctx.quadraticCurveTo(x + Math.cos(a) * l * 0.5, z + Math.sin(a) * l * 0.5 + 0.1, x + Math.cos(a) * l, z + Math.sin(a) * l);
     ctx.stroke();
+  }
+
+  // Drains: a line of grates, and manhole covers.
+  for (const d of SCENERY.ground.drains) {
+    ctx.fillStyle = 'rgba(96,98,102,0.9)';
+    ctx.fillRect(d.x0, d.z - 0.17, d.x1 - d.x0, 0.34);
+    ctx.fillStyle = 'rgba(28,28,30,0.95)';
+    for (let x = d.x0 + 0.06; x < d.x1 - 0.06; x += 0.13) ctx.fillRect(x, d.z - 0.11, 0.06, 0.22);
+    for (let x = d.x0; x < d.x1; x += 2.2) soft(x, d.z, 0.8 + rnd() * 0.6, '92,88,82', 0.2, 0.5);
+  }
+  for (const m of SCENERY.ground.manholes) {
+    ctx.fillStyle = 'rgba(70,72,76,0.95)';
+    ctx.beginPath();
+    ctx.arc(m.x, m.z, 0.42, 0, 6.3);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(116,118,122,0.95)';
+    for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) if (Math.hypot(i, j) < 3.3) ctx.fillRect(m.x + i * 0.105 - 0.035, m.z + j * 0.105 - 0.035, 0.07, 0.07);
+    ctx.strokeStyle = 'rgba(30,30,32,0.9)';
+    ctx.lineWidth = 0.04;
+    ctx.beginPath();
+    ctx.arc(m.x, m.z, 0.44, 0, 6.3);
+    ctx.stroke();
+  }
+  // Repairs: patches of another concrete with sealed edges.
+  for (const r of SCENERY.ground.patches) {
+    ctx.fillStyle = `rgba(${r.dark ? '136,136,140' : '232,228,220'},0.55)`;
+    ctx.fillRect(r.x, r.z, r.w, r.d);
+    ctx.strokeStyle = 'rgba(64,62,62,0.75)';
+    ctx.lineWidth = 0.06;
+    ctx.strokeRect(r.x, r.z, r.w, r.d);
   }
 
   // Hairline cracks.

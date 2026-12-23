@@ -39,6 +39,7 @@ export class Sky {
       u.sunDir.value.copy(sunDir);
       u.sunVisible.value = Math.max(0, 1 - s.grey * 1.3);
       u.cover.value = s.cover;
+      u.grey.value = s.grey;
       u.time.value += dt;
     }
     const c = this.clouds.uniforms;
@@ -48,6 +49,7 @@ export class Sky {
     c.glow.value.copy(s.glow);
     c.sunDir.value.copy(sunDir);
     c.cover.value = s.cover;
+    c.grey.value = s.grey;
     this.cloudMesh.rotation.y += THREE.MathUtils.degToRad(ATMOSPHERE.clouds.driftDegPerS) * dt;
   }
 
@@ -67,7 +69,7 @@ function domeMaterial(): THREE.ShaderMaterial {
       zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, glow: { value: new THREE.Color() },
       ground: { value: new THREE.Color(LOOK.sky.ground) }, cloudLight: { value: new THREE.Color() },
       sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunVisible: { value: 1 }, disc: { value: 1 },
-      cover: { value: 0.4 }, time: { value: 0 }, noise: { value: noiseTexture() },
+      cover: { value: 0.4 }, grey: { value: 0 }, time: { value: 0 }, noise: { value: noiseTexture() },
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -77,7 +79,7 @@ function domeMaterial(): THREE.ShaderMaterial {
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 zenith, horizon, glow, ground, cloudLight, sunDir;
-      uniform float sunVisible, disc, cover, time;
+      uniform float sunVisible, disc, cover, grey, time;
       uniform sampler2D noise;
       varying vec3 vDir;
       void main() {
@@ -89,14 +91,17 @@ function domeMaterial(): THREE.ShaderMaterial {
         float side = pow(max(dot(normalize(vec3(d.x, 0.0, d.z) + 1e-4), normalize(vec3(sunDir.x, 0.0, sunDir.z))), 0.0), 2.0);
         float low = 1.0 - smoothstep(0.1, 0.75, sunDir.y);
         c = mix(c, glow, side * low * exp(-y * 5.0) * 0.75);
-        c += glow * sunVisible * (pow(ds, 14.0) * 0.12 + pow(ds, 90.0) * 0.3);
+        c += glow * sunVisible * (pow(ds, 14.0) * 0.12 + pow(ds, 90.0) * 0.35 + pow(ds, 900.0) * 1.1);
         // Thin high clouds, streaked by the wind.
         vec2 p = d.xz / (y + 0.16);
         float n = texture2D(noise, p * vec2(0.035, 0.075) + time * vec2(0.0006, 0.0002)).r * 0.65
                 + texture2D(noise, p * vec2(0.11, 0.19) + time * vec2(0.0011, 0.0)).g * 0.35;
         float thin = smoothstep(0.78 - cover * 0.42, 1.0, n + 0.12) * smoothstep(0.04, 0.3, y);
         c = mix(c, cloudLight, thin * 0.55);
-        float sd = smoothstep(0.99945, 0.99972, ds) * disc * sunVisible;
+        // Overcast: slow, heavy rolls.
+        float roll = texture2D(noise, p * vec2(0.05, 0.08) + time * vec2(0.0012, 0.0004)).b;
+        c *= 1.0 + grey * (roll - 0.55) * 0.55 * smoothstep(0.02, 0.25, y);
+        float sd = smoothstep(0.99955, 0.99982, ds) * disc * sunVisible;
         c = mix(c, vec3(4.5, 4.0, 3.2) * mix(glow, vec3(1.0), 0.45), sd);
         c = mix(c, mix(ground * horizon, horizon, 0.35), smoothstep(0.0, -0.12, d.y));
         gl_FragColor = vec4(c, 1.0);
@@ -114,18 +119,23 @@ function cloudMaterial(): THREE.ShaderMaterial {
     uniforms: {
       map: { value: cloudAtlas() },
       light: { value: new THREE.Color() }, shade: { value: new THREE.Color() }, horizon: { value: new THREE.Color() },
-      glow: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() }, cover: { value: 0.4 },
+      glow: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3() }, cover: { value: 0.4 }, grey: { value: 0 },
     },
     vertexShader: /* glsl */ `
       attribute vec4 cell; // atlas offset (xy), cover threshold, flip
       varying vec2 vUv; varying vec3 vDir; varying float vShow;
-      uniform float cover;
+      uniform float cover, grey;
       void main() {
         vUv = vec2(mix(uv.x, 1.0 - uv.x, cell.w), uv.y) * 0.5 + cell.xy;
-        vShow = smoothstep(cell.z, cell.z + 0.18, cover);
-        vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0);
-        vDir = w.xyz - cameraPosition;
-        gl_Position = projectionMatrix * viewMatrix * w;
+        // Under a grey sky the heaps melt into the overcast.
+        vShow = smoothstep(cell.z, cell.z + 0.18, cover) * (1.0 - 0.85 * smoothstep(0.45, 0.85, grey));
+        // Always level with the screen: a tilted cloud looks wrong.
+        vec4 w = modelMatrix * vec4(instanceMatrix[3].xyz, 1.0);
+        vec2 size = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz)) * position.xy;
+        vec4 v = viewMatrix * w;
+        v.xy += size;
+        vDir = w.xyz + vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]) * size.x + vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]) * size.y - cameraPosition;
+        gl_Position = projectionMatrix * v;
       }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D map; uniform vec3 light, shade, horizon, glow, sunDir;
@@ -195,23 +205,23 @@ function paintCloud(out: CanvasRenderingContext2D, ox: number, oy: number, w: nu
   const puffs: { x: number; y: number; r: number }[] = [];
   const bumps = 2 + Math.floor(rnd() * 2);
   const peaks = Array.from({ length: bumps }, (_, i) => ({ x: 0.27 + (0.46 * (i + 0.2 + rnd() * 0.6)) / bumps, a: 0.55 + rnd() * 0.45 }));
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 130; i++) {
     const u = 0.1 + rnd() * 0.8;
     // Envelope: a few rounded peaks on a flat base.
     let top = 0.16 * Math.sin(Math.PI * Math.min(1, Math.max(0, (u - 0.06) / 0.88)));
     for (const p of peaks) top = Math.max(top, 0.62 * p.a * Math.exp(-((u - p.x) ** 2) / 0.012));
     const v = rnd() * top;
-    const r = h * (0.05 + 0.075 * rnd() + 0.1 * top * (1 - v / (top + 0.01)));
+    const r = h * (0.045 + 0.06 * rnd() + 0.2 * top * (1 - 0.75 * v / (top + 0.01)));
     puffs.push({ x: u * w, y: base - v * h - r * 0.4, r });
   }
   // Highest first: the lower puffs are in front.
   puffs.sort((a, b) => a.y - b.y);
   for (const p of puffs) {
     const lit = 1 - Math.min(1, Math.max(0, (p.y - h * 0.15) / (h * 0.72)));
-    const hi = Math.round(150 + 105 * Math.min(1, lit * 1.5 + 0.15)), lo = Math.round(hi * 0.62);
+    const hi = Math.round(135 + 120 * Math.min(1, lit * 1.5 + 0.1)), lo = Math.round(hi * 0.66);
     const g = ctx.createRadialGradient(p.x - p.r * 0.25, p.y - p.r * 0.45, p.r * 0.1, p.x, p.y, p.r);
     g.addColorStop(0, `rgba(${hi},0,0,0.95)`);
-    g.addColorStop(0.55, `rgba(${Math.round((hi + lo) / 2)},0,0,0.75)`);
+    g.addColorStop(0.6, `rgba(${Math.round((hi * 1.6 + lo) / 2.6)},0,0,0.6)`);
     g.addColorStop(1, `rgba(${lo},0,0,0)`);
     ctx.fillStyle = g;
     ctx.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);

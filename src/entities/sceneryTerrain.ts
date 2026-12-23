@@ -174,7 +174,7 @@ export function buildTrees(near: THREE.Object3D, far: THREE.Object3D): void {
     const d = s.midTo + rnd() * 420, a = rnd() * Math.PI * 2;
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (blocked(x, z, 12) || !isWood(x, z)) continue;
-    forest.push({ x, z, y: terrainHeight(x, z) - 0.6, scale: 1.1 + rnd() * 1.1 });
+    forest.push({ x, z, y: terrainHeight(x, z) - 0.6, scale: 0.8 + rnd() * 0.75 });
   }
   addForest(far, forest, SCENERY.seed + 42);
 }

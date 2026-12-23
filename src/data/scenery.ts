@@ -3,7 +3,7 @@
 export const SCENERY = {
   seed: 1234,
   /** Wooden fence: total height, block base height, thickness, distance between posts. */
-  fence: { height: 2.4, base: 0.35, thickness: 0.2, postStep: 3, tint: 0xd9cbb6, postColor: 0x4d555c },
+  fence: { height: 2.4, base: 0.35, thickness: 0.2, postStep: 3, tint: 0xfff1de, postColor: 0x4d555c },
   /** Length (m) of the public road's mesh; its ends are lost in the haze. */
   roadLength: 900,
   hedgeStep: 3.1,
@@ -30,7 +30,13 @@ export const SCENERY = {
       { x: -9.5, z: -20.5, r: 1.7, k: 0.98 }, { x: 21, z: 4.5, r: 1.5, k: 0.96 }, { x: -25.5, z: 5, r: 1.8, k: 0.97 },
       { x: 10.5, z: -24.5, r: 1.4, k: 0.95 }, { x: -20.5, z: 18.4, r: 1.2, k: 0.95 }, { x: 27, z: -9, r: 1.5, k: 0.96 },
     ],
-    rainPuddles: 46,
+    rainPuddles: 60,
+    drains: [{ x0: -11, x1: 27, z: -15 }, { x0: 8, x1: 27, z: 7.5 }],
+    manholes: [{ x: 9.2, z: 2.6 }, { x: -20.6, z: 7.6 }, { x: 19.4, z: -19.4 }, { x: -2.5, z: 17 }],
+    patches: [
+      { x: 16.2, z: 8.6, w: 3.2, d: 2.1, dark: true }, { x: -4.2, z: -21.8, w: 2.6, d: 3.6, dark: false }, { x: 6.4, z: -13.2, w: 2.2, d: 1.6, dark: true },
+      { x: 20.6, z: -13.6, w: 4.2, d: 1.8, dark: false }, { x: -24.6, z: -1.2, w: 2.4, d: 3.2, dark: true }, { x: -9.8, z: -27.4, w: 3.4, d: 1.8, dark: true },
+    ],
     oil: [
       { x: 0.4, z: 4.6, s: 1.5 }, { x: -7.2, z: 9.4, s: 1.2 }, { x: -11.4, z: 7.4, s: 1 }, { x: 12, z: 16.4, s: 1.4 },
       { x: 1.9, z: 27, s: 1.1 }, { x: 4.8, z: 26.8, s: 0.9 }, { x: -22.4, z: -24.2, s: 1.3 }, { x: 24.4, z: 25, s: 1 },
@@ -43,7 +49,7 @@ export const SCENERY = {
 
   /** Trees. Near ones cast shadows; `clear` rectangles keep the views on the landmarks open. */
   trees: {
-    near: 52, mid: 150, forest: 620,
+    near: 52, mid: 170, forest: 900,
     midFrom: 52, midTo: 150,
     clear: [
       { x0: -20, z0: -62, x1: 34, z1: -30 }, { x0: -46, z0: -56, x1: -18, z1: -34 }, { x0: -48, z0: -30, x1: -30, z1: 16 },

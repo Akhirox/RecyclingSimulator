@@ -45,6 +45,8 @@ export class Renderer {
    * material, so a soft sprite would become a dark square.
    */
   readonly aoHidden: THREE.Object3D[] = [];
+  /** Plants whose geometry starts with `userData.aoCount` solid vertices, followed by cut-out leaves: solid part only. */
+  readonly aoPartial: THREE.Mesh[] = [];
   /** Frame time watch: the AO turns itself off once if the game runs too slowly. */
   private readonly perf = { start: performance.now(), last: 0, sum: 0, n: 0, decided: false };
 
@@ -99,8 +101,10 @@ export class Renderer {
     this.ao.render = (...args: Parameters<GTAOPass['render']>) => {
       const shown = this.aoHidden.filter((o) => o.visible);
       for (const o of shown) o.visible = false;
+      for (const m of this.aoPartial) m.geometry.setDrawRange(0, m.geometry.userData.aoCount as number);
       aoRender(...args);
       for (const o of shown) o.visible = true;
+      for (const m of this.aoPartial) m.geometry.setDrawRange(0, Infinity);
     };
     this.composer.addPass(this.ao);
     this.composer.addPass(new OutputPass());
