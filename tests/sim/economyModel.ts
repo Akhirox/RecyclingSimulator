@@ -50,8 +50,13 @@ const GEAR = {
   /** Trolley: heavy items (over this mass) cost this share of their time. */
   trolleyHeavyKg: 10,
   trolleyFactor: 0.8,
-  /** Breaking a composite item takes this many times the sorting of a metal one; its pieces are then sorted. */
-  breakFactor: 1.2,
+  /**
+   * Breaking a composite item where it lies, as a share of the sorting of a metal one; its pieces are then sorted. About
+   * 2.5 s for an average player: 0.4 to 1 s of blows (2.2 s for the washing machine), measured in the browser on 5 items,
+   * plus the hammer in and out and a step or two. The heavier hammers save blows: `sledgeFactor` of it, each.
+   */
+  breakFactor: 0.36,
+  sledgeFactor: 0.85,
   /** Each extra bin: closer bins, metal items cost this share. */
   extraBinFactor: 0.95,
   /** Walk to the office to sell, without the tablet (real seconds per day). */
@@ -166,8 +171,8 @@ export interface SimResult {
 /** Purchase order of a sensible player. Growth only while they keep up; gear when they don't. */
 const GROWTH: UpgradeId[] = ['ads', 'pros', 'ads', 'dropoffs', 'cables', 'demolition', 'ads'];
 /** Gear bought before saving for the line; the rest after it. */
-const GEAR_FIRST: UpgradeId[] = ['trolley', 'tablet'];
-const GEAR_LATER: UpgradeId[] = ['extraBin', 'zone', 'binSize'];
+const GEAR_FIRST: UpgradeId[] = ['trolley', 'tablet', 'heavySledge'];
+const GEAR_LATER: UpgradeId[] = ['extraBin', 'zone', 'binSize', 'hydroSledge'];
 
 export interface SimOptions {
   profile: PlayerProfile;
@@ -206,8 +211,8 @@ export function simulate(o: SimOptions): SimResult {
 
   for (let d = 0; d < o.days && !state.gameOver; d++) {
     const startMoney = state.money;
-    /** A composite item: carried to the breaking block and thrown at it (1 to 2 throws). */
-    const breakCost = p.secMetal * GEAR.breakFactor;
+    /** A composite item: broken with the sledgehammer, on the spot. */
+    const breakCost = p.secMetal * GEAR.breakFactor * GEAR.sledgeFactor ** ((state.upgrades.heavySledge ?? 0) + (state.upgrades.hydroSledge ?? 0));
     const handCost = (id: ItemId): number => {
       const it = ITEMS[id];
       if (it.composite) return breakCost + it.composite.pieces.reduce((a, x) => a + handCost(x), 0);
@@ -234,6 +239,9 @@ export function simulate(o: SimOptions): SimResult {
     const lineTakesAll = line !== 'none';
     /** With the magnet line only, aluminium and copper ride to the landfill unless the player picks them first. */
     const lineSorts = (id: ItemId) => !ITEMS[id].composite && (line === 'full' || (line === 'magnet' && ITEMS[id].material !== 'aluminium' && ITEMS[id].material !== 'copper'));
+
+    /** The player's own time for an item next to the line: once a composite is broken, the line sorts its pieces. */
+    const playerCost = (id: ItemId): number => (ITEMS[id].composite ? breakCost + ITEMS[id].composite.pieces.reduce((a, x) => a + (lineSorts(x) ? 0 : handCost(x)), 0) : handCost(id));
 
     // The day, second by second (real time).
     const zone: ItemId[] = [...carry];
@@ -320,7 +328,7 @@ export function simulate(o: SimOptions): SimResult {
         let pick: { from: ItemId[]; i: number } | null = null;
         const manual = zone.map((id, i) => ({ id, i })).filter((x) => !lineSorts(x.id) || !lineTakesAll);
         if (lineTakesAll && manual.length > 0) {
-          const best = manual.reduce((a, b) => (value(b.id) > value(a.id) ? b : a));
+          const best = manual.reduce((a, b) => (value(b.id) / playerCost(b.id) > value(a.id) / playerCost(a.id) ? b : a));
           pick = { from: zone, i: best.i };
         } else if (robots > 0 && zone.some((id) => ITEMS[id].composite)) {
           // The robots sort the rest: the player breaks what they leave, before it fills the zone.
@@ -344,7 +352,7 @@ export function simulate(o: SimOptions): SimResult {
         if (mixed) {
           // Broken first; its pieces are then sorted like the rest.
           work -= breakCost;
-          rewardBreak(state, false);
+          rewardBreak(state, ITEMS[id], false);
           pick.from.unshift(...mixed.pieces);
           continue;
         }

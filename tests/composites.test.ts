@@ -1,69 +1,58 @@
 import { describe, it, expect } from 'vitest';
-import { BREAKING, BREAK_BLOCK, COMPOSITE_IDS } from '../src/data/composites';
+import { BREAKING, COMPOSITE_IDS } from '../src/data/composites';
 import { CATEGORIES } from '../src/data/economy';
 import { ITEMS, ITEM_IDS, type ItemId } from '../src/data/items';
 import { MATERIAL_IDS } from '../src/data/materials';
 import { throwSpeed } from '../src/systems/carry';
-import { breakBlockRect, compositeSplit, compositesAllowed, hitComposite, hitDamage, rewardBreak } from '../src/systems/composites';
+import { compositeSplit, compositesAllowed, hammerComposite, rewardBreak, throwComposite } from '../src/systems/composites';
 import { LANDFILL_ID, binSale, depositMixed, totalMass } from '../src/systems/containers';
-import { noBuildAreas, robotNoGo } from '../src/systems/docks';
-import { overlaps } from '../src/systems/layout';
 import { drawLot, itemValue } from '../src/systems/lots';
-import { ejects, ejectsItem, machineRects, receiverPose } from '../src/systems/machines';
+import { ejects, ejectsItem } from '../src/systems/machines';
 import { createInitialState, deserializeState, serializeState, type MachineState } from '../src/state/gameState';
 
 const DEFS = COMPOSITE_IDS.map((id) => ITEMS[id]);
 
 describe('breaking composite items', () => {
-  it('ignores soft hits, whatever their number, even on the block', () => {
-    for (const d of DEFS) {
-      const soft = d.composite!.minDv * 0.99;
-      expect(hitDamage(d.composite!, soft, true)).toBe(0);
-      expect(hitComposite(d, 0, soft, true)).toEqual({ damage: 0, effect: 'none', clean: false });
-    }
-  });
-
-  it('a full throw at the block breaks each one, an uncharged one at the ground none', () => {
-    for (const d of DEFS) {
-      // A flying item gains speed as it falls: at least the speed of the throw is lost against the block.
-      const full = Math.hypot(throwSpeed(d.massKg, 1), 4.5);
-      expect(hitComposite(d, 0, full, true).effect, d.id).toBe('broken');
-      expect(hitComposite(d, 0, Math.hypot(throwSpeed(d.massKg, 0), 4.5), false).effect, d.id).toBe('none');
-    }
-  });
-
-  it('counts three times on the block', () => {
-    const c = ITEMS.crtTv.composite!;
-    expect(hitDamage(c, 12, true)).toBeCloseTo(BREAKING.blockFactor * hitDamage(c, 12, false));
-  });
-
-  it('adds up the hits, then bursts', () => {
-    const d = ITEMS.crtTv, dv = d.composite!.minDv * 1.2;
-    let damage = 0, hits = 0, effect = 'none';
-    while (effect !== 'broken' && hits < 50) {
-      const r = hitComposite(d, damage, dv, false);
+  it('adds up the blows, shows it, then bursts', () => {
+    const d = ITEMS.washingMachine, seen: string[] = [];
+    for (let damage = 0, i = 0; i < 9 && seen.at(-1) !== 'broken'; i++) {
+      const r = hammerComposite(d, damage, 1);
       expect(r.damage).toBeGreaterThan(damage);
-      ({ damage, effect } = r);
-      expect(r.clean).toBe(false);
-      hits++;
+      damage = r.damage;
+      seen.push(r.effect);
     }
-    expect(hits).toBeGreaterThan(1);
-    expect(effect).toBe('broken');
+    expect(seen).toEqual(['cracked', 'nearly', 'nearly', 'broken']);
   });
 
-  it('is a clean break only on the first hit', () => {
-    expect(hitComposite(ITEMS.crtTv, 0, 60, true)).toMatchObject({ effect: 'broken', clean: true });
-    expect(hitComposite(ITEMS.crtTv, 1, 60, true)).toMatchObject({ effect: 'broken', clean: false });
+  it('is a clean break on the first blow, or with a perfect one', () => {
+    expect(hammerComposite(ITEMS.crtTv, 0, 9)).toMatchObject({ effect: 'broken', clean: true });
+    expect(hammerComposite(ITEMS.crtTv, 1, 9)).toMatchObject({ effect: 'broken', clean: false });
+    expect(hammerComposite(ITEMS.crtTv, 1, 9, true)).toMatchObject({ effect: 'broken', clean: true });
+  });
+
+  it('a hard throw cracks it but never breaks it; a soft one, or a fall from the hands, does nothing', () => {
+    for (const d of DEFS) {
+      expect(throwComposite(d, 0, Math.hypot(throwSpeed(d.massKg, 0), 4.5)), d.id).toMatchObject({ damage: 0, effect: 'none' });
+      const hard = throwComposite(d, 0, throwSpeed(d.massKg, 1) + 3);
+      expect(['cracked', 'nearly'], d.id).toContain(hard.effect);
+      let damage = 0;
+      for (let i = 0; i < 30; i++) damage = throwComposite(d, damage, 25).damage;
+      expect(damage).toBeCloseTo(d.composite!.toughness * BREAKING.throwMaxShare);
+      expect(throwComposite(d, damage, 25).effect).toBe('none');
+    }
   });
 
   it('never breaks an ordinary item', () => {
-    expect(hitComposite(ITEMS.beam, 0, 100, true).effect).toBe('none');
+    expect(hammerComposite(ITEMS.beam, 0, 100).effect).toBe('none');
+    expect(throwComposite(ITEMS.beam, 0, 100).effect).toBe('none');
   });
 
-  it('gives experience, more for a clean break, and counts it', () => {
+  it('gives a premium and experience, more for a clean break, and counts it', () => {
     const s = createInitialState();
-    const plain = rewardBreak(s, false);
-    expect(rewardBreak(s, true)).toBeGreaterThan(plain);
+    const money = s.money, plain = rewardBreak(s, ITEMS.crtTv, false);
+    expect(plain.eur).toBeGreaterThan(0);
+    expect(s.money - money).toBe(plain.eur);
+    expect(rewardBreak(s, ITEMS.crtTv, true).xp).toBeGreaterThan(plain.xp);
     expect(s.player.stats.broken).toBe(2);
   });
 });
@@ -108,7 +97,7 @@ describe('pieces and materials', () => {
   });
 });
 
-describe('machines, robots and the block', () => {
+describe('machines', () => {
   it('no separator takes a composite out, whatever it is set to', () => {
     const base = { id: 'm', x: 0, z: 0, rot: 0, mirror: false };
     const magnet = { ...base, kind: 'magnet' } as MachineState;
@@ -118,18 +107,6 @@ describe('machines, robots and the block', () => {
       expect(ejects(sorter, target)).toBe(true);
       for (const d of DEFS) expect(ejectsItem(sorter, d) || ejectsItem(magnet, d)).toBe(false);
     }
-  });
-
-  it('the block is out of bounds for buildings and robots, and clear of the receiving floor', () => {
-    const s = createInitialState(), r = breakBlockRect();
-    expect(noBuildAreas(s)).toContainEqual(r);
-    expect(robotNoGo(s).some((n) => n.x0 <= r.x0 && n.x1 >= r.x1 && n.z0 <= r.z0 && n.z1 >= r.z1)).toBe(true);
-    const p = receiverPose(0);
-    expect(machineRects('receiver', p.x, p.z, p.rot, p.mirror, true).some((m) => overlaps(m, r))).toBe(false);
-    // Inside the dock's own margins: it takes nothing away from saved layouts, nor from the robots.
-    expect(r.x1).toBeLessThanOrEqual(5.5);
-    // The widest vehicle backs up along x = 0.
-    expect(BREAK_BLOCK.x - BREAK_BLOCK.w / 2).toBeGreaterThan(2.5);
   });
 });
 

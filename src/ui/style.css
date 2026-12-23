@@ -75,6 +75,12 @@ kbd.mouse { background: linear-gradient(#ffe08a, var(--accent)); box-shadow: 0 3
 .throw-gauge .fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--good), var(--accent) 60%, var(--bad)); }
 .throw-gauge .fill.full { animation: gauge-pulse 0.25s infinite alternate; }
 @keyframes gauge-pulse { from { filter: brightness(1); } to { filter: brightness(1.6); } }
+.throw-gauge.perfect { border-color: #fff; box-shadow: 0 0 12px #8ef08a; }
+.throw-gauge.perfect .fill { background: #8ef08a; }
+.crosshair.hammer { width: 10px; height: 10px; margin: -5px 0 0 -5px; background: none; border: 2px solid rgba(255,255,255,0.9); }
+.crosshair.hammer.strike { transform: scale(1.7) rotate(45deg); border-radius: 1px; border-color: #b58cff; }
+.crack-bar { height: 6px; margin-top: 7px; background: rgba(255,255,255,0.16); }
+.crack-bar i { display: block; height: 100%; background: #b58cff; transition: width 0.12s; }
 .popup { position: absolute; left: 0; top: 0; font-weight: 800; font-size: 24px; white-space: nowrap; letter-spacing: 0.4px;
   text-shadow: 0 2px 0 rgba(0,0,0,0.7), 0 0 10px rgba(0,0,0,0.6); will-change: transform, opacity; }
 .popup.good { color: #8ef08a; }

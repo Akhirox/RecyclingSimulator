@@ -354,7 +354,7 @@ export function noUpgrades(): Record<UpgradeId, number> {
   return {
     ads: 0, pros: 0, dropoffs: 0, demolition: 0, cables: 0,
     tablet: 0, binSize: 0, extraBin: 0, zone: 0, trolley: 0, pad: 0, gantry: 0,
-    dock2: 0, collect: 0,
+    dock2: 0, collect: 0, heavySledge: 0, hydroSledge: 0,
   };
 }
 
