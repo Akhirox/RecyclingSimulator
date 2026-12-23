@@ -1,3 +1,6 @@
+/** Weather of a day (GDD § 10). */
+export type WeatherId = 'clear' | 'cloudy' | 'rain' | 'mist';
+
 // Visual style values (no three.js): light, sky, post-processing.
 
 /** Warm, saturated "cartoon realistic" look: soft shadows, ambient occlusion, painted textures. */

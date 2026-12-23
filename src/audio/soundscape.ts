@@ -11,6 +11,7 @@ import type { ConveyorSystem } from '../entities/conveyors';
 import type { Traffic } from '../entities/traffic';
 import type { RobotSystem } from '../entities/robots';
 import { isLinePiece } from '../data/machines';
+import type { HandDeposit } from '../player/handRun';
 import type { CommandBus } from '../core/commands';
 import type { GameEvents } from '../core/events';
 import { LANDFILL_ID } from '../systems/containers';
@@ -34,14 +35,6 @@ export interface SoundscapeDeps {
   onHeavyImpact: (pos: Vec3, k: number) => void;
 }
 
-/** What a deposit meant for the player (for the visual feedback). */
-export interface DepositFeedback {
-  /** The player had this item in hand moments ago. */
-  own: boolean;
-  /** Correct deposits in a row by the player (1 = the first). 0 after a mistake. */
-  combo: number;
-}
-
 interface VehicleSound { engine: Loop | null; hyd: Loop | null; beepT: number }
 
 const _fwd = new THREE.Vector3(), _up = new THREE.Vector3(), _pos = new THREE.Vector3();
@@ -53,11 +46,7 @@ export class Soundscape {
   private readonly prevV = new Map<number, { x: number; y: number; z: number }>();
   private readonly cooldown = new Map<number, number>();
   private time = 0;
-  private prevHeldId = -1;
-  /** When the player last let go of each item (real seconds). */
-  private readonly handled = new Map<number, number>();
-  private combo = 0;
-  private lastCorrect = -1e9;
+  private prevHeldIds = new Set<number>();
   // Player
   private stepDist = 0;
   private wasGrounded = true;
@@ -116,24 +105,26 @@ export class Soundscape {
 
   // --- Events ------------------------------------------------------------------------------------------------
 
-  deposit(e: GameEvents['itemDeposited']): DepositFeedback {
-    const now = performance.now() / 1000;
-    const t = this.handled.get(e.itemId);
-    const own = t !== undefined && now - t <= PLAYER_SOUND.handledS;
-    this.handled.delete(e.itemId);
+  deposit(e: GameEvents['itemDeposited'], hand: HandDeposit): void {
     if (e.containerId === LANDFILL_ID) this.v.landfillThump(e.position, e.kg);
     else this.v.binThud(e.position, e.kg);
-    if (!own) return { own, combo: 0 };
-    if (!e.correct) {
-      this.v.wrong();
-      this.combo = 0;
-      return { own, combo: 0 };
-    }
-    this.combo = now - this.lastCorrect <= PLAYER_SOUND.comboS ? this.combo + 1 : 1;
-    this.lastCorrect = now;
-    const step = COMBO_SCALE[Math.min(COMBO_SCALE.length - 1, this.combo - 1)];
+    if (!hand.own) return;
+    if (!e.correct) return this.v.wrong();
+    const step = COMBO_SCALE[Math.min(COMBO_SCALE.length - 1, hand.combo - 1)];
     this.v.chime(e.material === 'waste' ? step - 12 : step, e.material === 'waste' ? 0 : e.kg * 5);
-    return { own, combo: this.combo };
+  }
+
+  /** Level gained, challenge or contract done, rare find. */
+  fanfare(kind: 'level' | 'small' | 'find'): void {
+    this.v.arpeggio(kind === 'level' ? [0, 4, 7, 12, 16] : kind === 'find' ? [0, 7, 11, 14, 19, 23] : [0, 7, 12], kind === 'find' ? 0.11 : 0.08);
+  }
+
+  scan(): void {
+    this.v.scan();
+  }
+
+  cash(): void {
+    this.v.cash();
   }
 
   toast(): void {
@@ -150,8 +141,7 @@ export class Soundscape {
   /** After the physics step: hits are sudden velocity changes. */
   fixedUpdate(dt: number): void {
     this.time += dt;
-    const held = this.d.carry.heldItem;
-    const heldId = held?.id ?? -1;
+    const held = new Set(this.d.carry.heldItems.map((i) => i.id));
     const g = PHYSICS.gravity * dt;
     for (const it of this.d.items.all()) {
       const b = it.body;
@@ -162,7 +152,7 @@ export class Soundscape {
       const v = b.linvel();
       const p = this.prevV.get(it.id);
       // Not while held, nor the step it was let go (the throw itself is not a hit).
-      if (p && it.id !== heldId && it.id !== this.prevHeldId && !this.d.robots.isCarried(it.id)) {
+      if (p && !held.has(it.id) && !this.prevHeldIds.has(it.id) && !this.d.robots.isCarried(it.id)) {
         const dv = Math.hypot(v.x - p.x, v.y - p.y - g, v.z - p.z);
         if (dv > IMPACT.minDv && this.time >= (this.cooldown.get(it.id) ?? 0)) {
           this.cooldown.set(it.id, this.time + IMPACT.cooldownS);
@@ -175,7 +165,7 @@ export class Soundscape {
       }
       if (p) { p.x = v.x; p.y = v.y; p.z = v.z; } else this.prevV.set(it.id, { x: v.x, y: v.y, z: v.z });
     }
-    this.prevHeldId = heldId;
+    this.prevHeldIds = held;
     if (this.prevV.size > this.d.items.count + 64) {
       for (const id of [...this.prevV.keys()]) if (!this.d.items.get(id)) { this.prevV.delete(id); this.cooldown.delete(id); }
     }
@@ -229,7 +219,6 @@ export class Soundscape {
     const held = carry.heldItem;
     if (held !== this.prevHeld) {
       if (this.prevHeld) {
-        this.handled.set(this.prevHeld.id, performance.now() / 1000);
         const lv = this.prevHeld.body.linvel();
         if (Math.hypot(lv.x, lv.y, lv.z) > PLAYER_SOUND.throwSpeed) this.v.throw(this.lastCharge);
         else this.v.release();

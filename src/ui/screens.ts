@@ -15,6 +15,10 @@ import { MACHINES, MACHINE_ORDER, LINE_ORDER, ROBOT_ORDER, type MachineKind } fr
 import { canBuyMachine, machineCount, stockOf, resaleValue } from '../systems/machines';
 import { ICONS, MACHINE_ICONS, hex, keycap } from './kit';
 import { controlsCard } from './hud';
+import { challengesHtml, collectionHtml, contractsHtml, levelBar, modulesHtml, moodHtml, contractText, rankName } from './progressViews';
+import { canInstallAny, levelInfo, skillPoints } from '../systems/progress';
+import type { SkillId } from '../data/progress';
+import { canAccept } from '../systems/contracts';
 
 const eur = fr.eur;
 const fmt1 = (v: number) => v.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -26,16 +30,24 @@ export interface OfficeHandlers {
   endDay(): void;
   resume(): void;
   shop(): void;
+  contract(id: string): void;
+}
+
+export interface RobotHandlers {
+  install(id: SkillId): void;
+  close(): void;
 }
 
 export interface ShopHandlers {
   buy(id: UpgradeId, material?: MaterialId): void;
   buyMachine(kind: MachineKind): void;
   sellStock(kind: MachineKind): void;
+  robot(): void;
   next(): void;
 }
 
-type OfficeTab = 'site' | 'sell' | 'orders';
+type OfficeTab = 'site' | 'sell' | 'contracts' | 'orders';
+type RobotTab = 'modules' | 'challenges' | 'collection';
 type ShopTab = 'line' | 'robots' | 'gear' | 'growth';
 
 interface WindowOpts {
@@ -60,6 +72,9 @@ export class Screens {
   private onEscape: (() => void) | null = null;
   private officeTab: OfficeTab = 'site';
   private shopTab: ShopTab = 'line';
+  private robotTab: RobotTab = 'modules';
+  /** Picture of a rare find (rendered by the game), set by main. */
+  findPicture: (id: string) => string | null = () => null;
   /** Which window is shown, to keep its scroll position when it is redrawn (after a sale, a purchase). */
   private shown = '';
 
@@ -77,6 +92,11 @@ export class Screens {
 
   get isOpen(): boolean {
     return this.open;
+  }
+
+  /** The open window ('office', 'robot'…), or '' when none is. */
+  get current(): string {
+    return this.open ? this.shown.split('|')[0] : '';
   }
 
   hide(): void {
@@ -148,7 +168,7 @@ export class Screens {
     const sellable = state.bins.filter((b) => previewSale(state.market, b).totalKg > 0).length;
     const orderable = state.orders.filter((o) => canOrder(state, o)).length;
     const body = tab === 'site' ? this.officeSite(state, zoneKg, waste, soldToday)
-      : tab === 'sell' ? this.officeSell(state) : this.officeOrders(state);
+      : tab === 'sell' ? this.officeSell(state) : tab === 'contracts' ? contractsHtml(state) : this.officeOrders(state);
     const closeNote = !can ? `<p class="err">${fr.goal.notYet}</p>`
       : waste > 0 ? `<p class="err">${fr.goal.closeWarning(fr.kg(waste), fr.eur0(leftoverPenalty(waste)))}</p>` : '';
     this.window('office', {
@@ -156,6 +176,7 @@ export class Screens {
       tabs: [
         { id: 'site', label: fr.office.tabSite, icon: ICONS.calendar },
         { id: 'sell', label: fr.office.tabSell, icon: ICONS.chart, badge: sellable },
+        { id: 'contracts', label: fr.contracts.tab, icon: ICONS.paper, badge: canAccept(state) ? state.contracts.offers.length : 0 },
         { id: 'orders', label: fr.office.tabOrders, icon: ICONS.phone, badge: orderable },
       ],
       tab, body,
@@ -168,6 +189,7 @@ export class Screens {
       this.showOffice(state, zoneKg, wasteKg, h);
     });
     this.on('[data-sell]', (b) => h.sell(b.dataset.sell!));
+    this.on('[data-contract]', (b) => h.contract(b.dataset.contract!));
     this.on('[data-order]', (b) => h.order(b.dataset.order!));
     this.on('[data-act=resume]', h.resume);
     this.on('[data-act=shop]', h.shop);
@@ -203,7 +225,7 @@ export class Screens {
         <div class="detail">${fr.vehicles[r.vehicle]}</div></div><div><span class="pos">${eur(d.fee * f)}</span></div><div class="st">${st}</div></div>`;
     }).join('');
     const arrived = state.requests.filter((r) => r.status !== 'scheduled').length;
-    return `
+    return `${moodHtml(state.today, fr.events.today)}
       <div class="stat-tiles">
         <div class="tile ${waste > 0 ? 'accent' : 'good'}"><div class="k">${fr.goal.waste}</div><div class="v">${fr.kg(waste)}</div></div>
         <div class="tile"><div class="k">${fr.hud.vehicles}</div><div class="v">${arrived} / ${state.requests.length}</div></div>
@@ -260,13 +282,17 @@ export class Screens {
     return `<p class="help">${fr.orders.help}</p><div class="rows">${rows || `<p class="help">${fr.orders.none}</p>`}</div>`;
   }
 
-  showReport(r: DayReport, leftover: number, onNext: () => void): void {
+  showReport(state: GameState, r: DayReport, leftover: number, onNext: () => void): void {
     const line = (label: string, value: number, detail = '') =>
       `<tr><td>${label}${detail ? `<div class="detail">${detail}</div>` : ''}</td><td class="${value < 0 ? 'neg' : value > 0 ? 'pos' : ''}">${signed(value)}</td></tr>`;
     const sales = r.sales.length === 0
       ? `<tr><td colspan="2" class="detail">${fr.report.noSales}</td></tr>`
       : r.sales.map((s) => line(fr.binSigns[s.material], s.revenue, fr.report.saleLine(fr.kg(s.totalKg), s.purity, formatClock(s.atMin)))).join('');
     const result = r.endMoney - r.startMoney;
+    const extras = [
+      ...r.contracts.map((c) => `${c.ok ? '✓' : '✕'} ${contractText(c.contract)}`),
+      ...(r.inspection ? [r.inspection.ok ? fr.day.inspectionOk : fr.day.inspectionBad] : []),
+    ].join('<br>');
     const body = `<div class="report-grid">
       <table class="report">
         <tr class="sum"><td>${fr.report.startMoney}</td><td>${eur(r.startMoney)}</td></tr>
@@ -277,6 +303,7 @@ export class Screens {
         ${line(fr.report.fees, r.fees, fr.report.clientsLine(r.clients.served, r.clients.total))}
         ${r.dropoffs.returned + r.dropoffs.lost > 0 ? line(fr.report.dropoffs, r.dropoffs.paid, fr.report.dropoffsLine(r.dropoffs.returned, r.dropoffs.late, r.dropoffs.lost)) : ''}
         ${sales}
+        ${r.bonuses > 0 ? line(fr.day.bonuses, r.bonuses, extras) : extras ? `<tr><td colspan="2" class="detail">${extras}</td></tr>` : ''}
         <tr class="section"><td colspan="2">${fr.report.costs}</td></tr>
         ${r.purchases > 0 ? line(fr.report.purchases, -r.purchases) : ''}
         ${line(fr.report.landfill, -r.landfillCost, fr.report.landfillLine(fr.kg(r.landfillKg), r.landfillMetalKg > 0 ? fr.kg(r.landfillMetalKg) : ''))}
@@ -288,6 +315,10 @@ export class Screens {
       <div>
         <div class="verdict ${r.cleared ? 'ok' : 'bad'}"><div class="big">${r.cleared ? fr.report.verdictOk : fr.report.verdictBad}</div>
           <div class="small">${r.cleared ? fr.goal.streak(r.streak) : fr.report.streakLost}</div></div>
+        <div class="grade g-${r.grade}"><div class="letter">${r.grade}</div><div><small>${fr.day.grade}</small>
+          <span>${fr.day.xpToday} : <b>+${r.xp} XP</b></span><span>${fr.day.bestCombo} : <b>×${r.bestCombo}</b></span>
+          <span>${fr.day.handSorted} : <b>${r.handSorted}</b></span></div></div>
+        ${levelBar(state)}
         <div class="side-tiles">
           <div class="tile ${result >= 0 ? 'good' : 'bad'}"><div class="k">${fr.report.result}</div><div class="v ${result >= 0 ? 'pos' : 'neg'}">${signed(result)}</div></div>
           <div class="tile accent"><div class="k">${fr.progress.rate}</div><div class="v">${rateText(r.recyclingToday)}</div><div class="detail">${fr.progress.rateLine(rateText(r.recyclingToday), rateText(r.recyclingTotal))}</div></div>
@@ -296,6 +327,7 @@ export class Screens {
         </div>
       </div>
     </div>
+    ${r.gameOver ? '' : moodHtml(r.tomorrow, fr.events.tomorrow)}
     ${r.cleared && !r.gameOver ? `<p class="help"><b>${fr.report.tooEasy}</b></p>` : ''}`;
     this.window('report', {
       icon: ICONS.chart, title: fr.report.title(r.day), sub: `${fr.report.leftoverItems(leftover)} ${r.gameOver ? '' : fr.report.saved}`, body,
@@ -354,7 +386,8 @@ export class Screens {
         { id: 'growth', label: t.growthTitle, icon: ICONS.grow },
       ],
       tab, body,
-      foot: `<span class="grow"></span><button class="primary" data-act="next">${day ? t.back : t.next}</button>`,
+      foot: `<button data-act="robot">${ICONS.robot}${fr.robot.title}${canInstallAny(state) ? `<span class="badge">${skillPoints(state)}</span>` : ''}</button>
+        <span class="grow">${day ? '' : moodHtml(state.tomorrow, fr.events.tomorrow)}</span><button class="primary" data-act="next">${day ? t.back : t.next}</button>`,
     }, day ? h.next : null, (id) => {
       this.shopTab = id as ShopTab;
       this.showShop(state, h);
@@ -362,7 +395,30 @@ export class Screens {
     this.on('[data-buy]', (b) => h.buy(b.dataset.buy as UpgradeId, b.dataset.mat as MaterialId | undefined));
     this.on('[data-machine]', (b) => h.buyMachine(b.dataset.machine as MachineKind));
     this.on('[data-sellstock]', (b) => h.sellStock(b.dataset.sellstock as MachineKind));
+    this.on('[data-act=robot]', h.robot);
     this.on('[data-act=next]', h.next);
+  }
+
+  /** The player's robot (GDD § 9.1): modules, challenges, rare finds. */
+  showRobot(state: GameState, h: RobotHandlers): void {
+    const tab = this.robotTab;
+    const level = levelInfo(state.player.xp).level;
+    this.window('robot', {
+      icon: ICONS.robot, title: fr.robot.title, sub: fr.robot.sub(level, rankName(level)), closable: true,
+      tabs: [
+        { id: 'modules', label: fr.robot.tabModules, icon: ICONS.gear, badge: canInstallAny(state) ? skillPoints(state) : 0 },
+        { id: 'challenges', label: fr.robot.tabChallenges, icon: ICONS.trophy },
+        { id: 'collection', label: fr.robot.tabCollection, icon: ICONS.star },
+      ],
+      tab,
+      body: tab === 'modules' ? modulesHtml(state) : tab === 'challenges' ? challengesHtml(state) : collectionHtml(state, this.findPicture),
+      foot: `<span class="grow"></span><button class="primary" data-act="close">${fr.ui.close}</button>`,
+    }, h.close, (id) => {
+      this.robotTab = id as RobotTab;
+      this.showRobot(state, h);
+    });
+    this.on('[data-skill]', (b) => h.install(b.dataset.skill as SkillId));
+    this.on('[data-act=close]', h.close);
   }
 
   showGameOver(reason: 'bankrupt' | 'closed', days: number, onRestart: () => void): void {

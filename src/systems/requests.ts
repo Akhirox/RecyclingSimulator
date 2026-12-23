@@ -7,6 +7,8 @@ import { currentPrices } from './market';
 import { pickWeighted, randRange, type RngState } from './rng';
 import type { ItemId } from '../data/items';
 import { zoneLimitKg } from './shop';
+import { dayEvent, entryFeeFactor } from './dayEvents';
+import { maybeHideFind } from './finds';
 
 /**
  * Today's vehicles (GDD § 3.2, § 4): the clients are drawn each morning and all come in on their own; the player
@@ -52,7 +54,7 @@ export function makeClient(
   const nominalKg = round(randRange(state, VEHICLES[vehicle].kg), REQUESTS.roundKg);
   const kind: Request['kind'] = vehicle === 'hookTruck' ? 'dropoff' : 'fee';
   const perKg = kind === 'dropoff' ? DROPOFF.feePerKg : CATEGORIES[category].feePerKg;
-  const price = round(nominalKg * perKg * randRange(state, REQUESTS.feeFactor), REQUESTS.roundEur);
+  const price = round(nominalKg * perKg * randRange(state, REQUESTS.feeFactor) * entryFeeFactor(state), REQUESTS.roundEur);
   return { id, vehicle, category, kind, nominalKg, price, arrivalMin, status: 'scheduled' };
 }
 
@@ -81,7 +83,8 @@ export function scheduleTimes(state: GameState, n: number): number[] {
 /** The day's clients, drawn in the morning. */
 export function drawSchedule(state: GameState): Request[] {
   const { categories } = accessOf(state);
-  return scheduleTimes(state, dailyClientCount(state)).map((t) => {
+  const n = Math.max(1, dailyClientCount(state) + (dayEvent(state)?.clients ?? 0));
+  return scheduleTimes(state, n).map((t) => {
     const vehicle = pickWeighted(state, arrivalWeights(state, t));
     const table = Object.fromEntries(Object.entries(VEHICLES[vehicle].categories)
       .filter(([c]) => categories.has(c as CategoryId))) as Record<CategoryId, number>;
@@ -179,7 +182,7 @@ export function startUnloading(state: GameState, id: string): ItemId[] {
     state.money += r.price;
     state.ledger.fees += r.price;
   }
-  return drawLot(r.category, r.nominalKg, state);
+  return maybeHideFind(state, drawLot(r.category, r.nominalKg, state));
 }
 
 export function finishUnloading(state: GameState, id: string): void {

@@ -1,5 +1,8 @@
+import { frProgress } from './frProgress';
+
 /** All player-facing text (CLAUDE.md rule 7). */
 export const fr = {
+  ...frProgress,
   gameTitle: 'Centre de recyclage',
   clickToPlay: 'Cliquer pour reprendre',
   paused: 'Pause',
@@ -23,6 +26,8 @@ export const fr = {
     ['1 – 7', 'Sortir une machine ou un robot de l\'inventaire pour le poser'],
     ['G', 'En posant une machine : l\'inverser'],
     ['X', 'Ranger la machine visée dans l\'inventaire'],
+    ['C', 'Mon robot : modules, défis, trouvailles'],
+    ['V', 'Scanner (une fois installé)'],
     ['Tab', 'Tablette (une fois achetée)'],
     ['M', 'Couper / remettre le son'],
     ['F3', 'Debug'],
@@ -280,7 +285,7 @@ export const fr = {
       dropoffs: 'Des porte-bennes déposent une benne pleine à vider avant l\'heure. +1 client par jour.',
       demolition: 'Des camions-bennes de chantier (500 à 1 200 kg) : poutrelles, profilés, bois. +1 client par jour.',
       cables: 'Des lots de câbles et de tuyaux riches en cuivre, et des livraisons de câbles à commander. +1 client par jour.',
-      shelter: 'Un toit sur 4 poteaux au-dessus d\'une zone de tri (déplaçable avec F). Il servira contre la pluie.',
+      shelter: 'Un toit sur 4 poteaux au-dessus d\'une zone de tri (déplaçable avec F). Trier depuis son abri donne 25 % d\'expérience en plus.',
       pad: 'Un 3e porte-benne peut déposer sa benne en même temps.',
     } as Record<string, string>,
     chores: {
@@ -294,7 +299,7 @@ export const fr = {
       dropoffs: '',
       demolition: '',
       cables: '',
-      shelter: 'trier sous la pluie',
+      shelter: '',
       pad: 'les porte-bennes qui attendent un emplacement',
     } as Record<string, string>,
     boughtToast: (name: string) => `Acheté : ${name}`,

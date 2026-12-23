@@ -1,6 +1,8 @@
 import { fr } from '../i18n/fr';
 import { MATERIALS } from '../data/materials';
 import type { ItemDef } from '../data/items';
+import { RARITIES } from '../data/finds';
+import { isFind, rarityOf } from '../systems/finds';
 import { canCarry } from '../systems/carry';
 import { promptHtml, esc } from './kit';
 
@@ -58,13 +60,15 @@ export class Reticle {
       this.el.classList.add('hidden');
       return;
     }
-    const color = `#${MATERIALS[def.material].color.toString(16).padStart(6, '0')}`;
+    const rarity = isFind(def.id) ? RARITIES[rarityOf(def.id)] : null;
+    const color = `#${(rarity?.color ?? MATERIALS[def.material].color).toString(16).padStart(6, '0')}`;
+    const kind = isFind(def.id) ? fr.finds.rarity[rarityOf(def.id)] : fr.materials[def.material];
     const heavy = !canCarry(def.massKg);
-    const hint = held ? fr.carry.heldHint : heavy ? fr.carry.tooHeavy : fr.carry.grabHint;
+    const hint = def.find ? (held ? fr.finds.keepHint : fr.finds.grabHint) : held ? fr.carry.heldHint : heavy ? fr.carry.tooHeavy : fr.carry.grabHint;
     this.el.style.borderLeftColor = color;
     this.el.innerHTML =
       `<div class="name">${esc(fr.items[def.id])}</div>` +
-      `<div class="meta"><span class="swatch" style="background:${color}"></span>${fr.materials[def.material]} · ${fr.kg(def.massKg)}</div>` +
+      `<div class="meta"><span class="swatch" style="background:${color}"></span>${kind} · ${fr.kg(def.massKg)}</div>` +
       `<div class="hint${heavy && !held ? ' warn' : ''}">${heavy && !held ? esc(hint) : promptHtml(hint)}</div>`;
     this.el.classList.remove('hidden');
   }

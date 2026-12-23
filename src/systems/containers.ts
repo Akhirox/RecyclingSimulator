@@ -1,6 +1,7 @@
 import type { GameState, BinState, MaterialMass, RecyclingTally } from '../state/gameState';
 import type { MaterialId } from '../data/materials';
 import { CONTAINERS } from '../data/bins';
+import { dayEvent } from './dayEvents';
 
 /** Pure container logic: deposits, purity, sale value (GDD § 5.3, § 6.1). */
 
@@ -85,7 +86,7 @@ export function canDeposit(state: GameState, containerId: string, kg: number): b
 
 /** Cost of what was buried today (€, positive). */
 export function landfillCostToday(state: GameState): number {
-  return totalMass(state.landfill.today) * CONTAINERS.landfillCostPerKg;
+  return totalMass(state.landfill.today) * CONTAINERS.landfillCostPerKg * (dayEvent(state)?.landfill ?? 1);
 }
 
 export function landfillRemainingKg(state: GameState): number {

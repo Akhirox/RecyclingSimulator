@@ -50,7 +50,7 @@ export class ConveyorSystem {
   private readonly throat = new Map<string, number>();
   private readonly floorOn = new Map<string, boolean>();
 
-  constructor(private readonly items: ItemManager, private readonly heldItem: () => Item | null) {}
+  constructor(private readonly items: ItemManager, private readonly isHeld: (it: Item) => boolean) {}
 
   /** Items already sent out through an overflow gate (counted once). */
   private readonly thrown = new Set<number>();
@@ -81,9 +81,8 @@ export class ConveyorSystem {
     this.time += dt;
     this.stats.carried = 0;
     if (this.frames.length === 0) return;
-    const held = this.heldItem();
     const s = this.s;
-    this.restoreGhosts(held);
+    this.restoreGhosts();
     // Level sensors of the receiving floors (last step's count), with hysteresis.
     for (const [id, n] of this.throat) {
       const on = this.floorOn.get(id) ?? true;
@@ -92,7 +91,7 @@ export class ConveyorSystem {
       this.throat.set(id, 0);
     }
     for (const it of this.items.all()) {
-      if (it === held) {
+      if (this.isHeld(it)) {
         this.ejecting.delete(it.id);
         continue;
       }
@@ -190,11 +189,11 @@ export class ConveyorSystem {
   }
 
   /** Ghosts collide with the other items again once their time is up (the held item's groups belong to the carry). */
-  private restoreGhosts(held: Item | null): void {
+  private restoreGhosts(): void {
     if (this.ghosts.size === 0) return;
     for (const [id, until] of this.ghosts) {
       const it = this.items.get(id);
-      if (!it || it === held) {
+      if (!it || this.isHeld(it)) {
         this.ghosts.delete(id);
         continue;
       }

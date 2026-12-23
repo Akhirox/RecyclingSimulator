@@ -294,6 +294,24 @@ export class Voices {
     }
   }
 
+  /** Rising notes (semitones above the base), `gap` seconds apart. */
+  arpeggio(semitones: number[], gap: number): void {
+    const s = this.start('ui', 1.6);
+    if (!s) return;
+    semitones.forEach((n, i) => {
+      const f = 523 * Math.pow(2, n / 12), t = s.t + i * gap, last = i === semitones.length - 1;
+      this.tone(s.o, t, f, last ? 0.9 : 0.3, 0.12, 'triangle');
+      this.tone(s.o, t, f * 2, last ? 0.7 : 0.2, 0.04, 'sine');
+    });
+  }
+
+  /** Scanner pulse: a rising sweep of short pings. */
+  scan(): void {
+    const s = this.start('ui', 0.9);
+    if (!s) return;
+    for (let i = 0; i < 5; i++) this.tone(s.o, s.t + i * 0.06, 700 + i * 260, 0.16, 0.07 - i * 0.01, 'sine');
+  }
+
   /** Purchase: a rubber stamp and a small bell. */
   buy(): void {
     const s = this.start('ui', 0.9);

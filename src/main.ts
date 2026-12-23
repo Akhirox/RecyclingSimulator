@@ -24,7 +24,6 @@ import { MachineField } from './entities/machines';
 import { ConveyorSystem } from './entities/conveyors';
 import { MACHINES } from './data/machines';
 import { buildDemoLine } from './systems/demoLine';
-import { carryMinSpeedFactor } from './systems/shop';
 import { dropPile } from './entities/spawn';
 import { Hud } from './ui/hud';
 import { HudBar } from './ui/hudBar';
@@ -35,7 +34,11 @@ import { DebugPanel } from './ui/debugPanel';
 import { Soundscape } from './audio/soundscape';
 import { RobotSystem } from './entities/robots';
 import { Dust } from './render/dust';
-import { currentPrice } from './systems/market';
+import { Progression } from './core/progression';
+import { HandRun } from './player/handRun';
+import { Marks } from './entities/marks';
+import { Showcase } from './entities/showcase';
+import { playerPerks } from './systems/progress';
 import { createInitialState } from './state/gameState';
 import { LANDFILL_ID } from './systems/containers';
 import { drawLot } from './systems/lots';
@@ -64,7 +67,7 @@ async function bootstrap(): Promise<void> {
   const shelter = new Shelter(renderer.scene, physics);
   const billboard = new Billboard(renderer.scene);
   const machineField = new MachineField(renderer.scene, physics);
-  const conveyors = new ConveyorSystem(items, () => carry.heldItem);
+  const conveyors = new ConveyorSystem(items, carry.isHeld);
   const robots = new RobotSystem(renderer.scene, physics, items, state, () => carry.heldItem, () => player.position,
     (h, id) => machineField.linkCollider(h, id));
   /** Rebuilds the machines that changed; items where a piece now stands are lifted onto it. */
@@ -124,8 +127,9 @@ async function bootstrap(): Promise<void> {
   const popups = new Popups(uiRoot);
   const screens = new Screens(uiRoot);
 
+  let progress: Progression | null = null;
   const session = new Session(state, {
-    items, containers, traffic, bins: binField, drops, heldItem: () => carry.heldItem, zoneKg, wasteKg, screens, hudBar, commands, play,
+    items, containers, traffic, bins: binField, drops, isHeld: carry.isHeld, zoneKg, wasteKg, screens, hudBar, commands, play,
     dropHeld: () => commands.dispatch({ type: 'release', playerId: LOCAL_PLAYER_ID }),
     syncWorld: () => {
       binField.syncFromState(state);
@@ -134,25 +138,16 @@ async function bootstrap(): Promise<void> {
       billboard.sync(state);
       drops.syncPads(state);
       syncMachines();
-      carry.minSpeedFactor = carryMinSpeedFactor(state);
+      progress?.sync();
     },
+    onSale: (rec) => progress?.onSale(rec),
+    onClientServed: () => progress?.onClientServed(),
+    installSkill: (skill) => commands.dispatch({ type: 'installSkill', playerId: LOCAL_PLAYER_ID, skill }),
+    acceptContract: (contractId) => commands.dispatch({ type: 'acceptContract', playerId: LOCAL_PLAYER_ID, contractId }),
   });
 
   const dust = new Dust(renderer.scene);
   renderer.aoHidden.push(...dust.objects);
-  // Feedback when an item is counted: sound, "+X kg" (with its value and the combo when the player sorted it),
-  // the crosshair's hit marker, the bin's bounce.
-  events.on('itemDeposited', (e) => {
-    const fb = sound?.deposit(e) ?? { own: false, combo: 0 };
-    let text = fr.popup.deposit(fr.kg(e.kg), fr.materialsLower[e.material]);
-    if (!e.correct) text += ` — ${e.containerId === LANDFILL_ID ? fr.popup.lost : fr.popup.wrongBin}`;
-    else if (fb.own && e.material !== 'waste') text += fr.popup.value(fr.eur(e.kg * currentPrice(state.market, e.material)));
-    if (fb.own && e.correct && fb.combo >= 2) text += fr.popup.combo(fb.combo);
-    const kind = !e.correct ? 'bad' : e.containerId === LANDFILL_ID ? 'neutral' : 'good';
-    popups.spawn(e.position, text, kind, fb.own);
-    if (fb.own) reticle.hit(e.correct, fb.combo);
-    if (e.containerId !== LANDFILL_ID) binField.pulse(e.containerId);
-  });
   events.on('containerFull', (e) => popups.spawn(e.position, e.containerId === LANDFILL_ID ? fr.toast.landfillFull : fr.toast.binFull, 'bad'));
 
   const debug = new DebugPanel(uiRoot, {
@@ -230,6 +225,17 @@ async function bootstrap(): Promise<void> {
     state, items, carry, player, broom, conveyors, traffic, robots, commands, camera: renderer.camera,
     onHeavyImpact: (p, k) => dust.spawn(p, k),
   });
+  const run = new HandRun();
+  const marks = new Marks(renderer.scene, items);
+  renderer.aoHidden.push(...marks.objects);
+  const showcase = new Showcase(renderer.scene, physics, items);
+  screens.findPicture = (id) => showcase.picture(id);
+  progress = new Progression({
+    state, events, commands, carry, player, items, run, sound, hudBar, popups, reticle,
+    pulseBin: (id) => binField.pulse(id),
+    onCollection: () => showcase.sync(state),
+    refreshScreen: () => session.refreshScreen(),
+  });
   hudBar.onToast = () => sound?.toast();
   hud.refreshVolume();
   let screenWasOpen = false;
@@ -247,6 +253,7 @@ async function bootstrap(): Promise<void> {
       sound?.fixedUpdate(dt);
       containers.fixedUpdate(dt);
       session.fixedUpdate(dt);
+      progress?.fixedUpdate(dt);
     },
     render(frameDt, alpha) {
       if (input.wasPressed('F3')) debug.toggle();
@@ -283,8 +290,19 @@ async function bootstrap(): Promise<void> {
       if (canUseOffice && (input.wasPressed('KeyE') || (input.wasButtonPressed(0) && !carry.heldItem))) session.openOffice();
       // Tablet (bought): the office screen from anywhere.
       else if (isPlaying && state.phase === 'work' && !layout.isActive && state.upgrades.tablet > 0 && input.wasPressed('Tab')) session.openOffice();
+      if (isPlaying && state.phase === 'work' && !layout.isActive) {
+        if (input.wasPressed('KeyC')) session.openRobot();
+        if (input.wasPressed('KeyE') && !canUseOffice && progress?.findInHand) commands.dispatch({ type: 'keepFind', playerId: LOCAL_PLAYER_ID });
+        if (input.wasPressed('KeyV')) {
+          const r = playerPerks(state).scannerM;
+          if (r <= 0) hudBar.toast(fr.sort.noScanner);
+          else if (marks.scan(player.position, r)) sound?.scan();
+          else hudBar.toast(fr.sort.scanWait);
+        }
+      }
+      marks.frameUpdate(isPlaying ? frameDt : 0, isPlaying ? progress?.tutorialTarget() ?? null : null);
       pc.update(state, frameDt);
-      drops.update(state, carry.heldItem, frameDt);
+      drops.update(state, carry.isHeld, frameDt);
 
       containers.frameUpdate();
       popups.update(renderer.camera, frameDt);
@@ -306,6 +324,7 @@ async function bootstrap(): Promise<void> {
       hud.update(input.isLocked, screens.isOpen);
       hudBar.setVisible(state.phase === 'work' && !screens.isOpen);
       hudBar.update(state, zoneKg(), wasteKg());
+      hudBar.updateProgress(state, run.current, run.comboLeft);
       const mm = layout.movingMachine;
       hudBar.updateHotbar(state, mm?.isNew ? mm.kind : null);
       reticle.updateGauge(isPlaying ? carry.throwChargeLevel : null);
@@ -335,7 +354,7 @@ async function bootstrap(): Promise<void> {
 
   if (import.meta.env.DEV) {
     (window as unknown as { __game: unknown }).__game = {
-      state, physics, player, input, renderer, items, carry, broom, hands, machineField, conveyors, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, shelter, billboard, sound, dust, hudBar, robots,
+      state, physics, player, input, renderer, items, carry, broom, hands, machineField, conveyors, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, shelter, billboard, sound, dust, hudBar, robots, progress, run, marks, showcase,
     };
   }
 }

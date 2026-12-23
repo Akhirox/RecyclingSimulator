@@ -98,14 +98,14 @@ export class DropContainers {
   }
 
   /** Items still inside the container on `pad`, or falling into it (the held one excepted). */
-  itemsInside(pad: number, held: Item | null): Item[] {
+  itemsInside(pad: number, held: (it: Item) => boolean): Item[] {
     const pl = this.placed.get(pad);
     if (!pl) return [];
     const c = WORLD.dropPads.container;
     const p = pl.group.position;
     const out: Item[] = [];
     for (const it of this.items.all()) {
-      if (it === held) continue;
+      if (held(it)) continue;
       const t = it.body.translation();
       if (Math.abs(t.x - p.x) < c.width / 2 && Math.abs(t.z - p.z) < c.length / 2 && t.y < 8 && t.y > -0.5) out.push(it);
     }
@@ -113,7 +113,7 @@ export class DropContainers {
   }
 
   /** The driver takes the container: whatever is still inside goes with it. */
-  remove(pad: number, held: Item | null): void {
+  remove(pad: number, held: (it: Item) => boolean): void {
     const pl = this.placed.get(pad);
     if (!pl) return;
     for (const it of this.itemsInside(pad, held)) this.items.despawn(it);
@@ -123,11 +123,11 @@ export class DropContainers {
   }
 
   clear(): void {
-    for (const pad of [...this.placed.keys()]) this.remove(pad, null);
+    for (const pad of [...this.placed.keys()]) this.remove(pad, () => false);
   }
 
   /** Per frame: timer screens (a few times per second). */
-  update(state: GameState, held: Item | null, dt: number): void {
+  update(state: GameState, held: (it: Item) => boolean, dt: number): void {
     this.refresh -= dt;
     if (this.refresh > 0) return;
     this.refresh = 0.25;

@@ -8,6 +8,9 @@ import { payoutFactor } from '../systems/dropoffs';
 import { zoneLimitKg } from '../systems/shop';
 import { stockOf, stockTotal } from '../systems/machines';
 import { goalHtml } from './goalView';
+import { levelBar } from './progressViews';
+import { canInstallAny, tutorialStep } from '../systems/progress';
+import { TUTORIAL } from '../data/progress';
 import { ICONS, MACHINE_ICONS, meter, promptHtml, esc } from './kit';
 
 /**
@@ -23,6 +26,9 @@ export class HudBar {
   private readonly hotbar: HTMLDivElement;
   private readonly prompt: HTMLDivElement;
   private readonly toasts: HTMLDivElement;
+  private readonly level: HTMLDivElement;
+  private readonly combo: HTMLDivElement;
+  private readonly guide: HTMLDivElement;
   /** Real seconds left at the last update, to announce the warnings once. */
   private lastLeft = Infinity;
   private readonly keys = new Map<HTMLElement, string>();
@@ -57,6 +63,9 @@ export class HudBar {
     this.gauges = div('hud-gauges');
     this.hotbar = div('hotbar');
     this.prompt = div('prompt');
+    this.level = div('hud-level');
+    this.combo = div('hud-combo');
+    this.guide = div('hud-guide');
     this.toasts = document.createElement('div');
     this.toasts.className = 'toasts';
     root.appendChild(this.toasts);
@@ -65,6 +74,9 @@ export class HudBar {
   setVisible(v: boolean): void {
     this.visible = v;
     for (const el of [this.status, this.right, this.alerts, this.gauges]) el.classList.toggle('hidden', !v);
+    this.level.classList.toggle('hidden', !v);
+    if (!v) this.combo.classList.add('hidden');
+    if (!v) this.guide.classList.add('hidden');
     if (!v) this.hotbar.classList.add('hidden');
   }
 
@@ -106,6 +118,35 @@ export class HudBar {
       ${g(ICONS.zone, fr.hud.zone, zone, zone >= 1 ? 'var(--bad)' : 'var(--accent)', `${Math.round(zone * 100)} %`, zone >= 1)}
       ${g(ICONS.leaf, fr.hud.impact, impact / 100, impactColor, impact.toFixed(0), false, ENVIRONMENT.fineThreshold / 100)}
       ${g(ICONS.pit, fr.hud.landfill, fill, '#c9a27a', `${Math.round(fill * 100)} %`)}`);
+  }
+
+  /** Level bar, combo in progress (`left`: time left, 0..1), guided first step. */
+  updateProgress(s: GameState, combo: number, left: number): void {
+    if (!this.visible) return;
+    this.set(this.level, `${levelBar(s)}${canInstallAny(s) ? `<div class="lv-hint">${promptHtml(fr.robot.hudPoint)}</div>` : ''}`);
+    this.combo.classList.toggle('hidden', combo < 2);
+    if (combo >= 2) {
+      const tier = combo >= 30 ? 3 : combo >= 15 ? 2 : combo >= 6 ? 1 : 0;
+      this.set(this.combo, `<div class="cb t${tier}"><small>${fr.sort.combo}</small><b>×${combo}</b><div class="bar"><span></span></div></div>`);
+      (this.combo.querySelector('.bar span') as HTMLElement).style.width = `${(left * 100).toFixed(0)}%`;
+    }
+    const step = tutorialStep(s);
+    this.guide.classList.toggle('hidden', !step);
+    if (step) {
+      const [text, keys] = splitKeys(fr.tutorial.steps[step]);
+      this.set(this.guide, `<div class="head">${ICONS.star}${fr.tutorial.title}<span>${fr.tutorial.step(s.player.tutorial + 1, TUTORIAL.steps.length)}</span></div>
+        <div class="body">${esc(text)}${keys ? `<div class="keys">${promptHtml(keys)}</div>` : ''}</div>`);
+    }
+  }
+
+  /** "+12 XP" rising from the level bar. */
+  xpGain(xp: number): void {
+    if (xp <= 0) return;
+    const d = document.createElement('div');
+    d.className = 'xp-gain';
+    d.textContent = fr.sort.xp(xp);
+    this.root.appendChild(d);
+    setTimeout(() => d.remove(), 1100);
   }
 
   /** Day, clock and the closing countdown (real time): orange, then red and blinking near the end. */
@@ -167,10 +208,12 @@ export class HudBar {
     this.set(this.moneyEl, `<div class="hud-money ${money < 0 ? 'neg' : ''} ${moving}">${ICONS.coin}<span class="num">${fr.eur(this.shownMoney)}</span></div>`);
   }
 
-  /** A big stamp in the middle of the screen (the day's goal reached). */
-  banner(title: string, sub: string): void {
+  /** A big stamp in the middle of the screen: goal reached, level gained, rare find (in the color of its rarity). */
+  banner(title: string, sub: string, kind: 'goal' | 'level' | 'find' = 'goal', color?: string): void {
+    this.root.querySelectorAll('.banner').forEach((x) => x.remove());
     const b = document.createElement('div');
-    b.className = 'banner';
+    b.className = `banner ${kind}`;
+    if (color) b.style.setProperty('--c', color);
     b.innerHTML = `<div class="stripe"></div><div class="t">${esc(title)}</div><div class="s">${esc(sub)}</div>`;
     this.root.appendChild(b);
     setTimeout(() => b.classList.add('out'), 2600);
@@ -194,6 +237,12 @@ export class HudBar {
     setTimeout(() => t.classList.add('out'), 3800);
     setTimeout(() => t.remove(), 4400);
   }
+}
+
+/** "Text · KEY : action" → text and prompt. */
+function splitKeys(t: string): [string, string] {
+  const i = t.lastIndexOf(' · ');
+  return i < 0 ? [t, ''] : [t.slice(0, i), t.slice(i + 3)];
 }
 
 /** Seconds as m:ss. */

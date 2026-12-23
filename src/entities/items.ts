@@ -78,6 +78,11 @@ export class ItemManager {
     return item;
   }
 
+  /** A copy of an item's model alone, not in the world (display case, pictures). */
+  model(id: ItemId): THREE.Object3D {
+    return this.template(ITEMS[id]).object.clone();
+  }
+
   despawn(item: Item): void {
     for (let i = 0; i < item.body.numColliders(); i++) this.byCollider.delete(item.body.collider(i).handle);
     this.physics.unlink(item.link);

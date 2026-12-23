@@ -11,6 +11,7 @@ import { debrisMaterial } from '../render/debrisTexture';
 import { CONTAINERS } from '../data/bins';
 import { deposit, canDeposit, landfillCostToday, landfillRemainingKg, totalMass, LANDFILL_ID } from '../systems/containers';
 import { previewSale } from '../systems/market';
+import { isFind } from '../systems/finds';
 import { fr } from '../i18n/fr';
 
 interface Zone {
@@ -112,10 +113,9 @@ export class ContainerSystem {
 
   /** Fixed rate: count items that stayed long enough inside a container. */
   fixedUpdate(dt: number): void {
-    const held = this.carry.heldItem;
     const seen = new Set<number>();
     for (const item of [...this.items.all()]) {
-      if (item === held) continue;
+      if (this.carry.isHeld(item)) continue;
       const t = item.body.translation();
       const zone = this.zoneAt(t.x, t.y, t.z);
       if (!zone) continue;
@@ -124,6 +124,12 @@ export class ContainerSystem {
       const time = entry && entry.zone === zone.id ? entry.t + dt : dt;
       if (time < CONTAINERS.depositDelayS) {
         this.inside.set(item.id, { zone: zone.id, t: time });
+        continue;
+      }
+      if (isFind(item.def.id)) {
+        this.items.despawn(item);
+        this.inside.delete(item.id);
+        this.events.emit('findDamaged', { id: item.def.id, position: { x: t.x, y: t.y, z: t.z } });
         continue;
       }
       // Full bin or landfill: the item stays where it is (on top of the pile).

@@ -21,6 +21,8 @@ export class FpsController {
   grounded = false;
   /** Multiplier on max speed, e.g. lowered when carrying heavy objects (next step). */
   speedFactor = 1;
+  /** Speed gained with the player's modules (GDD § 9.1). */
+  perkSpeed = 1;
 
   private readonly body: RAPIER.RigidBody;
   private readonly collider: RAPIER.Collider;
@@ -112,7 +114,7 @@ export class FpsController {
     if (len > 0) { wx /= len; wz /= len; }
 
     const sprint = active && (inp.isDown('ShiftLeft') || inp.isDown('ShiftRight'));
-    const speed = (sprint ? PLAYER.sprintSpeed : PLAYER.walkSpeed) * this.speedFactor;
+    const speed = (sprint ? PLAYER.sprintSpeed : PLAYER.walkSpeed) * this.speedFactor * this.perkSpeed;
     const accel = this.grounded ? PLAYER.groundAccel : PLAYER.airAccel;
     approach2d(this.velocity, wx * speed, wz * speed, accel * dt);
 

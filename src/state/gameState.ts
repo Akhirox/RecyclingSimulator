@@ -6,6 +6,11 @@ import type { CategoryId, VehicleKind } from '../data/economy';
 import type { UpgradeId } from '../data/shop';
 import type { MachineKind } from '../data/machines';
 import type { RobotFilter } from '../data/robots';
+import type { WeatherId } from '../data/look';
+import type { DayEventId } from '../data/dayEvents';
+import type { FindId } from '../data/finds';
+import type { ContractKind } from '../data/contracts';
+import { TUTORIAL, type SkillId, type StatId } from '../data/progress';
 
 /**
  * Pure, JSON-serializable game state. Never import three.js or Rapier here.
@@ -83,6 +88,8 @@ export interface MarketState {
   prevDrift: MaterialMass;
   /** Sales pressure: kg sold recently, fading each night. */
   pressure: MaterialMass;
+  /** Today's factor on each price (day's event, dealer module). Missing: 1. */
+  boost?: Partial<MaterialMass>;
 }
 
 /** An item lying in the yard, saved at the end of the day (GDD § 3: unsorted items stay). */
@@ -129,6 +136,13 @@ export interface Ledger {
   clients: { served: number; total: number };
   dropoffs: { returned: number; late: number; paid: number; lost: number };
   recycling: RecyclingTally;
+  /** XP earned today, best combo, rare finds, cash bonuses (combos, contracts, challenges). */
+  xp: number;
+  combo: number;
+  finds: number;
+  bonuses: number;
+  /** Items the player sorted by hand today. */
+  handSorted: number;
   /** When everything was dealt with (every vehicle came and the site was clear), or null. */
   clearedAtMin: number | null;
 }
@@ -139,8 +153,58 @@ export function emptyLedger(money: number): Ledger {
     clients: { served: 0, total: 0 },
     dropoffs: { returned: 0, late: 0, paid: 0, lost: 0 },
     recycling: emptyTally(),
+    xp: 0, combo: 0, finds: 0, bonuses: 0, handSorted: 0,
     clearedAtMin: null,
   };
+}
+
+/** The player's robot (GDD § 9.1): experience, modules, lifetime counters, challenges done. */
+export interface PlayerProgress {
+  xp: number;
+  skills: Partial<Record<SkillId, number>>;
+  stats: Record<StatId, number>;
+  milestones: string[];
+  /** Guided first steps: index of the current one (the number of steps once done). */
+  tutorial: number;
+}
+
+export function newProgress(): PlayerProgress {
+  return {
+    xp: 0, skills: {}, milestones: [], tutorial: 0,
+    stats: {
+      sorted: 0, sortedKg: 0, wasteSorted: 0, bestCombo: 0, bestThrow: 0, soldEur: 0, cleanDays: 0, bestStreak: 0,
+      clients: 0, finds: 0, contracts: 0, perfectDays: 0,
+    },
+  };
+}
+
+/** A contract over several days (GDD § 4.4). */
+export interface Contract {
+  id: string;
+  kind: ContractKind;
+  /** Which customer (index of its name). */
+  client: number;
+  material?: MaterialId;
+  minPurity?: number;
+  target: number;
+  done: number;
+  /** Days given; last day included (set when accepted). */
+  days: number;
+  deadlineDay: number | null;
+  rewardEur: number;
+  rewardXp: number;
+}
+
+export interface ContractBook {
+  offers: Contract[];
+  active: Contract[];
+  seq: number;
+}
+
+/** What is special about a day (GDD § 3.6). */
+export interface DayMood {
+  event: DayEventId | null;
+  weather: WeatherId;
 }
 
 /** A placed structure: center and rotation in quarter turns. */
@@ -209,6 +273,15 @@ export interface GameState {
   /** Today's money flows and clients, for the evening report. */
   ledger: Ledger;
   looseItems: LooseItem[];
+  player: PlayerProgress;
+  /** Rare finds collected, how many of each; loads since the last one (GDD § 5.5). */
+  finds: { owned: Partial<Record<FindId, number>>; loadsSince: number; loads: number };
+  contracts: ContractBook;
+  /** Metals sold since the start, to size the contracts (kg). */
+  soldKg: MaterialMass;
+  today: DayMood;
+  /** Drawn at closing time, announced for the next day. */
+  tomorrow: DayMood;
   gameOver: null | 'bankrupt' | 'closed';
   /** PRNG state (see systems/rng.ts). */
   rng: number;
@@ -257,6 +330,12 @@ export function createInitialState(seed = Date.now() | 0): GameState {
     requestSeq: 0,
     ledger: emptyLedger(START.money),
     looseItems: [],
+    player: newProgress(),
+    finds: { owned: {}, loadsSince: 0, loads: 0 },
+    contracts: { offers: [], active: [], seq: 0 },
+    soldKg: emptyMass(),
+    today: { event: null, weather: 'clear' },
+    tomorrow: { event: null, weather: 'clear' },
     gameOver: null,
     rng: seed,
   };
@@ -271,5 +350,8 @@ export function deserializeState(json: string): GameState {
   // Version 9 changed the day loop (no more accepting clients): older saves can't be carried over.
   if (data.version !== STATE_VERSION) throw new Error(`Unsupported save version: ${data.version}`);
   // Merge with defaults so that fields added later get a sane value.
-  return { ...createInitialState(), ...data } as GameState;
+  const state = { ...createInitialState(), ...data } as GameState;
+  // A save from before the guided first steps: that player already knows how to play.
+  if (!data.player) state.player.tutorial = TUTORIAL.steps.length;
+  return state;
 }

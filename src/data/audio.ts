@@ -43,8 +43,6 @@ export const PLAYER_SOUND = {
   throwSpeed: 3.5,
   /** A deposit counts as the player's own if they held the item this recently (s). */
   handledS: 8,
-  /** Correct deposits of the player within this time chain into a combo (s). */
-  comboS: 5,
 };
 
 /** Day sounds: closing warnings at these real seconds left, ticks over the last ones. */

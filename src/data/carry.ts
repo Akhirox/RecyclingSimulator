@@ -11,6 +11,10 @@ export const CARRY = {
   linearStiffness: 14,
   /** Max force the player can apply (N). Heavier items accelerate less → feel sluggish. */
   maxForceN: 1100,
+  /** A far item caught by the magnetic grip is pulled in at this speed (m/s). */
+  pullSpeed: 9,
+  /** Cluster grip: places of the extra items around the first one (right, up, away from the player; m). */
+  clusterSlots: [[0.42, -0.12, 0.1], [-0.42, -0.12, 0.1], [0, 0.34, 0.15]] as [number, number, number][],
   /** Rotation spring (1/s) and max torque-equivalent angular acceleration for 1 kg (rad/s²). */
   angularStiffness: 10,
   maxAngularAccelPerKg: 900,

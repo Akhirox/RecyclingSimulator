@@ -5,6 +5,11 @@ import { landfillCostToday, totalMass } from './containers';
 import { nightlyMarket, previewSale } from './market';
 import { drawOrders, drawSchedule, pendingRequests } from './requests';
 import { machinesDailyCost } from './machines';
+import { dayEvent, drawTomorrow, refreshBoost } from './dayEvents';
+import { closeContracts, drawContracts, type ContractOutcome } from './contracts';
+import { addXp, bumpStat, dayGrade, gradeXp, raiseStat } from './progress';
+import { XP, type Grade } from '../data/progress';
+import type { DayMood } from '../state/gameState';
 
 /** Game minutes per real second. */
 export const GAME_MIN_PER_S = (DAY.endMin - DAY.startMin) / DAY.realDurationS;
@@ -20,9 +25,11 @@ export function beginDay(state: GameState): void {
   state.clockMin = DAY.startMin;
   state.ledger = emptyLedger(state.money);
   state.dropoffs = [];
+  refreshBoost(state);
   state.requests = drawSchedule(state);
   state.ledger.clients.total = state.requests.length;
   state.orders = drawOrders(state);
+  drawContracts(state);
 }
 
 /** Real seconds left before the forced closing (the clock is paused while a screen is open). */
@@ -87,6 +94,16 @@ export interface DayReport {
   stockValue: number;
   recyclingToday: RecyclingTally;
   recyclingTotal: RecyclingTally;
+  /** Grade of the day, XP earned (all of it), bonuses in cash, contracts finished or missed, inspection result. */
+  grade: Grade;
+  xp: number;
+  bestCombo: number;
+  finds: number;
+  handSorted: number;
+  bonuses: number;
+  contracts: ContractOutcome[];
+  inspection: { ok: boolean; bonus: number } | null;
+  tomorrow: DayMood;
   gameOver: GameState['gameOver'];
 }
 
@@ -101,6 +118,25 @@ export function closeDay(state: GameState, leftoverKg = 0): DayReport {
   const bonus = cleared ? clearBonus(state.streak) : 0;
   const penalty = cleared ? 0 : leftoverPenalty(leftoverKg);
   state.money += bonus - penalty;
+  // The player's day: grade, experience, contracts, the inspector's visit.
+  const ledger = state.ledger;
+  const grade = dayGrade(cleared, ledger, cleared && ledger.clearedAtMin !== null ? DAY.endMin - ledger.clearedAtMin : 0);
+  if (cleared) {
+    bumpStat(state, 'cleanDays', 1);
+    addXp(state, XP.dayCleared);
+  }
+  if (grade === 'S') bumpStat(state, 'perfectDays', 1);
+  raiseStat(state, 'bestStreak', state.streak);
+  addXp(state, gradeXp(grade));
+  const contracts = closeContracts(state, cleared);
+  const visit = dayEvent(state)?.inspection;
+  let inspection: DayReport['inspection'] = null;
+  if (visit) {
+    const ok = ledger.recycling.totalKg > 0 && ledger.recycling.errors <= visit.maxErrors;
+    inspection = { ok, bonus: ok ? visit.bonus : 0 };
+    state.money += inspection.bonus;
+    ledger.bonuses += inspection.bonus;
+  }
   const salesTotal = state.ledger.sales.reduce((a, s) => a + s.revenue, 0);
   const landfillKg = totalMass(state.landfill.today);
   const landfillMetalKg = landfillKg - state.landfill.today.waste;
@@ -123,6 +159,7 @@ export function closeDay(state: GameState, leftoverKg = 0): DayReport {
   else if (state.money < GAME_OVER.bankruptcyBelow) gameOver = 'bankrupt';
   state.gameOver = gameOver;
   state.phase = gameOver ? 'over' : 'evening';
+  drawTomorrow(state);
 
   return {
     day: state.day,
@@ -140,6 +177,8 @@ export function closeDay(state: GameState, leftoverKg = 0): DayReport {
     stockValue: state.bins.reduce((a, b) => a + previewSale(state.market, b).revenue, 0),
     recyclingToday: { ...state.ledger.recycling },
     recyclingTotal: { ...state.recycling },
+    grade, xp: ledger.xp, bestCombo: ledger.combo, finds: ledger.finds, handSorted: ledger.handSorted, bonuses: ledger.bonuses,
+    contracts, inspection, tomorrow: { ...state.tomorrow },
     gameOver,
   };
 }
@@ -148,6 +187,7 @@ export function closeDay(state: GameState, leftoverKg = 0): DayReport {
 export function startNextDay(state: GameState): void {
   if (state.phase !== 'evening') return;
   state.day += 1;
+  state.today = { ...state.tomorrow };
   nightlyMarket(state.market, state);
   beginDay(state);
 }

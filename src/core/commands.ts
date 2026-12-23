@@ -1,6 +1,7 @@
 import type { UpgradeId } from '../data/shop';
 import type { MaterialId } from '../data/materials';
 import type { MachineKind } from '../data/machines';
+import type { SkillId } from '../data/progress';
 
 /**
  * Single entry point for player actions (GDD § 11). In solo, commands are executed locally;
@@ -24,6 +25,9 @@ export type Command =
   | { type: 'setRobot'; playerId: number; machineId: string }
   | { type: 'setOverflow'; playerId: number; machineId: string }
   | { type: 'placeOrder'; playerId: number; offerId: string }
+  | { type: 'installSkill'; playerId: number; skill: SkillId }
+  | { type: 'acceptContract'; playerId: number; contractId: string }
+  | { type: 'keepFind'; playerId: number }
   | { type: 'endDay'; playerId: number };
 
 export type CommandType = Command['type'];

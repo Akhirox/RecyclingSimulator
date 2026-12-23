@@ -1,4 +1,5 @@
-import type { GameState } from '../state/gameState';
+import type { GameState, SaleRecord } from '../state/gameState';
+import type { SkillId } from '../data/progress';
 import { createInitialState } from '../state/gameState';
 import { saveGame, loadGame, clearSave } from '../state/storage';
 import type { ItemManager } from '../entities/items';
@@ -31,8 +32,8 @@ export interface SessionDeps {
   traffic: Traffic;
   bins: BinField;
   drops: DropContainers;
-  /** The item the player is holding (not counted as "inside" a container). */
-  heldItem(): Item | null;
+  /** Whether the player holds this item (not counted as "inside" a container). */
+  isHeld(item: Item): boolean;
   /** Mass (kg) of the items lying in the unloading zone. */
   zoneKg(): number;
   /** Mass (kg) of all the waste still on the site (lying around, carried, or in a pad container). */
@@ -40,6 +41,11 @@ export interface SessionDeps {
   screens: Screens;
   hudBar: HudBar;
   commands: CommandBus;
+  /** Player progression hooks (GDD § 9.1). */
+  onSale(rec: SaleRecord): void;
+  onClientServed(): void;
+  installSkill(id: SkillId): void;
+  acceptContract(id: string): void;
   /** Requests pointer lock (must be called from a user gesture). */
   play(): void;
   /** Drops whatever the player carries. */
@@ -59,7 +65,10 @@ export class Session {
   constructor(readonly state: GameState, private readonly d: SessionDeps) {
     d.commands.register('sellBin', (cmd) => {
       const rec = sellBin(this.state, cmd.binId);
-      if (rec) this.d.containers.markDirty();
+      if (rec) {
+        this.d.onSale(rec);
+        this.d.containers.markDirty();
+      }
       if (this.d.screens.isOpen) this.openOffice();
     });
     d.commands.register('placeOrder', (cmd) => {
@@ -155,9 +164,9 @@ export class Session {
           if (!d) return;
           this.d.drops.place(d.padIndex, items);
           this.d.hudBar.toast(fr.toast.dropped(d.padIndex + 1, formatClock(d.deadlineMin)));
-        }, () => finishUnloading(s, id));
+        }, () => this.served(id));
       } else {
-        this.d.traffic.enter(id, items, () => finishUnloading(s, id));
+        this.d.traffic.enter(id, items, () => this.served(id));
       }
     }
     this.updateDropoffs();
@@ -169,10 +178,16 @@ export class Session {
     }
   }
 
+  private served(id: string): void {
+    const kind = this.state.requests.find((r) => r.id === id)?.kind;
+    finishUnloading(this.state, id);
+    if (kind && kind !== 'order') this.d.onClientServed();
+  }
+
   /** Drop-off containers: send the driver when emptied or due, let him wait, pay when he leaves. */
   private updateDropoffs(): void {
     const s = this.state;
-    const held = this.d.heldItem();
+    const held = this.d.isHeld;
     for (const d of s.dropoffs) {
       if (d.status !== 'onPad' && d.status !== 'pickup') continue;
       const empty = this.d.drops.itemsInside(d.padIndex, held).length === 0;
@@ -206,7 +221,7 @@ export class Session {
   /** Closing: every container still here is settled (paid if empty, by its lateness; nothing if not). */
   private settleDropoffs(): void {
     const s = this.state;
-    const held = this.d.heldItem();
+    const held = this.d.isHeld;
     for (const d of s.dropoffs) {
       if (d.status === 'done') continue;
       const empty = this.d.drops.has(d.padIndex) && this.d.drops.itemsInside(d.padIndex, held).length === 0;
@@ -242,7 +257,27 @@ export class Session {
       endDay: () => cmd.dispatch({ type: 'endDay', playerId: LOCAL_PLAYER_ID }),
       resume: () => { this.d.screens.hide(); this.d.play(); },
       shop: () => this.openShop(),
+      contract: (id) => this.d.acceptContract(id),
     });
+  }
+
+  /** The player's robot: modules, challenges, finds. Opens anywhere during the day, and from the shop in the evening. */
+  openRobot(): void {
+    const s = this.state;
+    this.d.screens.showRobot(s, {
+      install: (id) => this.d.installSkill(id),
+      close: () => {
+        if (s.phase === 'evening') return this.openShop();
+        this.d.screens.hide();
+        this.d.play();
+      },
+    });
+  }
+
+  /** Redraws the office or robot window after an action done in it. */
+  refreshScreen(): void {
+    if (this.d.screens.current === 'robot') this.openRobot();
+    else if (this.d.screens.current === 'office') this.openOffice();
   }
 
   /**
@@ -277,7 +312,7 @@ export class Session {
     this.d.containers.markDirty();
     if (report.gameOver) clearSave();
     else saveGame(s);
-    this.d.screens.showReport(report, s.looseItems.length, () => {
+    this.d.screens.showReport(s, report, s.looseItems.length, () => {
       if (report.gameOver) {
         this.d.screens.showGameOver(report.gameOver, report.day, () => this.newGame());
         return;
@@ -293,6 +328,7 @@ export class Session {
     this.d.screens.showShop(s, {
       buy: (upgrade, material) => cmd.dispatch({ type: 'buyUpgrade', playerId: LOCAL_PLAYER_ID, upgrade, material }),
       buyMachine: (kind) => cmd.dispatch({ type: 'buyMachine', playerId: LOCAL_PLAYER_ID, kind }),
+      robot: () => this.openRobot(),
       sellStock: (kind) => cmd.dispatch({ type: 'sellStock', playerId: LOCAL_PLAYER_ID, kind }),
       next: () => {
         if (s.phase === 'work') return this.openOffice();

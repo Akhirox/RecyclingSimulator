@@ -10,10 +10,13 @@ import { nextRandom, type RngState } from './rng';
  * Selling a lot of one material lowers its price; the pressure fades every night.
  */
 
+/** Today's factor on a price (event of the day, dealer module). */
+const boost = (market: MarketState, m: MaterialId): number => market.boost?.[m] ?? 1;
+
 export function currentPrice(market: MarketState, m: MaterialId): number {
   const base = MATERIALS[m].basePricePerKg;
   if (base === 0) return 0;
-  return base * market.drift[m] * Math.exp(-market.pressure[m] / MARKET.sensitivityKg[m]);
+  return base * boost(market, m) * market.drift[m] * Math.exp(-market.pressure[m] / MARKET.sensitivityKg[m]);
 }
 
 export function currentPrices(market: MarketState): MaterialMass {
@@ -33,7 +36,7 @@ export function batchRevenue(market: MarketState, m: MaterialId, kg: number): nu
   if (base === 0 || kg <= 0) return 0;
   const S = MARKET.sensitivityKg[m];
   const p0 = market.pressure[m];
-  return base * market.drift[m] * S * (Math.exp(-p0 / S) - Math.exp(-(p0 + kg) / S));
+  return base * boost(market, m) * market.drift[m] * S * (Math.exp(-p0 / S) - Math.exp(-(p0 + kg) / S));
 }
 
 export interface SalePreview {
@@ -68,6 +71,7 @@ export function sellBin(state: GameState, binId: string): SaleRecord | null {
   if (p.totalKg <= 0) return null;
   state.market.pressure[bin.accepts] += p.correctKg;
   state.money += p.revenue;
+  state.soldKg[bin.accepts] += p.correctKg;
   bin.contents = emptyMass();
   const rec: SaleRecord = {
     binId, material: bin.accepts, totalKg: p.totalKg, correctKg: p.correctKg,

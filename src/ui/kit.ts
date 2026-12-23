@@ -1,4 +1,5 @@
 import type { MachineKind } from '../data/machines';
+import type { SkillId } from '../data/progress';
 
 /**
  * Small HTML building blocks shared by the HUD and the screens: key caps, line icons, prompts. Plain strings, no
@@ -28,6 +29,12 @@ export const ICONS = {
   alert: svg('<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/>'),
   people: svg('<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M15 20a5 5 0 0 1 6-4.8"/>'),
   robot: svg('<rect x="5" y="8" width="14" height="11" rx="2"/><path d="M12 4v4M9 13h.01M15 13h.01M9 16h6"/><circle cx="12" cy="3.5" r="1"/>'),
+  star: svg('<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z"/>'),
+  trophy: svg('<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 20h8"/>'),
+  paper: svg('<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h5"/>'),
+  sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'),
+  cloud: svg('<path d="M7 18a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.3A4.7 4.7 0 0 1 17 18z"/>'),
+  rain: svg('<path d="M7 14a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.3A4.7 4.7 0 0 1 17 14z"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>'),
   play: svg('<path d="M7 4l13 8-13 8z"/>'),
 };
 
@@ -40,6 +47,19 @@ export const MACHINE_ICONS: Record<MachineKind, string> = {
   magnet: svg('<path d="M6 3v9a6 6 0 0 0 12 0V3"/><path d="M6 7h3M15 7h3"/><path d="M10 3v9a2 2 0 0 0 4 0V3"/>'),
   sorter: svg('<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
   robot: svg('<rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 8V4M9 13h.01M15 13h.01"/><circle cx="12" cy="3" r="1"/><path d="M7 21h2M15 21h2"/>'),
+};
+
+/** Pictograms of the player's modules. */
+export const SKILL_ICONS: Record<SkillId, string> = {
+  arms: svg('<path d="M4 14c2-6 6-6 7-10l3 1-1 4c4-1 7 2 7 5s-3 6-8 6-8-2-8-6z"/>'),
+  legs: svg('<path d="M9 3v6l-3 5 3 6h4M15 3v7l3 4-2 6"/>'),
+  cluster: svg('<circle cx="8" cy="9" r="4"/><circle cx="16" cy="9" r="4"/><circle cx="12" cy="16" r="4"/>'),
+  reach: svg('<path d="M4 12h9M10 8l4 4-4 4"/><path d="M18 5v14"/><path d="M21 8v8"/>'),
+  rhythm: svg('<path d="M2 12h4l3-7 5 14 3-7h5"/>'),
+  scanner: svg('<circle cx="12" cy="12" r="2"/><path d="M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16"/>'),
+  dealer: svg('<path d="M4 20V10M10 20V4M16 20v-8"/><path d="M14 6l4-3 3 3"/><path d="M3 20h18"/>'),
+  welcome: svg('<path d="M4 20V9l8-6 8 6v11z"/><path d="M9 20v-6h6v6"/>'),
+  flair: svg('<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path d="M19 16v4M17 18h4"/>'),
 };
 
 /** Escapes text going into HTML. */

@@ -55,6 +55,8 @@ export interface ItemDef {
    * so drums and reels lying on their side would roll forever.
    */
   angularDamping?: number;
+  /** A rare find (GDD § 5.5): never sorted, the player keeps it. */
+  find?: true;
   /** Optional color override (e.g. wood planks still use the "waste" family but a lighter brown). */
   color?: number;
 }
