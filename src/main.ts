@@ -362,7 +362,7 @@ async function bootstrap(): Promise<void> {
         money: state.money,
         position: player.position,
         grounded: player.grounded,
-        progress: fr.debug.progressStats(levelInfo(state.player.xp).level, state.player.xp, run.combo),
+        progress: fr.debug.progressStats(levelInfo(state.player.xp).level, state.player.xp, run.current),
         line: fr.debug.lineStats(conveyors.pieceCount, conveyors.stats.carried, conveyors.stats.ejected, conveyors.stats.jams),
       });
       input.endFrame();

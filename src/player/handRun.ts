@@ -21,7 +21,7 @@ export class HandRun {
   /** Time allowed between two right deposits (s). */
   windowS = 8;
   private time = 0;
-  combo = 0;
+  private combo = 0;
   private lastCorrect = -1e9;
   private readonly letGo = new Map<number, LetGo>();
 
