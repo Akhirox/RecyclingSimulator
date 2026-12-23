@@ -458,6 +458,8 @@ export class MachineField {
     this.rail(c, (h.u1 + 0.5) / 2, half + 0.05, 0.5 - h.u1);
     const su0 = 0.5, su1 = L / 2 - 0.02, sm = (su0 + su1) / 2, sa = Math.atan2(0.3, 0.72);
     c.box(sm, H + 0.13, half + 0.4, su1 - su0, 0.05, 0.8, C.chute, { friction: 0, rollU: -sa, surface: 'paint' });
+    // Guide at the slide's end: back onto the belt, not past it.
+    c.wallSegment(su1 - 0.3, half + 0.5, su1, half + 0.06, H - 0.02, LINE.railHeight + 0.05, C.rail);
     // Hopper: solid floor under the rollers, walls, a low lip toward the belt.
     const um = (h.u0 + h.u1) / 2, ul = h.u1 - h.u0, vm = (h.v0 + h.v1) / 2, vl = h.v1 - h.v0, rim = K.rimHeight, y0 = 0.42;
     c.box(um, y0 / 2 + 0.03, vm, ul, y0 - 0.06, vl, dark, { surface: 'paint' });
@@ -546,8 +548,8 @@ export class MachineField {
   }
 
   /**
-   * Separators: a frictionless sloped plate from the belt's edge to the footprint's edge. No end guards: they stood
-   * at the belt's edge and caught wide items riding past (ejected items land well inside the plate anyway).
+   * Separators: a frictionless sloped plate from the belt's edge to the footprint's edge. No guard at the belt's edge:
+   * it caught wide items riding past.
    */
   private chute(c: PartContext, L: number): void {
     const v0 = LINE.beltWidth / 2 + 0.03, v1 = MACHINES.magnet.right + LINE.chuteOverhang;
@@ -557,6 +559,9 @@ export class MachineField {
     const cl = L - 0.1;
     // Rotated about u: the plate slopes down toward +v.
     c.box(0, (y0 + y1) / 2 - 0.03, (v0 + v1) / 2, cl, 0.05, len, C.chute, { friction: 0, rollU: a, surface: 'paint' });
+    // A guard at the far end, clear of the belt's edge: what was knocked onto the plate goes down it, not past it.
+    const g0 = v0 + LINE.chuteGuardGap, gm = (g0 + v1) / 2, gy = y0 + ((gm - v0) / (v1 - v0)) * (y1 - y0);
+    c.box(cl / 2 - 0.03, gy + 0.1, gm, 0.05, 0.3, (v1 - g0) / Math.cos(a), C.chute, { friction: 0, rollU: a, surface: 'paint' });
     // Raised edges and stiffeners under the plate (visual), a yellow lip.
     const mid: V3 = [0, (y0 + y1) / 2, (v0 + v1) / 2];
     for (const k of [-1, 1]) c.box(k * (cl / 2 - 0.015), mid[1] - 0.02, mid[2], 0.03, 0.1, len, c.frame, { collider: false, rollU: a });

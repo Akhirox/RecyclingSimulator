@@ -32,6 +32,10 @@ export type ItemId =
   | 'mattress' | 'plasticChair' | 'cardboardBox' | 'bucket' | 'carpetRoll'
   | 'pallet' | 'woodenChair' | 'rubbleBag' | 'pvcPipe' | 'sofa'
   | 'barbecue' | 'fencePanel' | 'bikeFrame' | 'electricMotor'
+  | 'shoppingTrolley' | 'gasBottle' | 'wheelbarrow' | 'bathtub' | 'tinCan'
+  | 'satelliteDish' | 'roadSign' | 'keg' | 'coffeePot' | 'ventDuct'
+  | 'copperCauldron' | 'tapSet' | 'heatCoil'
+  | 'suitcase' | 'gardenGnome' | 'skateboard' | 'teddyBear' | 'toilet' | 'parasol' | 'guitar'
   | CompositeId
   | FindId;
 
@@ -295,6 +299,148 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     ],
   },
 
+  // --- Added for variety: recognisable silhouettes, each with its own way of being carried ---
+  shoppingTrolley: {
+    id: 'shoppingTrolley', material: 'steel', massKg: 14, ccd: true,
+    parts: [
+      { shape: { kind: 'box', w: 0.54, h: 0.46, d: 0.84 }, pos: [0, 0.14, 0.04] },
+      { shape: { kind: 'box', w: 0.48, h: 0.36, d: 0.78 }, pos: [0, -0.29, 0] },
+      { shape: { kind: 'box', w: 0.56, h: 0.08, d: 0.08 }, pos: [0, 0.42, -0.47] },
+    ],
+  },
+  gasBottle: {
+    id: 'gasBottle', material: 'steel', massKg: 10, angularDamping: ROLLING_DAMPING,
+    parts: [
+      { shape: { kind: 'cylinder', r: 0.155, h: 0.46 }, pos: [0, -0.05, 0] },
+      { shape: { kind: 'cylinder', r: 0.1, h: 0.14 }, pos: [0, 0.25, 0] },
+    ],
+  },
+  wheelbarrow: {
+    id: 'wheelbarrow', material: 'steel', massKg: 13, ccd: true,
+    parts: [
+      { shape: { kind: 'box', w: 0.62, h: 0.28, d: 0.78 }, pos: [0, 0.08, 0.05] },
+      { shape: { kind: 'cylinder', r: 0.18, h: 0.09 }, pos: [0, -0.2, 0.56], rotDeg: [0, 0, 90] },
+      { shape: { kind: 'box', w: 0.54, h: 0.3, d: 0.1 }, pos: [0, -0.22, -0.22] },
+      { shape: { kind: 'box', w: 0.58, h: 0.06, d: 0.5 }, pos: [0, 0.03, -0.55] },
+    ],
+  },
+  /** Hollow: small things can lie in it. */
+  bathtub: {
+    id: 'bathtub', material: 'steel', massKg: 32,
+    parts: [
+      { shape: { kind: 'box', w: 1.34, h: 0.08, d: 0.52 }, pos: [0, -0.14, 0] },
+      { shape: { kind: 'box', w: 1.5, h: 0.4, d: 0.07 }, pos: [0, 0.03, 0.32] },
+      { shape: { kind: 'box', w: 1.5, h: 0.4, d: 0.07 }, pos: [0, 0.03, -0.32] },
+      { shape: { kind: 'box', w: 0.07, h: 0.4, d: 0.6 }, pos: [0.72, 0.03, 0] },
+      { shape: { kind: 'box', w: 0.07, h: 0.4, d: 0.6 }, pos: [-0.72, 0.03, 0] },
+      { shape: { kind: 'box', w: 1.06, h: 0.08, d: 0.5 }, pos: [0, -0.22, 0] },
+    ],
+  },
+  tinCan: {
+    id: 'tinCan', material: 'steel', massKg: 0.5, angularDamping: ROLLING_DAMPING, ccd: true,
+    parts: [{ shape: { kind: 'cylinder', r: 0.062, h: 0.15 } }],
+  },
+  satelliteDish: {
+    id: 'satelliteDish', material: 'aluminium', massKg: 4, angularDamping: ROLLING_DAMPING, ccd: true,
+    parts: [
+      { shape: { kind: 'cylinder', r: 0.42, h: 0.13 } },
+      { shape: { kind: 'box', w: 0.12, h: 0.34, d: 0.08 }, pos: [0.1, 0.18, 0] },
+      { shape: { kind: 'box', w: 0.16, h: 0.16, d: 0.14 }, pos: [0, -0.12, 0] },
+    ],
+  },
+  roadSign: {
+    id: 'roadSign', material: 'aluminium', massKg: 5, ccd: true,
+    parts: [
+      { shape: { kind: 'cylinder', r: 0.032, h: 1.5 }, pos: [-0.1, 0, -0.03], rotDeg: [0, 0, 90] },
+      { shape: { kind: 'cylinder', r: 0.32, h: 0.035 }, pos: [0.52, 0, 0.015], rotDeg: [90, 0, 0] },
+    ],
+  },
+  keg: {
+    id: 'keg', material: 'aluminium', massKg: 8, angularDamping: ROLLING_DAMPING,
+    parts: [{ shape: { kind: 'cylinder', r: 0.205, h: 0.42 } }],
+  },
+  coffeePot: {
+    id: 'coffeePot', material: 'aluminium', massKg: 0.9, angularDamping: ROLLING_DAMPING, ccd: true,
+    parts: [
+      { shape: { kind: 'cylinder', r: 0.07, h: 0.23 } },
+      { shape: { kind: 'box', w: 0.07, h: 0.11, d: 0.03 }, pos: [0.095, 0.035, 0] },
+    ],
+  },
+  ventDuct: {
+    id: 'ventDuct', material: 'aluminium', massKg: 2, angularDamping: ROLLING_DAMPING, ccd: true,
+    parts: [
+      { shape: { kind: 'cylinder', r: 0.12, h: 0.72 }, pos: [-0.22, 0, 0], rotDeg: [0, 0, 90] },
+      { shape: { kind: 'cylinder', r: 0.12, h: 0.52 }, pos: [0.3, 0.1, 0], rotDeg: [0, 0, -60] },
+    ],
+  },
+  copperCauldron: {
+    id: 'copperCauldron', material: 'copper', massKg: 5, angularDamping: ROLLING_DAMPING,
+    parts: [{ shape: { kind: 'cylinder', r: 0.24, h: 0.24 } }],
+  },
+  tapSet: {
+    id: 'tapSet', material: 'copper', massKg: 1.5, ccd: true,
+    parts: [
+      { shape: { kind: 'box', w: 0.32, h: 0.07, d: 0.09 } },
+      { shape: { kind: 'box', w: 0.05, h: 0.2, d: 0.2 }, pos: [0, 0.12, 0.07] },
+      { shape: { kind: 'box', w: 0.24, h: 0.14, d: 0.05 }, pos: [0, -0.1, 0] },
+    ],
+  },
+  heatCoil: {
+    id: 'heatCoil', material: 'copper', massKg: 5, angularDamping: ROLLING_DAMPING,
+    parts: [{ shape: { kind: 'cylinder', r: 0.17, h: 0.44 } }],
+  },
+  suitcase: {
+    id: 'suitcase', material: 'waste', massKg: 4,
+    parts: [
+      { shape: { kind: 'box', w: 0.62, h: 0.42, d: 0.2 } },
+      { shape: { kind: 'box', w: 0.2, h: 0.06, d: 0.04 }, pos: [0, 0.235, 0] },
+    ],
+  },
+  gardenGnome: {
+    id: 'gardenGnome', material: 'waste', massKg: 3.5, angularDamping: ROLLING_DAMPING, ccd: true,
+    parts: [
+      { shape: { kind: 'cylinder', r: 0.145, h: 0.34 }, pos: [0, -0.13, 0] },
+      { shape: { kind: 'cylinder', r: 0.09, h: 0.24 }, pos: [0, 0.16, 0] },
+    ],
+  },
+  skateboard: {
+    id: 'skateboard', material: 'waste', massKg: 2.5, ccd: true,
+    parts: [
+      { shape: { kind: 'box', w: 0.8, h: 0.05, d: 0.2 }, pos: [0, 0.03, 0] },
+      { shape: { kind: 'box', w: 0.54, h: 0.09, d: 0.17 }, pos: [0, -0.035, 0] },
+    ],
+  },
+  teddyBear: {
+    id: 'teddyBear', material: 'waste', massKg: 1.2, angularDamping: ROLLING_DAMPING, ccd: true,
+    parts: [
+      { shape: { kind: 'blob', rx: 0.19, ry: 0.2, rz: 0.17 }, pos: [0, -0.1, 0] },
+      { shape: { kind: 'blob', rx: 0.17, ry: 0.16, rz: 0.15 }, pos: [0, 0.17, 0] },
+      { shape: { kind: 'box', w: 0.42, h: 0.09, d: 0.26 }, pos: [0, -0.22, 0.09] },
+    ],
+  },
+  toilet: {
+    id: 'toilet', material: 'waste', massKg: 17,
+    parts: [
+      { shape: { kind: 'box', w: 0.24, h: 0.34, d: 0.36 }, pos: [0, -0.22, 0.0] },
+      { shape: { kind: 'cylinder', r: 0.2, h: 0.13 }, pos: [0, 0.0, 0.08] },
+      { shape: { kind: 'box', w: 0.42, h: 0.36, d: 0.18 }, pos: [0, 0.2, -0.22] },
+    ],
+  },
+  parasol: {
+    id: 'parasol', material: 'waste', massKg: 4, angularDamping: ROLLING_DAMPING, ccd: true,
+    parts: [
+      { shape: { kind: 'cylinder', r: 0.09, h: 1.1 }, pos: [0.33, 0, 0], rotDeg: [0, 0, 90] },
+      { shape: { kind: 'cylinder', r: 0.025, h: 0.85 }, pos: [-0.6, 0, 0], rotDeg: [0, 0, 90] },
+    ],
+  },
+  guitar: {
+    id: 'guitar', material: 'waste', massKg: 2, ccd: true,
+    parts: [
+      { shape: { kind: 'box', w: 0.46, h: 0.36, d: 0.1 }, pos: [-0.26, 0, 0] },
+      { shape: { kind: 'box', w: 0.56, h: 0.07, d: 0.05 }, pos: [0.25, 0, 0.03] },
+    ],
+  },
+
   // --- Composites: several materials, to be broken first ---
   washingMachine: {
     id: 'washingMachine', material: 'waste', massKg: 26, ccd: true, composite: COMPOSITES.washingMachine,
@@ -326,6 +472,24 @@ export const ITEMS: Record<ItemId, ItemDef> = {
       { shape: { kind: 'cylinder', r: 0.23, h: 0.2 }, pos: [0, 0.12, 0], rotDeg: [90, 0, 0] },
       { shape: { kind: 'box', w: 0.08, h: 0.16, d: 0.1 }, pos: [0, -0.18, -0.03] },
       { shape: { kind: 'cylinder', r: 0.15, h: 0.06 }, pos: [0, -0.28, 0] },
+    ],
+  },
+  microwave: {
+    id: 'microwave', material: 'waste', massKg: 12, ccd: true, composite: COMPOSITES.microwave,
+    parts: [{ shape: { kind: 'box', w: 0.52, h: 0.31, d: 0.4 } }],
+  },
+  miniFridge: {
+    id: 'miniFridge', material: 'waste', massKg: 19, ccd: true, composite: COMPOSITES.miniFridge,
+    parts: [{ shape: { kind: 'box', w: 0.52, h: 0.84, d: 0.54 } }],
+  },
+  bicycle: {
+    id: 'bicycle', material: 'waste', massKg: 6.5, ccd: true, composite: COMPOSITES.bicycle,
+    parts: [
+      { shape: { kind: 'cylinder', r: 0.345, h: 0.06 }, pos: [-0.53, -0.15, 0], rotDeg: [90, 0, 0] },
+      { shape: { kind: 'cylinder', r: 0.345, h: 0.06 }, pos: [0.53, -0.15, 0], rotDeg: [90, 0, 0] },
+      { shape: { kind: 'box', w: 0.66, h: 0.46, d: 0.06 }, pos: [0, 0.06, 0] },
+      { shape: { kind: 'box', w: 0.26, h: 0.08, d: 0.12 }, pos: [-0.24, 0.42, 0] },
+      { shape: { kind: 'box', w: 0.16, h: 0.18, d: 0.5 }, pos: [0.35, 0.42, 0] },
     ],
   },
 

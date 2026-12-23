@@ -2,6 +2,23 @@
 
 ## [Non publié] — v0.1 en cours
 
+### Plus de variété : déchets, chargements, véhicules
+- **20 nouveaux déchets**, en 1 à 3 variantes : caddie, bouteille de gaz, brouette, baignoire, boîte de conserve, parabole, panneau routier, fût de bière, cafetière, gaine, bassine à confiture, robinetterie, serpentin, valise, nain de jardin, skateboard, ours en peluche, WC, parasol, guitare.
+- **3 nouveaux objets mixtes** : micro-ondes, petit frigo, vélo.
+- **Chargements à thème** : 14 histoires (Cuisine rénovée, Fin de vide-grenier, Atelier vélo…), affichées au planning, à l'arrivée et à l'accueil.
+- **3 nouveaux véhicules** : pick-up et triporteur dès le départ, camion plateau avec l'accueil des artisans. Leur chargement se voit, et ce sont les vrais objets.
+- **Véhicules plus personnels** : peluches, plantes et dés dans la cabine, chien passager, autocollants, objets, canoë ou coffre sur le toit, nouvelles couleurs et nouveaux emblèmes.
+- **Corrigé** : les objets ronds (tuyau, moquette, fût, ballon d'eau chaude) rampaient sans fin à 5 cm/s et restaient actifs. Ils s'arrêtent après 1,5 s.
+- **Mesuré** : la valeur d'un kilo change de moins de 5 % par catégorie, et de moins de 1 % d'un thème à l'autre. Les bornes de `balance.test.ts` n'ont pas bougé.
+
+### Décisions (variété)
+- Un thème change les objets, jamais la masse de chaque matériau. Le cuivre d'un frigo est donc retiré du cuivre en vrac.
+- Les nouveaux véhicules prennent leur part sur la voiture, la remorque et la fourgonnette : une journée pèse autant qu'avant.
+- Les commandes n'ont pas de thème.
+- Le nain en plâtre ressemble exprès à la trouvaille « nain doré ».
+- Le triporteur n'a jamais de poids suspect.
+- Test « masse annoncée d'un lot » : la marge devient l'objet le plus lourd (le canapé, 38 kg) au lieu de 30 kg, car un lot s'arrête sur l'objet qui atteint sa masse.
+
 ### La masse remplace le bloc de casse
 - **Bloc de casse supprimé**, avec sa zone interdite.
 - **Masse (touche T)**, possédée dès le début, tenue par les deux bras du robot. Clic gauche : frapper, maintenu pour enchaîner. Clic droit maintenu : grand coup chargé. Relâché au bon moment, c'est un coup parfait.

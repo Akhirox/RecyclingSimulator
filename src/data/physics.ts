@@ -19,6 +19,8 @@ export const PHYSICS = {
    */
   maxItemSpeed: 29,
   maxItemSpin: 25,
+  /** A round item creeping slower than this (m/s, rad/s) for this long (s) is put to sleep: Rapier lets them roll for ever. */
+  settle: { speed: 0.12, spin: 1.5, afterS: 1.5 },
 };
 
 /** Items stuck into each other are taken apart (entities/untangle.ts). */

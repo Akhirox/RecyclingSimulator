@@ -87,9 +87,16 @@ Une route départementale longe le site au sud. Les clients attendent sur le bas
 |---|---|---|
 | Voiture (coffre) | 30 – 90 kg | dès le départ |
 | Voiture avec remorque | 100 – 300 kg | dès le départ |
+| Pick-up | 90 – 220 kg | dès le départ |
+| Triporteur (rare, à vélo) | 20 – 50 kg | dès le départ |
 | Fourgonnette | 200 – 500 kg | extension « Accueil des artisans » |
+| Camion plateau | 200 – 500 kg | extension « Accueil des artisans » |
 | Camion-benne | 500 – 1 200 kg | extension « Gravats de démolition » |
 | Camion porte-benne (benne déposée, § 4.3) | 150 – 400 kg | extension « Location de bennes de chantier » |
+
+**Chargement visible** : sur le pick-up, le camion plateau, le triporteur et la remorque, on voit de vrais objets du chargement, ceux du thème d'abord (§ 4.2). Ils sortent vraiment au déchargement. Une voiture porte parfois un de ses objets sur le toit.
+
+**Petites touches** : peluche, plante ou danseuse sur le tableau de bord, dés ou sapin au rétroviseur, chien sur le siège passager, autocollants à l'arrière, coffre de toit, canoë ou échelle, mascotte sur la calandre d'un camion. Réglages dans `data/vehicles.ts` (`charms`).
 
 **Conduite** : les véhicules accélèrent, ralentissent avant les virages et freinent jusqu'à l'arrêt. Leur cap suit la courbe de la route. Les roues tournent et les roues avant braquent. La caisse plonge au freinage et penche dans les virages. La remorque est articulée sur sa boule d'attelage : en marche avant, elle suit la voiture ; en marche arrière, le conducteur la garde dans l'axe.
 
@@ -109,6 +116,7 @@ Chaque matin, le **planning du jour** est tiré : 6 clients au départ, plus ceu
 
 - Le droit d'entrée est multiplié par un facteur aléatoire (0,85 à 1,25), puis encaissé **à l'arrivée** du client.
 - Le contenu réel reste une **pochette surprise** (pilier 2) : masse ±15 % et une « chance » par lot.
+- **Chargements à thème** : un peu plus de la moitié des chargements racontent une histoire (Cuisine rénovée, Fin de vide-grenier, Atelier vélo, Fin de chantier… 14 thèmes dans `data/themes.ts`), apportés par un véhicule qui va avec. Le nom s'affiche au planning, à l'arrivée et à l'accueil. Un thème change **quels** objets viennent, jamais la masse de chaque matériau : un kilo vaut autant qu'un kilo ordinaire. Les commandes n'ont pas de thème.
 - **Zone de déchargement saturée** : un véhicule ne déverse que si la zone contient moins de 400 kg d'objets. Sinon il attend au portail. Il faut trier pour faire de la place, sinon la journée prend du retard.
 - **Commandes facultatives** : chaque matin, 3 livraisons de ferraille (et de câbles une fois l'extension achetée) sont proposées, de 150 à 1 000 kg. Prix = valeur attendue pour un bon trieur × 0,6 à 0,9. Le lot est payé à la commande, puis livré 15 à 35 minutes plus tard. On ne peut plus commander après 16 h.
 
@@ -205,7 +213,7 @@ De 0 à 100, affichée en étoiles. Elle commence à 50.
 
 **Marché** : voir § 5.4 (cours qui fluctue et qui baisse quand on vend beaucoup).
 
-### 5.2 Objets (25 depuis la refonte des déchets)
+### 5.2 Objets (54, plus 8 objets mixtes et 16 trouvailles)
 
 Chaque objet est défini par : un identifiant, un nom affiché, un matériau, une masse (kg), une forme (assemblage de primitives) et une taille.
 
@@ -236,6 +244,28 @@ Chaque objet est défini par : un identifiant, un nom affiché, un matériau, un
 | Carton | ultime | 1,2 kg |
 | Seau | ultime | 1 kg |
 | Rouleau de moquette | ultime | 9 kg |
+| Caddie | acier | 14 kg |
+| Bouteille de gaz vide | acier | 10 kg |
+| Brouette | acier | 13 kg |
+| Baignoire (creuse) | acier | 32 kg |
+| Boîte de conserve | acier | 0,5 kg |
+| Antenne parabolique | alu | 4 kg |
+| Panneau de signalisation | alu | 5 kg |
+| Fût de bière | alu | 8 kg |
+| Cafetière | alu | 0,9 kg |
+| Gaine de ventilation | alu | 2 kg |
+| Bassine à confiture | cuivre | 5 kg |
+| Robinetterie | cuivre | 1,5 kg |
+| Serpentin | cuivre | 5 kg |
+| Valise | ultime | 4 kg |
+| Nain de jardin | ultime | 3,5 kg |
+| Planche à roulettes | ultime | 2,5 kg |
+| Ours en peluche | ultime | 1,2 kg |
+| Cuvette de WC | ultime | 17 kg |
+| Parasol | ultime | 4 kg |
+| Guitare | ultime | 2 kg |
+
+La liste complète est dans `data/items.ts`.
 
 Les **objets mixtes**, faits de plusieurs matières, sont décrits au § 5.6.
 
@@ -286,6 +316,9 @@ Certains objets mélangent plusieurs matières : il faut les casser avant de tri
 | Fenêtre vitrée | 10 kg | 2 profilés, planche (alu et déchet) |
 | Chaise de bureau | 8 kg | chaise en plastique, profilé, roue de vélo (déchet, alu, acier) |
 | Ventilateur | 6 kg | roue de vélo, profilé, seau (acier, alu, déchet) |
+| Micro-ondes | 12 kg | tôle froissée, couronne de fil (acier et cuivre) |
+| Petit frigo | 19 kg | tôle froissée, serpentin, sac poubelle (acier, cuivre, déchet) |
+| Vélo | 6,5 kg | cadre, 2 roues (acier et alu) |
 
 - **Jeté entier, c'est une erreur** (une seule) : dans une benne, sa masse va à ses matières et la pureté chute ; à la décharge, tout est perdu.
 - **Casser à la masse** (touche T, dès le début) : chaque coup abîme l'objet, ce qui se voit (fissuré, presque cassé), puis il éclate et ses morceaux tombent autour. Compter 1 ou 2 coups pour les objets courants, 4 pour la machine à laver.

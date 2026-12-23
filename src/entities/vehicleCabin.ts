@@ -298,8 +298,8 @@ function head(s: Sculpt, skin: Paint): void {
 
 export interface Hold { y: number; z: number; r: number; tiltDeg: number }
 
-/** Somebody sitting: hips on the origin, facing +Z, hands on the wheel (given from the hips), or in their lap. */
-function person(s: Model, vestChance: number, hold: Hold | null): void {
+/** Somebody sitting: hips on the origin, facing +Z, hands on the wheel (given from the hips), or in their lap. `legs`: false to add moving ones. */
+export function person(s: Model, vestChance: number, hold: Hold | null, legs = true): { trousers: Paint } {
   const P = VEHICLE_LOOK.people;
   const cloth = (c: number) => tint('cream', c, { wear: -0.15, rough: 0.9, glow: P.glow });
   const vest = Math.random() < vestChance;
@@ -308,7 +308,7 @@ function person(s: Model, vestChance: number, hold: Hold | null): void {
   const skin = tint('cream', pick(P.skins), { wear: 0, rough: 0.7, glow: P.glow });
   const build = pick([0.95, 1.02, 1.09]);
   s.add(shape('hips', () => bevelBox(0.36, 0.2, 0.3, 0.05)), trousers, [0, 0.09, 0.03]);
-  s.sides((e) => s.add(shape(`thigh${e}`, () => tube([[e * 0.1, 0.09, 0.08], [e * 0.13, 0.12, 0.46]], 0.075, 6)), trousers));
+  if (legs) s.sides((e) => s.add(shape(`thigh${e}`, () => tube([[e * 0.1, 0.09, 0.08], [e * 0.13, 0.12, 0.46]], 0.075, 6)), trousers));
   s.add(shape('torso', () => softBox(0.43, 0.52, 0.25, 0.1, [2, 3, 1], (v) => {
     const t = (v.y + 0.26) / 0.52;
     v.x *= 0.86 + 0.16 * Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.5);
@@ -352,7 +352,7 @@ function person(s: Model, vestChance: number, hold: Hold | null): void {
   if (!hold) {
     limb(s, 1);
     s.group(NECK, tilt, () => head(s, skin), size);
-    return;
+    return { trousers };
   }
   // The driver's head and window-side arm move: meshes of their own.
   const part = (pivot: V3, make: (m: Model) => void): THREE.Group => {
@@ -366,6 +366,7 @@ function person(s: Model, vestChance: number, hold: Hold | null): void {
   const rig = { head: part(NECK, (m) => m.group(NECK, [0, 0, 0], () => head(m, skin), size)), rest: part([0, 0, 0], (m) => limb(m, 1)), wave: part(elbowUp, (m) => limb(m, 1, true)) };
   rig.wave.visible = false;
   s.rig = { ...rig, at: rig.head.position.clone() };
+  return { trousers };
 }
 
 /** Where the head sits on somebody sitting (hips at the origin). */
@@ -402,7 +403,8 @@ export interface CabinPlan {
 export type Crew = 'empty' | 'alone' | 'two' | 'any';
 
 /** Dashboard, steering wheel, seats, and (unless `crew` is 'empty') a driver, sometimes with a passenger. */
-export function furnish(s: Model, c: CabinPlan, crew: Crew): void {
+/** Returns whether the passenger's seat is free. */
+export function furnish(s: Model, c: CabinPlan, crew: Crew): boolean {
   const K = VEHICLE_LOOK.cabin, P = VEHICLE_LOOK.people, [x, y, z] = c.seat, w = c.wheel;
   const dash = tint('black', K.dash, { rough: 0.85, glow: K.glow }), fabric = tint('cream', pick(K.seats), { wear: -0.2, rough: 0.95, glow: K.glow });
   s.add(shape(`dash${JSON.stringify(c.dash)}`, () => panel(c.dash.profile, [], 0, c.dash.hw * 2, (u, v, d) => [c.dash.hw + d, v, u])), dash);
@@ -420,9 +422,11 @@ export function furnish(s: Model, c: CabinPlan, crew: Crew): void {
   const k = c.size ?? 1;
   const sit = (px: number, hold: Hold | null) => s.group([px, y, z], [0, 0, 0], () => person(s, P.vestChance[c.crew], hold), [k, k, k]);
   s.sides((e) => seat(s, [e * x, y, z], fabric));
-  if (crew === 'empty') return;
+  if (crew === 'empty') return false;
   sit(x, { y: (w.y - y) / k, z: (w.z - z) / k, r: w.r / k, tiltDeg: w.tiltDeg });
-  if (crew === 'two' || (crew === 'any' && Math.random() < P.passengerChance[c.crew])) sit(-x, null);
+  if (crew !== 'two' && (crew !== 'any' || Math.random() >= P.passengerChance[c.crew])) return true;
+  sit(-x, null);
+  return false;
 }
 
 /** Rear bench with two headrests. */
