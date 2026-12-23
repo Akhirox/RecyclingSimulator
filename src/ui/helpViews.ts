@@ -1,10 +1,8 @@
 import { fr } from '../i18n/fr';
 import { TIP_ORDER } from '../data/tips';
-import type { GameState, Request } from '../state/gameState';
-import { WEIGHING } from '../data/weighing';
-import { askedRequest, supplement } from '../systems/weighing';
+import type { GameState } from '../state/gameState';
 import { reputationFee, reputationStars } from '../systems/reputation';
-import { ICONS, esc, promptHtml } from './kit';
+import { esc } from './kit';
 
 /** Logbook (H): the basics, then every tip, those not met yet greyed. */
 export function logbookHtml(state: GameState): string {
@@ -15,19 +13,6 @@ export function logbookHtml(state: GameState): string {
   const tips = [...TIP_ORDER].sort((a, b) => Number(seen(b)) - Number(seen(a)));
   return `<h3>${t.basics}</h3><div class="cards">${t.basicsList.map(([a, b]) => card(a, b)).join('')}</div>
     <h3>${t.advice}</h3><div class="cards">${tips.map((id) => card(t.names[id], t.text[id], !seen(id))).join('')}</div>`;
-}
-
-/** The card of the client waiting on the weighbridge. `near`: the player is close enough to answer. */
-export function weighingHtml(state: GameState, near: boolean): string {
-  const r: Request | null = askedRequest(state), w = r?.weighing;
-  if (!r || !w) return '';
-  const t = fr.weighing;
-  return `<div class="weigh"><div class="head">${ICONS.weight}${t.title}<span>${fr.vehicles[r.vehicle]}</span></div>
-    <div class="nums"><div><small>${t.declared}</small><b>${fr.kg(r.nominalKg)}</b></div><div><small>${t.weighed}</small><b>${fr.kg(r.nominalKg + w.excessKg)}</b></div>
-      <div class="gap"><small>${t.gap}</small><b>+${fr.kg(w.excessKg)}</b></div></div>
-    <div class="quote">${esc(t.excuses[w.excuse])}</div>
-    <div class="acts">${near ? promptHtml(t.keys(fr.eur0(supplement(r)))) : `<span class="go">${ICONS.alert}${t.go}</span>`}</div>
-    <div class="bar"><span style="width:${Math.max(0, (w.leftS / WEIGHING.waitS) * 100).toFixed(0)}%"></span></div></div>`;
 }
 
 /** Reputation as stars, with what it changes. */

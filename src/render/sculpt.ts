@@ -87,6 +87,10 @@ export class Sculpt {
     this.frame.copy(old);
     return this;
   }
+  /** The frame parts are placed in right now (for a part that moves on its own). */
+  get matrix(): THREE.Matrix4 {
+    return this.frame.clone();
+  }
   /** Runs `fn` for both sides of an axis: s = −1, then 1. */
   sides(fn: (s: number) => void): this {
     fn(-1);

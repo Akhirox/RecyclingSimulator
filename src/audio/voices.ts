@@ -406,6 +406,58 @@ export class Voices {
     notes.forEach((hz, i) => this.tone(s.o, s.t + i * 0.16, hz, 0.3, 0.12, 'triangle'));
   }
 
+  /**
+   * Somebody mumbles: `count` syllables at `rate` per second around `hz`, each one a buzz through two moving vowel
+   * filters. The pitch sinks at the end, or climbs for a question. `pos` null: a telephone voice, without bass.
+   */
+  mumble(hz: number, rate: number, count: number, question: boolean, pos: Vec3 | null): void {
+    const life = count / rate + 0.5;
+    const s = pos ? this.start('sfx', life, pos) : this.start('ui', life);
+    if (!s) return;
+    const ctx = this.e.ctx!, end = s.t + count / rate + 0.1;
+    const osc = ctx.createOscillator(), breath = ctx.createOscillator(), breathGain = ctx.createGain(), env = ctx.createGain(), out = ctx.createGain();
+    osc.type = 'sawtooth';
+    breath.type = 'sine';
+    breath.frequency.value = 5.5;
+    breathGain.gain.value = hz * 0.015;
+    breath.connect(breathGain).connect(osc.frequency);
+    env.gain.setValueAtTime(0.0001, s.t);
+    out.gain.value = pos ? 1.1 : 0.55;
+    const f1 = ctx.createBiquadFilter(), f2 = ctx.createBiquadFilter();
+    f1.type = f2.type = 'bandpass';
+    f1.Q.value = 5;
+    f2.Q.value = 9;
+    const cut = ctx.createBiquadFilter();
+    cut.type = pos ? 'lowpass' : 'highpass';
+    cut.frequency.value = pos ? 3200 : 700;
+    osc.connect(env);
+    env.connect(f1).connect(cut);
+    env.connect(f2).connect(cut);
+    cut.connect(out).connect(s.o);
+    // First two formants of a few vowels, a little higher for a higher voice.
+    const vowels = [[730, 1200], [420, 2000], [300, 2250], [480, 950], [340, 850], [560, 1650]], size = 0.88 + hz / 900;
+    let t = s.t;
+    for (let i = 0; i < count; i++) {
+      const d = (1 / rate) * rnd(0.75, 1.25), k = i / Math.max(1, count - 1);
+      const slope = k < 0.7 ? 1.05 - k * 0.12 : question ? 1 + (k - 0.7) * 1.1 : 0.96 - (k - 0.7) * 0.5;
+      const [a, b] = vowels[Math.floor(Math.random() * vowels.length)];
+      osc.frequency.linearRampToValueAtTime(hz * slope * rnd(0.94, 1.08), t + d * 0.4);
+      f1.frequency.linearRampToValueAtTime(a * size, t + d * 0.35);
+      f2.frequency.linearRampToValueAtTime(b * size, t + d * 0.35);
+      // A pause now and then, like between words.
+      const loud = i > 0 && i < count - 1 && Math.random() < 0.14 ? 0.02 : rnd(0.55, 0.9);
+      env.gain.linearRampToValueAtTime(loud, t + d * 0.3);
+      env.gain.linearRampToValueAtTime(0.06, t + d * 0.92);
+      t += d;
+      if (t > end) break;
+    }
+    env.gain.linearRampToValueAtTime(0.0001, t + 0.06);
+    for (const o of [osc, breath]) {
+      o.start(s.t);
+      o.stop(t + 0.1);
+    }
+  }
+
   /** Closing countdown: `n` beeps. */
   warn(n: number, hz: number): void {
     const s = this.start('ui', 0.3 * n + 0.3);

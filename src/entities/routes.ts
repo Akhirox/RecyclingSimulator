@@ -1,8 +1,8 @@
 // Vehicle routes (no three.js): a one-way loop through the site, and reversing onto the bays.
 //
 //   public road (z ≈ 37): vehicles come from the east on the near lane (heading −X) and queue there
-//   entry gate (east, x = +legX) → north to the corner → west along the site road (z = road.z), over the weighbridge
-//   → reverse onto a bay (an unloading dock, or a drop-off pad) north of the road, then forward back onto the road
+//   entry gate (east, x = +legX) → north onto the weighbridge, where they stop at the barrier → the corner
+//   → west along the site road (z = road.z) → reverse onto a bay (an unloading dock, or a drop-off pad) north of the road, then forward back onto the road
 //   → west corner → south → exit gate (x = −legX) → right turn onto the public road, westwards.
 import { WORLD } from '../data/world';
 import { DOCKS } from '../data/docks';
@@ -58,18 +58,22 @@ export function loopPoints() {
   };
 }
 
-/** From the gate area on the public road (at `from`, heading west) into the site, up to the site road heading west. */
-function intoSite(from: Vec): Waypoint[] {
+/** From the gate area on the public road (at `from`, heading west) onto the weighbridge. */
+function ontoBridge(from: Vec): Waypoint[] {
+  return [...curve(from, W, loopPoints().entryGate, N, false, 0.5), fwd(WORLD.weighbridge.x, WORLD.weighbridge.z)];
+}
+
+/** From the weighbridge up to the site road, heading west. */
+function intoSite(): Waypoint[] {
   const p = loopPoints();
   return [
-    ...curve(from, W, p.entryGate, N, false, 0.5),
     fwd(p.eastCorner.x, p.eastCorner.z),
     ...quarter(p.eastCorner, N, p.eastJoin, W, false),
   ];
 }
 
 /** From the site road at (x, road.z) heading west: to the exit and away on the public road. */
-export function outOfSite(): Waypoint[] {
+function outOfSite(): Waypoint[] {
   const p = loopPoints(), t = WORLD.traffic;
   return [
     fwd(p.westJoin.x, p.westJoin.z),
@@ -94,35 +98,37 @@ function fromQueue(x: number, overtake: boolean): { pts: Waypoint[]; end: Vec } 
   return { pts: [fwd(x - 6, t.overtakeZ), fwd(end.x, end.z)], end };
 }
 
-/** Into the site, past bay `bayX`, then reversing through a quarter turn of radius `r` and straight back to `stopZ`. */
-function toBay(start: Waypoint[], from: Vec, bayX: number, r: number, stopZ: number): Waypoint[] {
+/** From the weighbridge past bay `bayX`, then reversing through a quarter turn of radius `r` and straight back to `stopZ`. */
+function toBay(bayX: number, r: number, stopZ: number): Waypoint[] {
   const z = WORLD.road.z;
   const turnStart = { x: bayX - r, z }, turnEnd = { x: bayX, z: z - r };
   return [
-    ...start,
-    ...intoSite(from),
+    ...intoSite(),
     fwd(turnStart.x, turnStart.z),
     ...quarter(turnStart, E, turnEnd, N, true),
     { x: bayX, z: stopZ, reverse: true },
   ];
 }
 
-/** From the queue at x to unloading dock `dock`, stopping with the vehicle's centre at `stopZ`. */
-export function zoneRoute(x: number, overtake: boolean, dock: number, stopZ: number): Waypoint[] {
+/** From the queue at x onto the weighbridge. */
+export function bridgeRoute(x: number, overtake: boolean): Waypoint[] {
   const q = fromQueue(x, overtake);
-  return toBay(q.pts, q.end, DOCKS[dock].zone.x, WORLD.traffic.zoneTurnR, stopZ);
+  return [...q.pts, ...ontoBridge(q.end)];
 }
 
-/** From the queue at x (or straight from the far lane for a pickup) to drop-off pad `pad`. */
-export function padRoute(x: number, overtake: boolean, pad: number, stopZ: number): Waypoint[] {
-  const q = fromQueue(x, overtake);
-  return toBay(q.pts, q.end, WORLD.dropPads.pads[pad].x, WORLD.dropPads.reverseR, stopZ);
+/** From the weighbridge to unloading dock `dock`, stopping with the vehicle's centre at `stopZ`. */
+export function zoneRoute(dock: number, stopZ: number): Waypoint[] {
+  return toBay(DOCKS[dock].zone.x, WORLD.traffic.zoneTurnR, stopZ);
 }
 
-/** The collection truck: from the far lane onto the site road, up to the weighbridge. */
-export function weighbridgeRoute(x: number): Waypoint[] {
-  const q = fromQueue(x, true);
-  return [...q.pts, ...intoSite(q.end), fwd(WORLD.weighbridge.x, WORLD.road.z)];
+/** From the weighbridge to drop-off pad `pad`. */
+export function padRoute(pad: number, stopZ: number): Waypoint[] {
+  return toBay(WORLD.dropPads.pads[pad].x, WORLD.dropPads.reverseR, stopZ);
+}
+
+/** From the weighbridge straight through the site and away (turned away, or the collection truck). */
+export function throughSite(): Waypoint[] {
+  return [...intoSite(), ...outOfSite()];
 }
 
 /** From a bay at x (any depth), forward back onto the site road westwards, then out. */

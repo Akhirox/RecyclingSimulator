@@ -11,7 +11,8 @@ import { zoneLimitKg } from './shop';
 import { dayEvent, entryFeeFactor } from './dayEvents';
 import { maybeHideFind } from './finds';
 import { dockCount } from './docks';
-import { drawWeighings, loadKg, mustStop } from './weighing';
+import { drawWeighings, loadKg } from './weighing';
+import { gateRequest } from './reception';
 import { reputationClients } from './reputation';
 
 /**
@@ -167,6 +168,27 @@ export function spawnArrivals(state: GameState): Request[] {
 }
 
 /**
+ * Next vehicle to roll onto the weighbridge, in arrival order (GDD § 4.6): one that will have somewhere to go, so that
+ * the bridge is not held up. A drop-off needs a free pad; a load needs a dock under the saturation threshold, counting
+ * what is being dumped there. `canCome`: whether the road to the bridge is clear; if not yet, nobody jumps the queue.
+ */
+export function nextToGate(state: GameState, zoneKg: number[], canCome: (r: Request) => boolean = () => true): Request | null {
+  if (state.phase !== 'work' || gateRequest(state)) return null;
+  const limit = zoneLimitKg(state);
+  const room = zoneKg.slice(0, dockCount(state)).some((kg, i) => kg + state.requests.reduce(
+    (a, r) => a + (r.status === 'unloading' && r.kind !== 'dropoff' && (r.dock ?? 0) === i ? loadKg(r) : 0), 0) <= limit);
+  let next: Request | null = null;
+  for (const r of state.requests) {
+    if (r.status !== 'queued' || (next && r.arrivalMin >= next.arrivalMin)) continue;
+    if (r.kind === 'dropoff' ? freePad(state) >= 0 : room) next = r;
+  }
+  return next && canCome(next) ? next : null;
+}
+
+/** The vehicle may go to a dock: let in on the weighbridge. (On the road, `canGo` says no: it has to be weighed first.) */
+const mayGoIn = (r: Request) => r.status === 'queued' || (r.status === 'gate' && r.gate?.stage === 'accepted');
+
+/**
  * Next vehicle allowed in, in arrival order, and the dock it goes to: a dump needs a dock under the saturation
  * threshold (`zoneKg`: what lies on each) where nobody is unloading, the emptiest first; a drop-off needs a free pad.
  * `canGo`: whether the road there is clear (`dock` null: to the pad `pad`).
@@ -179,13 +201,12 @@ export function nextToUnload(
     .filter((d) => d.kg <= limit && !state.requests.some((r) => r.status === 'unloading' && r.kind !== 'dropoff' && (r.dock ?? 0) === d.i))
     .sort((a, b) => a.kg - b.kg || a.i - b.i);
   for (const r of state.requests) {
-    if (r.status !== 'queued') continue;
+    if (!mayGoIn(r)) continue;
     if (r.kind === 'dropoff') {
       if (pad >= 0 && canGo(r, null, pad)) return { request: r, dock: null };
       continue;
     }
-    // Only the first dock is past the weighbridge: an odd weight must go over it (GDD § 4.6).
-    for (const d of docks) if ((d.i === 0 || !mustStop(r)) && canGo(r, d.i, -1)) return { request: r, dock: d.i };
+    for (const d of docks) if (canGo(r, d.i, -1)) return { request: r, dock: d.i };
   }
   return null;
 }
@@ -196,7 +217,7 @@ export function nextToUnload(
  */
 export function startUnloading(state: GameState, id: string, dock = 0): ItemId[] {
   const r = state.requests.find((x) => x.id === id);
-  if (!r || r.status !== 'queued') return [];
+  if (!r || !mayGoIn(r)) return [];
   if (r.kind === 'dropoff' && !bookDropoff(state, r)) return [];
   r.status = 'unloading';
   if (r.kind !== 'dropoff') r.dock = dock;

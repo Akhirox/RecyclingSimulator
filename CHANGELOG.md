@@ -17,8 +17,28 @@
 - Le grand coup est sur le clic droit, comme la charge du lancer ; le gauche maintenu enchaîne les coups simples.
 - La résistance se compte en coups de la première masse, plus en énergie par kilo.
 - Un objet ordinaire envoyé dans la bonne benne à la masse compte comme un lancer.
+- L'interphone passe sur la touche I : T sort la masse.
 - La prime n'est versée qu'au joueur, pas à une machine.
 - Dans le modèle, le joueur achète la masse lourde après la tablette, et casse d'abord ce que la ligne pourra finir de trier. Le premier robot arrive encore un peu plus tôt qu'avant les objets mixtes (jour 4,9 en moyenne contre 5,3) : la borne du test reste à 4.
+
+### Accueil des clients à l'entrée
+- **Tout le monde s'arrête** : le pont-bascule est maintenant dans l'allée d'entrée, devant une barrière fermée. On parle au conducteur (E), puis on le laisse décharger (1), on le refuse (2), ou on facture l'écart (3) si le poids est suspect.
+- **Mini dialogue sans pause** : nom, chargement, poids, prix, état des quais. Six caractères de clients, avec leurs phrases, leur voix et leur patience.
+- **Conducteurs vivants** : ils regardent le joueur, saluent de la main et répondent dans une bulle.
+- **Poser une question** (4) à un client au poids suspect donne un indice.
+- **Interphone** (350 €, touche I) pour répondre de n'importe où, puis **robot d'accueil** (900 €) dans sa guérite. Une sauvegarde avec l'ancien portique de contrôle reçoit les deux.
+- **Corrigé** : textures qui clignotaient au portail d'entrée. La palissade et ses poteaux entraient dans les piliers, et l'ancienne barrière dans le socle du mât.
+- **Mode dev (F2)** : bouton « File de 4 clients ».
+
+### Décisions (accueil)
+- Le jeu ne se bloque jamais : un client sans réponse finit par entrer seul, contre un peu de réputation.
+- Un véhicule n'avance sur la balance que si un quai ou un emplacement peut le recevoir. L'ordre d'arrivée est respecté.
+- Le client refusé traverse le site et sort à l'ouest : aucun demi-tour dans l'allée.
+- La touche 2 veut toujours dire « refuser », pour ne pas se tromper d'un client à l'autre.
+- Avec un poids suspect, E ne suffit pas : il faut choisir 1, 2 ou 3.
+- Le bonus de site vidé suit la part de clients acceptés, sinon refuser tout le monde serait rentable.
+- La personne vient d'un calcul sur la demande : rien de plus à sauvegarder, et les tirages existants ne changent pas.
+- Le quai n° 2 reçoit aussi les poids suspects, puisque tous passent sur la balance.
 
 ### Menus, pause et boutique
 - **Les menus ne mettent plus le jeu en pause** : la journée continue derrière l'ordinateur, la tablette, le carnet ou les outils, et la fenêtre se met à jour chaque seconde. Seul Échap, sans menu ouvert, met en pause.
