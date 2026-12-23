@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ATMOSPHERE } from '../data/look';
 import { pick, seeded, type Rnd } from './noise';
+import { scaleUV } from './textures';
 
 /**
  * Trees, bushes, grass and flowers. A canopy is a few dark blobs wrapped in cards of leaves whose normals follow the
@@ -40,6 +41,11 @@ function shade(geo: THREE.BufferGeometry, fn: (p: THREE.Vector3, n: THREE.Vector
   return g;
 }
 
+/** UVs in the leaf texture's right half (solid foliage), from the direction `n`: no seam, no holes. */
+function foliageUv(uv: THREE.BufferAttribute, i: number, n: THREE.Vector3): void {
+  uv.setXY(i, 0.52 + 0.46 * (Math.abs(Math.atan2(n.z, n.x)) / Math.PI), 0.5 + 0.46 * n.y);
+}
+
 interface Clump { x: number; y: number; z: number; r: number; sy?: number }
 
 /** Blobs and leaf cards for a list of clumps. `h0`..`h1` is the canopy's height, for the light gradient. */
@@ -65,9 +71,9 @@ function canopy(rnd: Rnd, clumps: Clump[], cardsPerM2: number, cardSize: number,
       const k = 1 + 0.12 * Math.sin(n.x * 5 + c.x * 3) * Math.sin(n.z * 4 + n.y * 5 + c.z * 2);
       pos.setXYZ(i, c.x + dir.x * k, c.y + dir.y * k * sy, c.z + dir.z * k);
       nor.setXYZ(i, n.x, n.y, n.z);
-      uv.setXY(i, 0.5, 0.5);
+      foliageUv(uv, i, n);
     }
-    parts.push(shade(blob, (p) => light(p, c) * 0.66));
+    parts.push(shade(blob, (p) => light(p, c) * 0.8));
     const cards = Math.round(4 * Math.PI * c.r * c.r * cardsPerM2);
     for (let i = 0; i < cards; i++) {
       // Even spread on the sphere, a little random.
@@ -76,6 +82,8 @@ function canopy(rnd: Rnd, clumps: Clump[], cardsPerM2: number, cardSize: number,
       dir.set(Math.cos(a) * s, y, Math.sin(a) * s);
       const size = cardSize * (0.75 + rnd() * 0.5);
       const card = new THREE.PlaneGeometry(size, size);
+      // Clear of the solid half, even in the small mip levels.
+      scaleUV(card, 0.46, 1);
       q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
       tilt.setFromEuler(new THREE.Euler((rnd() - 0.5) * 1.3, (rnd() - 0.5) * 1.3, rnd() * 6.28));
       card.applyQuaternion(q.multiply(tilt));
@@ -108,12 +116,12 @@ function limb(a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number, sides 
 
 interface TreeGeo { wood: THREE.BufferGeometry; leaves: THREE.BufferGeometry }
 
-const BARK = new THREE.Color(0x7a5a42), BARK_DARK = new THREE.Color(0x4e3a2c);
+const BARK = new THREE.Color(0x7c6a5a), BARK_DARK = new THREE.Color(0x4c4036);
 const bark = (p: THREE.Vector3) => new THREE.Color().lerpColors(BARK_DARK, BARK, Math.min(1, 0.25 + p.y * 0.3));
 
 function broadleaf(rnd: Rnd): TreeGeo {
   const trunkTop = new THREE.Vector3((rnd() - 0.5) * 0.4, 2.6, (rnd() - 0.5) * 0.4);
-  const wood = [limb(new THREE.Vector3(), trunkTop, 0.34, 0.2, 8)];
+  const wood = [limb(new THREE.Vector3(), trunkTop, 0.3, 0.18, 8)];
   const clumps: Clump[] = [{ x: trunkTop.x, y: 5.4 + rnd() * 0.5, z: trunkTop.z, r: 1.75 }];
   const n = 5;
   for (let i = 0; i < n; i++) {
@@ -123,7 +131,7 @@ function broadleaf(rnd: Rnd): TreeGeo {
     wood.push(limb(new THREE.Vector3(trunkTop.x * 0.7, 1.7 + rnd() * 0.6, trunkTop.z * 0.7), new THREE.Vector3(c.x * 0.8, c.y - 0.3, c.z * 0.8), 0.13, 0.06, 5));
   }
   wood.push(limb(trunkTop, new THREE.Vector3(trunkTop.x, 4.6, trunkTop.z), 0.2, 0.1, 6));
-  return { wood: mergeGeometries(wood.map((g) => shade(g, bark)))!, leaves: canopy(rnd, clumps, 1.25, 1.15) };
+  return { wood: mergeGeometries(wood.map((g) => shade(g, bark)))!, leaves: canopy(rnd, clumps, 1.7, 1.1) };
 }
 
 function poplar(rnd: Rnd): TreeGeo {
@@ -182,7 +190,7 @@ function pine(rnd: Rnd): TreeGeo {
     g.computeVertexNormals();
     g.translate(0, y0 + h / 2, 0);
     const uv = g.attributes.uv as THREE.BufferAttribute;
-    for (let k = 0; k < uv.count; k++) uv.setXY(k, 0.5, 0.5);
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, 0.52 + 0.46 * Math.abs(2 * uv.getX(k) - 1), 0.04 + 0.5 * uv.getY(k));
     parts.push(shade(g, (p) => {
       const out = Math.hypot(p.x, p.z) / r;
       return (0.42 + 0.6 * out * out) * (0.72 + 0.32 * t);
@@ -204,11 +212,12 @@ const BUILDERS: Record<Species, (rnd: Rnd) => TreeGeo> = { broadleaf, poplar, pi
 
 // ---- Materials ---------------------------------------------------------------------------------------------------
 
-/** A sprig of leaves, near white (tinted by the instance colors). The middle is solid: the blobs use it. */
+/** Left: a sprig of leaves. Right: solid foliage for the blobs. Near white, tinted by the instance colors. */
 function leafTexture(): THREE.CanvasTexture {
   const s = 256;
   const c = document.createElement('canvas');
-  c.width = c.height = s;
+  c.width = 2 * s;
+  c.height = s;
   const ctx = c.getContext('2d')!;
   const rnd = seeded(5);
   const leaf = (x: number, y: number, a: number, l: number, v: number) => {
@@ -228,8 +237,14 @@ function leafTexture(): THREE.CanvasTexture {
     const t = 1 - i / 150, a = rnd() * Math.PI * 2, d = s * 0.34 * Math.sqrt(t) * (0.7 + rnd() * 0.45);
     leaf(s / 2 + Math.cos(a) * d, s / 2 + Math.sin(a) * d, a + (rnd() - 0.5) * 1.4, 26 + rnd() * 16, Math.round(178 + 60 * (1 - t) + rnd() * 17));
   }
-  ctx.fillStyle = 'rgb(236,236,224)';
-  ctx.fillRect(s / 2 - 5, s / 2 - 5, 10, 10);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(s * 0.98, 0, s * 1.02, s);
+  ctx.clip();
+  ctx.fillStyle = 'rgb(140,140,126)';
+  ctx.fillRect(s * 0.98, 0, s * 1.02, s);
+  for (let i = 0; i < 620; i++) leaf(s + rnd() * s, rnd() * s, rnd() * 6.28, 20 + rnd() * 15, Math.round(150 + 90 * Math.min(1, i / 620) * (0.6 + 0.4 * rnd())));
+  ctx.restore();
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
@@ -326,7 +341,7 @@ export function addForest(root: THREE.Object3D, spots: PlantSpot[], seed: number
     for (let i = 0; i < p.count; i++) {
       d.fromBufferAttribute(p, i).normalize();
       n.setXYZ(i, d.x, d.y, d.z);
-      uv.setXY(i, 0.5, 0.5);
+      foliageUv(uv, i, d);
     }
     g.translate(x, y, z);
     return shade(g, (v) => 0.62 + 0.55 * Math.min(1, Math.max(0, v.y / 5)));
@@ -364,27 +379,39 @@ export function addTufts(root: THREE.Object3D, spots: PlantSpot[], seed: number)
     g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: 9 }, () => [dx * 0.25, 0.95, dz * 0.25]).flat(), 3));
     blades.push(shade(g, (p) => 0.45 + 1.5 * p.y));
   }
-  instances(root, mergeGeometries(blades)!, grassMaterial(), spots.map((s) => ({ ...s, yaw: rnd() * 6.28 })), [0x8fae4c, 0x7d9f43, 0xa8b45a, 0xb8ac60], rnd, false);
+  instances(root, mergeGeometries(blades)!, grassMaterial(), spots.map((s) => ({ ...s, yaw: rnd() * 6.28 })), [0x7fa644, 0x6f983c, 0x8fae4c, 0xa6b058], rnd, false);
 }
 
 /** Small flowers: stems and flat heads. */
 export function addFlowers(root: THREE.Object3D, spots: PlantSpot[], seed: number): void {
   if (!spots.length) return;
   const rnd = seeded(seed);
-  const parts: THREE.BufferGeometry[] = [];
-  const stem = new THREE.Color(0.16, 0.3, 0.08), white = new THREE.Color(1, 1, 1), heart = new THREE.Color(0.9, 0.55, 0.08);
-  for (let i = 0; i < 5; i++) {
-    const x = (rnd() - 0.5) * 0.34, z = (rnd() - 0.5) * 0.34, h = 0.16 + rnd() * 0.18;
-    const s = new THREE.CylinderGeometry(0.006, 0.008, h, 3, 1, true);
+  const stems: THREE.BufferGeometry[] = [], heads: THREE.BufferGeometry[] = [];
+  const white = new THREE.Color(1, 1, 1), heart = new THREE.Color(0.9, 0.5, 0.06);
+  for (let i = 0; i < 7; i++) {
+    const x = (rnd() - 0.5) * 0.34, z = (rnd() - 0.5) * 0.34, h = 0.1 + rnd() * 0.13;
+    const s = new THREE.CylinderGeometry(0.005, 0.007, h, 3, 1, true);
     s.translate(x, h / 2, z);
-    parts.push(shade(s, () => stem));
-    const f = new THREE.CircleGeometry(0.05, 6);
+    stems.push(shade(s, () => 0.7));
+    // A few pointed leaves at the foot.
+    for (let k = 0; k < 3; k++) {
+      const l = new THREE.PlaneGeometry(0.03, 0.12);
+      l.translate(0, 0.06, 0);
+      l.rotateX(0.7);
+      l.rotateY(rnd() * 6.28);
+      l.translate(x, 0, z);
+      stems.push(shade(l, (p) => 0.6 + 3 * p.y));
+    }
+    const f = new THREE.CircleGeometry(0.05, 7);
     f.rotateX(-Math.PI / 2 + (rnd() - 0.5) * 0.6);
     f.translate(x, h, z);
-    parts.push(shade(f, () => white));
+    heads.push(shade(f, (p) => (Math.hypot(p.x - x, p.z - z) < 0.01 ? 0.7 : 1)));
     const c = new THREE.ConeGeometry(0.018, 0.02, 5);
     c.translate(x, h + 0.012, z);
-    parts.push(shade(c, () => heart));
+    heads.push(shade(c, () => (i % 2 ? heart : white)));
   }
-  instances(root, mergeGeometries(parts.map((g) => { g.deleteAttribute('uv'); return g; }))!, grassMaterial(), spots.map((s) => ({ ...s, yaw: rnd() * 6.28 })), [0xf4f0e0, 0xf2c53a, 0xd9698a, 0xa88ad8, 0xe8613c], rnd, false);
+  const list = spots.map((s) => ({ ...s, yaw: rnd() * 6.28 }));
+  const merge = (g: THREE.BufferGeometry[]) => mergeGeometries(g.map((x) => { x.deleteAttribute('uv'); return x; }))!;
+  instances(root, merge(stems), grassMaterial(), list, [0x6f983c, 0x5f8a38], rnd, false);
+  instances(root, merge(heads), grassMaterial(), list, [0xf4f0e0, 0xf2c53a, 0xe08aa6, 0xa88ad8, 0xe8613c], rnd, false);
 }

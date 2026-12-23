@@ -362,3 +362,7 @@ kbd.mouse { background: linear-gradient(#ffe08a, var(--accent)); box-shadow: 0 3
 
 .resume-hint.flash { animation: resume-flash 0.5s 2; }
 @keyframes resume-flash { 50% { filter: brightness(1.8); transform: scale(1.06); } }
+
+/* --- Title screen: the yard at golden hour shows through --- */
+.screen:has(> .title-screen) { background: none; backdrop-filter: none; }
+.screen .title-screen { background: linear-gradient(90deg, rgba(8,10,12,0.82), rgba(8,10,12,0.45) 38%, rgba(8,10,12,0.05) 62%, rgba(8,10,12,0.3)); }

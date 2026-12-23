@@ -51,7 +51,7 @@ export const LOOK = {
   /** Camera far plane (m): the hills go up to there. */
   viewDistance: 1100,
   /** Sky reflections and ambient light from the sky. */
-  envIntensity: 0.5,
+  envIntensity: 0.6,
   /** `gain` brightens the sky (and the haze) before the filmic curve, which darkens it. */
   sky: { radius: 260, ground: 0x8f9a72, gain: 1.28 },
   sun: {
@@ -74,6 +74,8 @@ export const LOOK = {
 export const ATMOSPHERE = {
   /** Time of day shown on the title screen, and before the first day starts. */
   titleMin: 1062,
+  /** Title screen camera: position (m), heading (deg, clockwise from north), pitch (deg), and its slow sway. */
+  titleView: { x: 21.5, y: 3.6, z: 11.5, headingDeg: 282, pitchDeg: 1.5, swayDeg: 5, swayS: 50 },
   /** Weather changes fade over this long (s). A clock jump larger than `snapMin` (new day, load) applies at once. */
   transitionS: 14,
   snapMin: 20,
@@ -98,17 +100,17 @@ export const ATMOSPHERE = {
     },
     { // Golden hour.
       at: 1050, zenith: 0x3f80cc, horizon: 0xffd596, glow: 0xffb254, sun: 0xffc07a, sunIntensity: 4.0, sunAz: 252, sunEl: 21,
-      hemiSky: 0xdcdce4, hemiGround: 0x94724e, hemiIntensity: 0.66, fillIntensity: 0.5, exposure: 0.96,
+      hemiSky: 0xf0dfc6, hemiGround: 0x9a7448, hemiIntensity: 0.8, fillIntensity: 0.75, exposure: 1.0,
       cloudLight: 0xffeccb, cloudShade: 0xcfa896, lamps: 0.1,
     },
     { // The sun gets low.
       at: 1105, zenith: 0x4f6fb4, horizon: 0xf9bb8c, glow: 0xff9248, sun: 0xffab6c, sunIntensity: 3.3, sunAz: 266, sunEl: 11,
-      hemiSky: 0xdbd2e0, hemiGround: 0x8f6e58, hemiIntensity: 0.85, fillIntensity: 0.5, exposure: 1.02,
+      hemiSky: 0xeed4c4, hemiGround: 0x967052, hemiIntensity: 1.0, fillIntensity: 0.9, exposure: 1.1,
       cloudLight: 0xffd3a4, cloudShade: 0xa987a8, lamps: 0.65,
     },
     { // Pink dusk at closing time.
       at: 1140, zenith: 0x3c4f96, horizon: 0xf09a92, glow: 0xff7446, sun: 0xffa078, sunIntensity: 2.2, sunAz: 274, sunEl: 4.5,
-      hemiSky: 0xd2cbe4, hemiGround: 0x86695f, hemiIntensity: 1.15, fillIntensity: 0.45, exposure: 1.1,
+      hemiSky: 0xe0cfd4, hemiGround: 0x8a6b5c, hemiIntensity: 1.25, fillIntensity: 1.0, exposure: 1.2,
       cloudLight: 0xffb795, cloudShade: 0x7f6c9e, lamps: 1,
     },
   ] as SkyKey[],
@@ -118,7 +120,7 @@ export const ATMOSPHERE = {
     clear: { cover: 0.42, grey: 0, greyTint: 0xc4d2dc, sun: 1, hemi: 1, env: 1, exposure: 1, fogNear: 1, fogFar: 1, wet: 0, rain: 0, lamps: 0 },
     cloudy: { cover: 0.95, grey: 0.6, greyTint: 0xbccad6, sun: 0.42, hemi: 1.75, env: 1.35, exposure: 1.02, fogNear: 0.8, fogFar: 0.7, wet: 0, rain: 0, lamps: 0.1 },
     rain: { cover: 1, grey: 0.88, greyTint: 0x9fb0be, sun: 0.16, hemi: 2.1, env: 1.45, exposure: 1.06, fogNear: 0.3, fogFar: 0.34, wet: 1, rain: 1, lamps: 0.75 },
-    mist: { cover: 0.6, grey: 0.72, greyTint: 0xd8dfe0, sun: 0.4, hemi: 1.8, env: 1.4, exposure: 1.0, fogNear: 0.12, fogFar: 0.15, wet: 0.25, rain: 0, lamps: 0.5 },
+    mist: { cover: 0.6, grey: 0.72, greyTint: 0xd8dfe0, sun: 0.4, hemi: 1.8, env: 1.4, exposure: 1.0, fogNear: 0.1, fogFar: 0.125, wet: 0.25, rain: 0, lamps: 0.5 },
   } as Record<WeatherId, WeatherLook>,
   /** Painted cumulus clouds around the horizon, turning slowly around the camera. */
   clouds: { seed: 4, count: 30, driftDegPerS: 0.1, minEl: 5, maxEl: 38, minSize: 36, maxSize: 96 },

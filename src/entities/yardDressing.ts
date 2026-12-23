@@ -11,7 +11,7 @@ import type { YardLights } from './yardLights';
 /** Details that make the place lived in: entrance gate, fence posters, office equipment, the staff's corner. */
 
 type Solid = (x: number, y: number, z: number, w: number, h: number, d: number) => void;
-const STEEL = 0x8b939a, DARK = 0x3a4046, TIMBER = 0xd9b48a, BLUE = 0x2f6f9a, AMBER = 0xf0a52e;
+const STEEL = 0x8b939a, DARK = 0x3a4046, BLUE = 0x2f6f9a, AMBER = 0xf0a52e;
 const FONT = 'Bahnschrift, "Arial Narrow", system-ui, sans-serif';
 
 export interface Dressing {
@@ -246,8 +246,8 @@ function office(kit: Kit, solid: Solid, lights: YardLights, out: Dressing): void
 }
 
 function bench(kit: Kit, solid: Solid, x: number, z: number): void {
-  for (const dz of [-0.14, 0, 0.14]) kit.box('wood', TIMBER, x, 0.46, z + dz, 1.7, 0.05, 0.11);
-  for (const y of [0.68, 0.84]) kit.box('wood', TIMBER, x, y, z + 0.24, 1.7, 0.11, 0.04, 0, -0.15);
+  for (const dz of [-0.14, 0, 0.14]) kit.box('boards', 0xf0dcc0, x, 0.46, z + dz, 1.7, 0.05, 0.11);
+  for (const y of [0.68, 0.84]) kit.box('boards', 0xf0dcc0, x, y, z + 0.24, 1.7, 0.11, 0.04, 0, -0.15);
   for (const dx of [-0.65, 0.65]) {
     kit.box('paint', DARK, x + dx, 0.22, z, 0.06, 0.44, 0.38);
     kit.box('paint', DARK, x + dx, 0.66, z + 0.22, 0.05, 0.5, 0.05, 0, -0.15);

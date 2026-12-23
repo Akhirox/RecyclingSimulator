@@ -32,6 +32,8 @@ export class Renderer {
   readonly atmosphere: AtmosphereSample = newSample();
   private weather: WeatherMix | null = null;
   private clock = 0;
+  /** No day has started yet: the title screen has its own point of view. */
+  private onTitle = false;
   private readonly composer: EffectComposer;
   private readonly ao: GTAOPass;
   /** Towards the sun's disc, and towards the light (moved by small steps, never too low). */
@@ -154,6 +156,10 @@ export class Renderer {
     if (!this.weather || Math.abs(clock - this.clock) > A.snapMin) this.weather = new WeatherMix(weather);
     else this.weather.approach(weather, 1 - Math.exp((-3 * frameDt) / A.transitionS));
     this.clock = clock;
+    const onTitle = clockMin <= 0;
+    // The player's hands hang from the camera: not on the title screen.
+    if (onTitle || this.onTitle) for (const o of this.camera.children) o.visible = !onTitle;
+    this.onTitle = onTitle;
 
     const s = sampleAtmosphere(clock, this.weather, this.atmosphere);
     const step = LOOK.sun.stepDeg;
@@ -189,6 +195,13 @@ export class Renderer {
     }
   }
 
+  private titleCamera(): void {
+    const v = ATMOSPHERE.titleView, rad = THREE.MathUtils.degToRad;
+    const sway = v.swayDeg * Math.sin((performance.now() / 1000 / v.swayS) * Math.PI * 2);
+    this.camera.position.set(v.x, v.y, v.z);
+    this.camera.rotation.set(rad(v.pitchDeg), -rad(v.headingDeg + sway), 0, 'YXZ');
+  }
+
   /** Keeps the sun's shadow box centered on the camera, snapped to its texels so shadows don't shimmer. */
   private followSun(cam: THREE.Camera): void {
     const texel = (2 * LOOK.sun.shadowHalf) / LOOK.sun.shadowMap;
@@ -203,6 +216,7 @@ export class Renderer {
 
   /** Renders with the post-processing (or with another camera, for debug captures). */
   render(cam: THREE.Camera = this.camera): void {
+    if (this.onTitle) this.titleCamera();
     this.followSun(this.camera);
     if (cam === this.camera) this.watchPerf();
     if (cam === this.camera && this.aoEnabled) {

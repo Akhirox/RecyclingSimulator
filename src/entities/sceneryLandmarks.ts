@@ -177,7 +177,7 @@ function scrapYard(kit: Kit): void {
   const l = SCENERY.landmarks, rnd = seeded(SCENERY.seed + 60);
   const colors = [0xa8653a, 0x8f5a3c, 0x9aa1a6, 0x7d858b, 0xc07a42, 0x4f7f9a, 0xb5473a, 0xd9a22b, 0x5f8f6a, 0xdad6cc];
   l.heaps.forEach((h, i) => {
-    kit.mound('dirt', 0xb08a6c, h.x, h.z, h.r, h.h * 0.9, 0.12, i * 3 + 1);
+    kit.mound('dirt', 0x8f8a84, h.x, h.z, h.r, h.h * 0.9, 0.12, i * 3 + 1);
     // Sheets, beams, pipes and wheels sticking out.
     const n = Math.round(h.r * 24);
     for (let k = 0; k < n; k++) {

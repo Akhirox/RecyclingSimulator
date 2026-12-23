@@ -85,12 +85,17 @@ function domeMaterial(): THREE.ShaderMaterial {
       void main() {
         vec3 d = normalize(vDir);
         float y = max(d.y, 0.0);
-        vec3 c = mix(horizon, zenith, pow(smoothstep(0.0, 0.85, y), 0.6));
+        float low = 1.0 - smoothstep(0.1, 0.75, sunDir.y);
+        float side = max(dot(normalize(vec3(d.x, 0.0, d.z) + 1e-4), normalize(vec3(sunDir.x, 0.0, sunDir.z))), 0.0);
+        // With a low sun, the far side of the horizon is cooler; the haze gives way quickly to clean blue.
+        float hl = dot(horizon, vec3(0.2126, 0.7152, 0.0722));
+        vec3 hz = mix(horizon, hl * vec3(0.98, 0.98, 1.12), low * (1.0 - side) * 0.5);
+        vec3 c = mix(hz, zenith, pow(smoothstep(0.0, 0.8, y), mix(0.6, 0.5, low)));
+        float cl = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        c = max(vec3(0.0), mix(vec3(cl), c, 1.0 + 0.3 * low * (1.0 - grey)));
         // Halo: wide and low along the horizon on the sun's side, tight around the disc.
         float ds = max(dot(d, sunDir), 0.0);
-        float side = pow(max(dot(normalize(vec3(d.x, 0.0, d.z) + 1e-4), normalize(vec3(sunDir.x, 0.0, sunDir.z))), 0.0), 2.0);
-        float low = 1.0 - smoothstep(0.1, 0.75, sunDir.y);
-        c = mix(c, glow, side * low * exp(-y * 5.0) * 0.75);
+        c = mix(c, glow, side * side * low * exp(-y * 5.0) * 0.75);
         c += glow * sunVisible * (pow(ds, 14.0) * 0.12 + pow(ds, 90.0) * 0.35 + pow(ds, 900.0) * 1.1);
         // Thin high clouds, streaked by the wind.
         vec2 p = d.xz / (y + 0.16);

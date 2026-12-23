@@ -542,7 +542,7 @@ function buildSouthArea(root: THREE.Object3D, physics: PhysicsWorld): void {
   for (const t of [...a.trees, ...a.birches]) solid(physics, t.x, 1.2, t.z, 0.4, 2.4, 0.4);
 
   // Picnic table and a bench.
-  const wood = surface('wood', { color: 0xc7925e });
+  const wood = surface('boards', { color: 0xf0d8b8 });
   const pt = a.picnic;
   addStaticBox(root, physics, { x: pt.x, y: 0.74, z: pt.z, w: 1.9, h: 0.06, d: 0.8, color: 0xffffff, material: wood });
   for (const s of [-1, 1]) {
