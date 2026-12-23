@@ -59,7 +59,7 @@
 - N et U : touches libres, au même endroit sur AZERTY et QWERTY. E garde le réglage de la trieuse, des trappes et de l'aiguillage.
 - La vitesse ne dégrade pas le tri (environ 1 % d'erreurs partout). Son prix est l'achat et l'entretien.
 - Une ancienne sauvegarde charge ses machines en Mk I, en marche.
-- Le broyeur ne touche pas la prime de démontage : casser à la masse garde son intérêt.
+- Le broyeur touche la prime de démontage, mais pas l'expérience. Il coûte 8 € par jour, et les vitesses Mk II et III augmentent l'entretien de 10 et 25 % : dans le modèle, ces achats ne changent les gains que d'environ 4 %, mais doublent le temps libre du joueur.
 - Dans le modèle économique, broyeur et vitesses sont des achats de fin de partie (jours 24, 45 et 53 en moyenne). Ils n'y rapportent pas plus d'argent : 1 827 €/jour contre 1 958 € sans eux, aux jours 41 à 60 (20 parties). Ils font gagner du temps au joueur et dépensent une caisse qui dormait. Les bornes du test n'ont pas changé.
 - Le débit de la ligne du modèle passe de 16 à 22 objets par minute en Mk I, d'après la nouvelle mesure.
 
@@ -79,7 +79,7 @@
 - La résistance se compte en coups de la première masse, plus en énergie par kilo.
 - Un objet ordinaire envoyé dans la bonne benne à la masse compte comme un lancer.
 - L'interphone passe sur la touche I : T sort la masse.
-- La prime n'est versée qu'au joueur, pas à une machine.
+- L'expérience d'une casse n'est donnée qu'au joueur, pas à une machine.
 - Dans le modèle, le joueur achète la masse lourde après la tablette, et casse d'abord ce que la ligne pourra finir de trier. Le premier robot arrive encore un peu plus tôt qu'avant les objets mixtes (jour 4,9 en moyenne contre 5,3) : la borne du test reste à 4.
 
 ### Accueil des clients à l'entrée

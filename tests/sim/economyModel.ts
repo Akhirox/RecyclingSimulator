@@ -4,7 +4,7 @@ import { deposit, depositMixed, LANDFILL_ID } from '../../src/systems/containers
 import { sellBin } from '../../src/systems/market';
 import { buyUpgrade, nextPrice, isAvailable, padCount, zoneLimitKg } from '../../src/systems/shop';
 import { drawLot } from '../../src/systems/lots';
-import { compositesAllowed, compositeSplit, rewardBreak } from '../../src/systems/composites';
+import { compositesAllowed, compositeSplit, crushPremium, rewardBreak } from '../../src/systems/composites';
 import { dailyClientCount } from '../../src/systems/requests';
 import { addXp, canInstall, collectMilestones, levelInfo, comboWindowS, installSkill, rewardHandSort } from '../../src/systems/progress';
 import { acceptContract, countSale, payContracts } from '../../src/systems/contracts';
@@ -298,8 +298,10 @@ export function simulate(o: SimOptions): SimResult {
         while (lineAcc >= 1 && zone.length > 0) {
           lineAcc--;
           const id = zone.shift()!;
-          if (lineSorts(id)) for (const x of ITEMS[id].composite?.pieces ?? [id]) put(x, LINE_MODEL.errorRate);
-          else {
+          if (lineSorts(id)) {
+            if (ITEMS[id].composite) crushPremium(state, ITEMS[id]);
+            for (const x of ITEMS[id].composite?.pieces ?? [id]) put(x, LINE_MODEL.errorRate);
+          } else {
             if (ITEMS[id].composite) depositMixed(state, LANDFILL_ID, compositeSplit(ITEMS[id]));
             else deposit(state, LANDFILL_ID, ITEMS[id].material, ITEMS[id].massKg);
             lost++;

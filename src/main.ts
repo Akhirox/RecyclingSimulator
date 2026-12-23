@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ITEMS } from './data/items';
 import { Renderer } from './render/renderer';
 import { PhysicsWorld } from './physics/physicsWorld';
 import { Input } from './core/input';
@@ -19,7 +20,7 @@ import { ContainerSystem } from './entities/containers';
 import { Traffic } from './entities/traffic';
 import { Untangler } from './entities/untangle';
 import { Breakage } from './entities/breakage';
-import { rewardBreak } from './systems/composites';
+import { crushPremium, rewardBreak } from './systems/composites';
 import { OfficePc } from './entities/officePc';
 import { BinField } from './entities/bins';
 import { LayoutTool } from './player/layoutTool';
@@ -103,6 +104,7 @@ async function bootstrap(): Promise<void> {
   renderer.aoHidden.push(...debris.objects);
   const crushers = new CrusherSystem({
     scene: renderer.scene, items, conveyors, debris, isHeld: carry.isHeld, dust: (p, k) => dust.spawn(p, k), onTaken: (id) => conveyors.onTaken?.(id),
+    onCrushed: (id, at) => popups.spawn(new THREE.Vector3(at.x, at.y, at.z), `+${fr.eur0(crushPremium(state, ITEMS[id]))}`, 'good', true),
   });
   const robots = new RobotSystem(renderer.scene, physics, items, state, carry.isHeld, () => player.position,
     (h, id) => machineField.linkCollider(h, id),

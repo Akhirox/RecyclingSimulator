@@ -51,11 +51,17 @@ export function compositesAllowed(state: GameState): boolean {
   return state.day > 1 || state.finds.loads >= BREAKING.firstLoadsWithout;
 }
 
-/** The player broke one with the hammer: experience, counter and dismantling premium. Returns what was given. */
-export function rewardBreak(state: GameState, def: ItemDef, clean: boolean): { xp: number; eur: number } {
-  bumpStat(state, 'broken', 1);
+/** Dismantling premium of a composite taken apart on the site, by the hammer or by the crusher (€). */
+export function crushPremium(state: GameState, def: ItemDef): number {
   const eur = Math.round(def.massKg * BREAKING.premiumPerKg);
   state.money += eur;
   state.ledger.bonuses += eur;
+  return eur;
+}
+
+/** The player broke one with the hammer: experience, counter and dismantling premium. Returns what was given. */
+export function rewardBreak(state: GameState, def: ItemDef, clean: boolean): { xp: number; eur: number } {
+  bumpStat(state, 'broken', 1);
+  const eur = crushPremium(state, def);
   return { xp: addXp(state, XP.breakItem + (clean ? XP.cleanBreak : 0)), eur };
 }

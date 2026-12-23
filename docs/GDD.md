@@ -452,12 +452,12 @@ Achat à la boutique (onglet « Ligne de tri »). **Les pièces achetées vont d
 | Niveau | Vitesse | Prix (part du prix de la pièce) | Coût par jour | Objets par minute (mesuré) |
 |---|---|---|---|---|
 | Mk I, jaune | 0,9 m/s | compris | ×1 | 22 |
-| Mk II, bleu | ×1,5 | 60 % | ×1,3 | 33 |
-| Mk III, violet | ×2,1 | 100 % de plus | ×1,7 | 50 |
+| Mk II, bleu | ×1,5 | 60 % | ×1,1 | 33 |
+| Mk III, violet | ×2,1 | 100 % de plus | ×1,25 | 50 |
 
 Une ligne avance au rythme de sa pièce la plus lente : la boutique la nomme, et l'invite d'une pièce dit quand elle fait attendre les autres (« goulot »). Une pièce rangée garde sa vitesse.
 
-**Broyeur.** Les objets mixtes (§ 5.6) sont poussés du tapis dans sa trémie, descendent entre deux rouleaux dentés (2 à 5 s selon leur masse), puis leurs morceaux reviennent un par un sur le tapis. Il contient 3 objets ; au-delà, le tapis attend. Le joueur peut y jeter des objets à la main ; un objet ordinaire ressort intact. Ce qu'il contient compte dans les déchets du site et se sauvegarde. Rangé, il rend son contenu au sol. Pas de prime de démontage : elle reste au joueur.
+**Broyeur.** Les objets mixtes (§ 5.6) sont poussés du tapis dans sa trémie, descendent entre deux rouleaux dentés (2 à 5 s selon leur masse), puis leurs morceaux reviennent un par un sur le tapis. Il contient 3 objets ; au-delà, le tapis attend. Le joueur peut y jeter des objets à la main ; un objet ordinaire ressort intact. Ce qu'il contient compte dans les déchets du site et se sauvegarde. Rangé, il rend son contenu au sol. Il touche la prime de démontage, mais pas l'expérience : elle reste au joueur.
 
 **Mesuré en simulation** (ligne de démonstration avec broyeur, mêmes chargements vidés d'un coup, 92 à 124 objets) : 20 à 24 objets par minute en Mk I, 30 à 35 en Mk II, 46 à 54 en Mk III, pour environ 1 % au mauvais endroit à toutes les vitesses.
 

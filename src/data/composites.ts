@@ -53,7 +53,7 @@ export const BREAKING = {
   keepSpeed: 0.12,
   /** Random spin of the pieces (rad/s, full range). */
   burstSpin: 3,
-  /** Dismantling premium paid for each item broken by the player (€/kg of the item). */
+  /** Dismantling premium paid for each item broken by the player or the crusher (€/kg of the item). */
   premiumPerKg: 0.4,
   /** Loads of a new game without any, to learn the basics first. */
   firstLoadsWithout: 2,
