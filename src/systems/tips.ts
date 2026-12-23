@@ -4,7 +4,7 @@ import { totalMass } from './containers';
 import { realSecondsLeft } from './day';
 import { stockOf, stockTotal } from './machines';
 import { zoneLimitKg } from './shop';
-import { askedRequest } from './weighing';
+import { waitingClient } from './reception';
 
 /** What the world says, for the tips (GDD § 3.5). */
 export interface TipContext {
@@ -24,13 +24,16 @@ export function tipDue(state: GameState, id: TipId, c: TipContext): boolean {
     case 'broom': return c.items >= TIPS.broomItems;
     case 'heavy': return c.heldKg >= TIPS.heavyKg;
     case 'sellBin': return state.bins.some((b) => b.accepts !== 'waste' && totalMass(b.contents) >= b.capacityKg * TIPS.binShare);
-    case 'weighing': return askedRequest(state) !== null;
+    case 'gate': return waitingClient(state) !== null && state.day > 1;
+    case 'intercom': return state.upgrades.intercom > 0;
+    case 'weighing': return !!waitingClient(state)?.weighing;
     case 'reputation': return state.day >= 3;
     case 'find': return c.findNear;
     case 'composite': return c.compositeNear;
     case 'dropoff': return state.dropoffs.some((d) => d.status === 'onPad');
     case 'machine': return stockTotal(state) - stockOf(state, 'robot') > 0;
     case 'robot': return stockOf(state, 'robot') > 0;
+    case 'decor': return Object.values(state.decor.stock).some((n) => (n ?? 0) > 0);
     case 'impact': return state.impact >= TIPS.impact;
     case 'closing': return realSecondsLeft(state) <= TIPS.closingS && c.wasteKg > 0;
     case 'contracts': return state.contracts.offers.length > 0;

@@ -8,7 +8,7 @@ import { DECOR, DECOR_ITEMS, DECOR_KINDS, LANDMARK_IDS, THEMES, THEME_GROUPS, ty
 import { DOCKS, ROADS } from '../src/data/docks';
 import { WORLD } from '../src/data/world';
 import { VEHICLES, type VehicleKind } from '../src/data/economy';
-import { bayExit, padRoute, zoneRoute } from '../src/entities/routes';
+import { bridgeRoute, throughSite, bayExit, padRoute, zoneRoute } from '../src/entities/routes';
 import { planRoute } from '../src/entities/siteRoads';
 import { canPlaceBin } from '../src/systems/layout';
 import { closeReputation } from '../src/systems/reputation';
@@ -74,15 +74,16 @@ describe('decorations: buying and placing', () => {
       const L = T.kinds[kind].length;
       if (kind === 'hookTruck') WORLD.dropPads.pads.forEach((p, i) => {
         const stop = p.z + WORLD.dropPads.container.length / 2 + WORLD.dropPads.gap + L / 2;
-        add(kind, padRoute(T.queueFrontX, false, i, stop), T.queueFrontX, T.inLaneZ, -Math.PI / 2);
+        add(kind, [...bridgeRoute(T.queueFrontX, false), ...padRoute(i, stop)], T.queueFrontX, T.inLaneZ, -Math.PI / 2);
         add(kind, bayExit(p.x, WORLD.dropPads.reverseR), p.x, stop, 0);
       });
       else DOCKS.forEach((d, i) => {
         const stop = d.zone.z + d.zone.d / 2 + T.stopGap + L / 2;
-        add(kind, zoneRoute(T.queueFrontX, false, i, stop), T.queueFrontX, T.inLaneZ, -Math.PI / 2);
+        add(kind, [...bridgeRoute(T.queueFrontX, false), ...zoneRoute(i, stop)], T.queueFrontX, T.inLaneZ, -Math.PI / 2);
         add(kind, bayExit(d.zone.x, T.zoneTurnR), d.zone.x, stop, 0);
       });
     }
+    add('van', [...bridgeRoute(T.queueFrontX, false), ...throughSite()], T.queueFrontX, T.inLaneZ, -Math.PI / 2);
     const wrong: string[] = [];
     for (const c of cells) {
       const x = ROADS.x0 + (Math.floor(c / nz) + 0.5) * ROADS.cell, z = ROADS.z0 + ((c % nz) + 0.5) * ROADS.cell;

@@ -4,6 +4,7 @@ import type { PhysicsWorld } from '../physics/physicsWorld';
 import type { GameState, BinState } from '../state/gameState';
 import { WORLD } from '../data/world';
 import { MATERIAL_IDS, type MaterialId } from '../data/materials';
+import { BIN_FINISH } from '../data/decor';
 import { binLabelMaterial, binSculpt, heapMesh } from './binModels';
 import { BARRIER_GROUPS } from '../physics/groups';
 import { YardGround, landfillHole, type Hole } from './ground';
@@ -154,6 +155,26 @@ export class BinField {
     this.rebuildGround();
   }
 
+  /** Paint finish of all the bins (GDD § 8.9). */
+  setFinish(id: string): void {
+    this.finish = id;
+    for (const v of this.views) {
+      const old = v.group.getObjectByName('skip') as THREE.Mesh;
+      const { bin, kerb } = old.userData as { bin: BinState; kerb: number };
+      v.group.remove(old);
+      old.geometry.dispose();
+      v.group.add(this.skip(bin, kerb));
+    }
+  }
+  private finish = 'used';
+
+  private skip(bin: BinState, kerb: number): THREE.Mesh {
+    const m = binSculpt(bin.accepts, kerb, BIN_FINISH[this.finish]).mesh();
+    m.name = 'skip';
+    m.userData = { bin, kerb };
+    return m;
+  }
+
   private build(scene: THREE.Scene, s: BinState): BinView {
     const b = WORLD.bins;
     const R = this.physics.rapier;
@@ -177,7 +198,7 @@ export class BinField {
     part(0, H / 2, W / 2 - t / 2, L, H, t);
     // The kerb's height varies a hair between bins so that two kerbs side by side never z-fight.
     const kh = 0.06 + (hashId(s.id) % 5) * 0.003;
-    group.add(binSculpt(s.accepts, kh).mesh());
+    group.add(this.skip(s, kh));
     // Player-only walls above the rim: nobody jumps into a pit they couldn't climb out of. Items fly through.
     const bh = b.playerBarrier;
     for (const [x, z, w, d] of [[0, -W / 2, L, 0.05], [0, W / 2, L, 0.05], [-L / 2, 0, 0.05, W], [L / 2, 0, 0.05, W]]) {

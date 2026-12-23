@@ -6,6 +6,7 @@ import { WORLD } from '../data/world';
 import { fr } from '../i18n/fr';
 import { Kit, drawRecycleMark, paintedMaterial } from '../render/kit';
 import { windUniforms, type PlantSpot } from '../render/vegetation';
+import { surface } from '../render/textures';
 import type { YardLights } from './yardLights';
 
 /** Details that make the place lived in: entrance gate, fence posters, office equipment, the staff's corner. */
@@ -13,6 +14,9 @@ import type { YardLights } from './yardLights';
 type Solid = (x: number, y: number, z: number, w: number, h: number, d: number) => void;
 const STEEL = 0x8b939a, DARK = 0x3a4046, BLUE = 0x2f6f9a, AMBER = 0xf0a52e;
 const FONT = 'Bahnschrift, "Arial Narrow", system-ui, sans-serif';
+
+/** The board over the entry gate: the centre's name can be changed (GDD § 8.9). */
+export const gateSign: { draw(name: string): void } = { draw: () => undefined };
 
 export interface Dressing {
   bushes: PlantSpot[];
@@ -59,7 +63,9 @@ function entrance(kit: Kit, lights: YardLights, out: Dressing): void {
   shape.lineTo(bw / 2, 0);
   shape.lineTo(bw / 2, bh);
   shape.quadraticCurveTo(0, bh + rise * 2, -bw / 2, bh);
-  const mat = paintedMaterial(1024, 200, (ctx) => {
+  let board!: CanvasRenderingContext2D;
+  const paintBoard = (name: string) => {
+    const ctx = board;
     ctx.fillStyle = '#2f6f9a';
     ctx.fillRect(0, 0, 1024, 200);
     ctx.fillStyle = '#f0a52e';
@@ -70,8 +76,10 @@ function entrance(kit: Kit, lights: YardLights, out: Dressing): void {
     ctx.font = `800 84px ${FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(fr.site.name, 512, 116, 640);
-  });
+    ctx.fillText(name, 512, 116, 640);
+  };
+  const mat = paintedMaterial(1024, 200, (ctx) => { board = ctx; paintBoard(fr.site.name); });
+  gateSign.draw = (name) => { paintBoard(name); mat.map!.needsUpdate = true; };
   for (const f of [1, -1]) {
     const geo = new THREE.ShapeGeometry(shape, 14);
     const pos = geo.attributes.position as THREE.BufferAttribute, uv = geo.attributes.uv as THREE.BufferAttribute;
@@ -213,7 +221,11 @@ function office(kit: Kit, solid: Solid, lights: YardLights, out: Dressing): void
   lights.halo(lx, 1.92, z0 - 0.2, 0.75);
   lights.pool(lx, z0 - 1.1, 2.6);
   const wx = o.x + o.window.offsetX, wy = o.window.bottom + o.window.height + 0.28;
-  for (let i = 0; i < 8; i++) kit.box('fabric', i % 2 ? 0xf4efe2 : 0xd2573a, wx + (i - 3.5) * 0.32, wy, z0 - 0.38, 0.32, 0.04, 0.8, 0, 0.42);
+  for (let i = 0; i < 8; i++) {
+    if (i % 2) kit.box('fabric', 0xf4efe2, wx + (i - 3.5) * 0.32, wy, z0 - 0.38, 0.32, 0.04, 0.8, 0, 0.42);
+    // Its own material: the office's colors can be changed (entities/siteThemes).
+    else kit.geo(surface('fabric', { color: 0xd2573a }), 0xffffff, new THREE.BoxGeometry(0.32, 0.04, 0.8), new THREE.Matrix4().makeRotationX(0.42).setPosition(wx + (i - 3.5) * 0.32, wy, z0 - 0.38), false);
+  }
 
   // Planters in front, drinks machine and bench beside.
   for (const p of s.planters) {

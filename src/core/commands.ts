@@ -1,5 +1,6 @@
 import type { UpgradeId } from '../data/shop';
 import type { MaterialId } from '../data/materials';
+import type { GateAnswer } from '../systems/reception';
 import type { MachineKind } from '../data/machines';
 import type { SkillId } from '../data/progress';
 import type { DecorKind, LandmarkId, ThemeGroup } from '../data/decor';
@@ -44,6 +45,9 @@ export type Command =
   | { type: 'applyTheme'; playerId: number; group: ThemeGroup; option: string }
   | { type: 'nameSite'; playerId: number; name: string }
   | { type: 'buyLandmark'; playerId: number; landmark: LandmarkId }
+  | { type: 'greetClient'; playerId: number; requestId: string }
+  | { type: 'askClient'; playerId: number; requestId: string }
+  | { type: 'answerClient'; playerId: number; requestId: string; answer: GateAnswer }
   | { type: 'endDay'; playerId: number };
 
 export type CommandType = Command['type'];

@@ -120,7 +120,7 @@ export const frProgress = {
     title: 'Premiers pas',
     step: (i: number, total: number) => `${i} / ${total}`,
     steps: {
-      grab: 'Un client arrive par la route. Attendez qu\'il décharge, puis attrapez un objet · Clic gauche maintenu : attraper',
+      grab: 'Un client arrive à l\'entrée, au sud-est. Parlez-lui (E), faites-le entrer (1), puis attrapez un objet · Clic gauche maintenu : attraper',
       metal: 'Lâchez un métal dans la benne de sa couleur, à droite de la cour',
       waste: 'Jetez un déchet (bois, tissu, plastique…) dans la fosse de la décharge, à gauche',
       throw: 'Plus rapide : lancez. Réussissez un lancer d\'au moins 4 m · Clic droit maintenu : charger puis lancer',

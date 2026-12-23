@@ -127,7 +127,7 @@ const MODELS: Record<DecorKind, (b: Builder) => void> = {
     const teal = P(0x2f8f8a, 0.45, 0.45);
     s.add(lathe([[0.3, 0], [0.33, 0.02], [0.33, 0.24], [0.345, 0.26], [0.33, 0.28], [0.33, 0.48], [0.35, 0.51], [0.33, 0.53], [0.29, 0.52], [0.29, 0.44]], 22), teal);
     s.rod(P(0x4a3626, 0.95), 0.29, 0.04, [0, 0.44, 0], [0, 0, 0], 18);
-    b.plant('tree', 0, 0.42, 0, 0.36);
+    b.plant('tree', 0, 0.42, 0, 0.36, 0x6f9e3c);
     b.plant('flower', 0.15, 0.46, 0.12, 1.1);
     b.plant('flower', -0.14, 0.46, 0.14, 1);
   },
@@ -472,7 +472,7 @@ const MODELS: Record<DecorKind, (b: Builder) => void> = {
     b.part('water', 'water', [0, 0, 0], (q) => { q.rod('white', 1.15, 0.02, [0, 0.39, 0], [0, 0, 0], 34, 0); q.rod('white', 0.68, 0.01, [0, 1.15, 0], [0, 0, 0], 28, 0); q.rod('white', 0.36, 0.008, [0, 1.715, 0], [0, 0, 0], 22, 0); });
     const fall = (r0: number, y0: number, r1: number, y1: number) => {
       const g = new THREE.CylinderGeometry(r0, r1, y0 - y1, 36, 8, true), p = g.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < p.count; i++) { const t = 0.5 - p.getY(i) / (y0 - y1), k = (r0 + (r1 - r0) * Math.sqrt(t)) / Math.max(1e-6, Math.hypot(p.getX(i), p.getZ(i))); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
+      for (let i = 0; i < p.count; i++) { const t = Math.max(0, 0.5 - p.getY(i) / (y0 - y1)), k = (r0 + (r1 - r0) * Math.sqrt(t)) / Math.max(1e-6, Math.hypot(p.getX(i), p.getZ(i))); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
       return g.translate(0, (y0 + y1) / 2, 0);
     };
     b.out.pieces.push({ name: 'fall', geo: fall(0.4, 1.725, 0.5, 1.15), skin: 'fall', at: [0, 0, 0], ry: 0 }, { name: 'fall', geo: fall(0.75, 1.17, 0.9, 0.39), skin: 'fall', at: [0, 0, 0], ry: 0 }, { name: 'fall', geo: fall(0.012, 2.15, 0.16, 1.72), skin: 'fall', at: [0, 0, 0], ry: 0 });

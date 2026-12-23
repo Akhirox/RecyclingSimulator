@@ -126,3 +126,11 @@ export const ITEM_SOUND: Record<ItemId, ImpactSound> = {
 
 /** Correct deposits chain up a pentatonic scale (semitones above the base note). */
 export const COMBO_SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+
+/** The site radio's tune: chords (semitones from A3), one bar each, and the melody (one note per step, null: rest). */
+export const RADIO = {
+  stepS: 0.3,
+  heardM: 32,
+  chords: [[-4, 0, 3, 7], [-7, -4, 0, 3], [1, 5, 8, 12], [-2, 2, 5, 8]],
+  melody: [15, null, 12, 10, null, 8, 10, null, 12, null, null, 8, 5, null, 3, null, 8, 10, 12, null, 17, null, 15, 12, null, 10, null, 8, null, null, null, null] as (number | null)[],
+};

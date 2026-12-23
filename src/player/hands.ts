@@ -102,6 +102,24 @@ export class Hands {
     });
   }
 
+  private readonly paint = new THREE.Color(HANDS.armColor);
+  /** Repaints the shells (GDD § 8.9): only the vertices that wear the current paint change. */
+  setPaint(color: number): void {
+    const from = this.paint, to = new THREE.Color(color);
+    for (const a of this.arms) a.group.traverse((o) => {
+      const at = (o as THREE.Mesh).geometry?.attributes, col = at?.color as THREE.BufferAttribute | undefined;
+      if (!col || !at.surf) return;
+      for (let i = 0; i < col.count; i++) {
+        // Undersides are a darker shade of the same paint.
+        const k = col.getX(i) / from.r;
+        if (k < 0.65 || k > 1.01 || Math.abs(col.getY(i) - from.g * k) > 2e-3 || Math.abs(col.getZ(i) - from.b * k) > 2e-3) continue;
+        col.setXYZ(i, to.r * k, to.g * k, to.b * k);
+      }
+      col.needsUpdate = true;
+    });
+    this.paint.copy(to);
+  }
+
   update(pose: HandsPose, frameDt: number): void {
     const v = this.player.currentVelocity;
     this.bob += Math.hypot(v.x, v.z) * frameDt * HANDS.bobPerM * Math.PI * 2;

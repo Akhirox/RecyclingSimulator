@@ -8,8 +8,8 @@ import { EventBus, type GameEvents } from './core/events';
 import { Session } from './core/session';
 import { DevTools } from './core/devTools';
 import { WeighbridgeDisplay } from './entities/weighbridge';
-import { WEIGHING } from './data/weighing';
-import { askedRequest } from './systems/weighing';
+import { Entrance } from './entities/entrance';
+import { ReceptionDesk } from './core/receptionDesk';
 import { takeTip } from './systems/tips';
 import { FpsController } from './player/fpsController';
 import { CarrySystem } from './player/carry';
@@ -25,6 +25,12 @@ import { OfficePc } from './entities/officePc';
 import { BinField } from './entities/bins';
 import { LayoutTool } from './player/layoutTool';
 import { DropContainers } from './entities/dropContainers';
+import { DecorField } from './entities/decorField';
+import { DecorLandmarks } from './entities/decorLandmarks';
+import { SiteThemes } from './entities/siteThemes';
+import { DecorTool } from './player/decorTool';
+import { DecorDesk } from './core/decorDesk';
+import { LANDMARKS, type DecorKind, type LandmarkId } from './data/decor';
 import { Billboard } from './entities/billboard';
 import { Broom } from './player/broom';
 import { Hands } from './player/hands';
@@ -83,6 +89,9 @@ async function bootstrap(): Promise<void> {
   const containers = new ContainerSystem(renderer.scene, items, carry, state, events, binField);
   const billboard = new Billboard(renderer.scene);
   const docks = new DockMarkings(renderer.scene);
+  const decorField = new DecorField(renderer.scene, physics);
+  const landmarks = new DecorLandmarks(renderer.scene, physics);
+  renderer.aoHidden.push(...decorField.aoHidden, ...landmarks.aoHidden);
   const machineField = new MachineField(renderer.scene, physics);
   const conveyors = new ConveyorSystem(items, carry.isHeld);
   const robots = new RobotSystem(renderer.scene, physics, items, state, carry.isHeld, () => player.position,
@@ -151,6 +160,8 @@ async function bootstrap(): Promise<void> {
   const screens = new Screens(uiRoot);
 
   let progress: Progression | null = null;
+  let desk: ReceptionDesk | null = null;
+  let decorDesk: DecorDesk | null = null;
   const syncWorld = () => {
     binField.syncFromState(state);
     containers.resync();
@@ -158,6 +169,7 @@ async function bootstrap(): Promise<void> {
     docks.sync(state);
     drops.syncPads(state);
     syncMachines();
+    decorDesk?.sync();
     progress?.sync();
   };
   const session = new Session(state, {
@@ -171,20 +183,22 @@ async function bootstrap(): Promise<void> {
     syncWorld: () => syncWorld(),
     onSale: (rec) => progress?.onSale(rec),
     onBegin: () => progress?.begin(),
-    onClientServed: () => progress?.onClientServed(),
-    onWeighing: (r, auto) => {
-      if (r === 'asked') {
-        if (state.upgrades.gantry === 0) { hudBar.toast(fr.weighing.toast); sound?.weighbridge('ask'); }
-        return;
-      }
-      const text = fr.weighing.results[r.kind](fr.eur0(r.eur));
-      hudBar.toast(auto && r.kind !== 'left' ? fr.weighing.auto(text) : text);
-      if (Math.abs(r.rep) >= 1) hudBar.toast(fr.reputation.toast(r.rep));
-      if (!auto) sound?.weighbridge(r.right ? 'right' : 'wrong');
+    onClientServed: () => { progress?.onClientServed(); decorDesk?.onVisitor(); },
+    decor: {
+      buy: (kind) => commands.dispatch({ type: 'buyDecor', playerId: LOCAL_PLAYER_ID, kind }),
+      sell: (kind) => commands.dispatch({ type: 'sellDecor', playerId: LOCAL_PLAYER_ID, kind }),
+      place: (kind) => { screens.hide(); play(); decorTool.start(kind); },
+      theme: (group, option) => commands.dispatch({ type: 'applyTheme', playerId: LOCAL_PLAYER_ID, group, option }),
+      landmark: (landmark) => commands.dispatch({ type: 'buyLandmark', playerId: LOCAL_PLAYER_ID, landmark }),
+      name: (name) => commands.dispatch({ type: 'nameSite', playerId: LOCAL_PLAYER_ID, name }),
+      picture: (id) => (id in LANDMARKS ? landmarks.picture(id as LandmarkId) : decorField.picture(id as DecorKind)),
     },
+    onGate: (r, what) => desk?.onGate(r, what),
     installSkill: (skill) => commands.dispatch({ type: 'installSkill', playerId: LOCAL_PLAYER_ID, skill }),
     acceptContract: (contractId) => commands.dispatch({ type: 'acceptContract', playerId: LOCAL_PLAYER_ID, contractId }),
   });
+
+  const decorTool = new DecorTool(renderer.scene, physics, input, player, decorField, state, commands, (t) => hudBar.toast(t));
 
   const dust = new Dust(renderer.scene);
   renderer.aoHidden.push(...dust.objects);
@@ -195,8 +209,11 @@ async function bootstrap(): Promise<void> {
     dropHeld: () => commands.dispatch({ type: 'release', playerId: LOCAL_PLAYER_ID }),
     syncWorld, resume: play,
   });
-  const bridge = new WeighbridgeDisplay(renderer.scene);
-  const nearBridge = () => Math.hypot(player.position.x - WORLD.weighbridge.x, player.position.z - WORLD.road.z) < WEIGHING.reachM;
+  // Reception at the entrance (GDD § 4.6).
+  desk = new ReceptionDesk(uiRoot, {
+    state, input, commands, traffic, hudBar, zoneKg, sound: () => sound, feet: () => player.position,
+    bridge: new WeighbridgeDisplay(renderer.scene, physics), entrance: new Entrance(renderer.scene, physics),
+  });
   const debug = new DebugPanel(uiRoot, {
     toggleAo: () => { renderer.aoEnabled = !renderer.aoEnabled; },
     addMoney: () => { state.money += 1000; },
@@ -276,6 +293,12 @@ async function bootstrap(): Promise<void> {
   let fps = 60;
   const broom = new Broom(physics, renderer.scene, player, input);
   const hands = new Hands(renderer.scene, renderer.camera, player);
+  decorDesk = new DecorDesk({
+    state, commands, field: decorField, landmarks, items, player,
+    themes: new SiteThemes({ arms: (c) => hands.setPaint(c), bins: (f) => binField.setFinish(f) }),
+    toast: (t) => hudBar.toast(t), sound: () => sound, bought: () => session.bought(),
+  });
+  decorDesk.sync();
   const gripTop = new THREE.Vector3(), gripLow = new THREE.Vector3();
   /** The player drives the robot. */
   const playing = () => input.isLocked && !paused && !screens.isOpen;
@@ -353,13 +376,20 @@ async function bootstrap(): Promise<void> {
       physics.syncMeshes();
       player.applyToCamera(renderer.camera, alpha);
       // Broom (R): put away whatever is held; no grabbing or moving bins while sweeping.
-      if (isPlaying && !layout.isActive && input.wasPressed('KeyR')) {
+      if (isPlaying && !layout.isActive && !decorTool.isActive && input.wasPressed('KeyR')) {
         if (!broom.active) commands.dispatch({ type: 'release', playerId: LOCAL_PLAYER_ID });
         broom.toggle();
       }
-      if (isPlaying && !broom.active) layout.frameUpdate(state.phase === 'work' && !carry.heldItem);
+      // Reception first: while its card is open, the digits are its own.
+      traffic.viewer.copy(renderer.camera.position);
+      const deskPrompt = desk?.frameUpdate(isRunning ? frameDt : 0, isPlaying && state.phase === 'work' && !layout.isActive && !decorTool.isActive, renderer.camera) ?? null;
+      if (isPlaying && !broom.active && !decorTool.isActive) layout.frameUpdate(state.phase === 'work' && !carry.heldItem);
       else layout.cancel();
-      if (isPlaying && !layout.isActive && !broom.active) carry.frameUpdate(renderer.camera, frameDt);
+      if (isPlaying && !broom.active && !layout.isActive) {
+        if (player.seated && input.wasPressed('KeyE')) player.standUp();
+        else decorTool.frameUpdate(state.phase === 'work' && !carry.heldItem && !player.seated, !deskPrompt && !nearOffice());
+      } else decorTool.rest();
+      if (isPlaying && !layout.isActive && !decorTool.isActive && !broom.active) carry.frameUpdate(renderer.camera, frameDt);
       else carry.aimed = null; // Nothing is aimed at with the broom out: no stale target.
       broom.frameUpdate(renderer.camera, frameDt);
       if (isRunning) {
@@ -372,35 +402,26 @@ async function bootstrap(): Promise<void> {
         broom: broom.grips(gripTop, gripLow) ? { top: gripTop, low: gripLow } : null,
       }, frameDt);
 
-      const canUseOffice = isPlaying && state.phase === 'work' && !layout.isActive && nearOffice();
+      const canUseOffice = isPlaying && state.phase === 'work' && !layout.isActive && !decorTool.isActive && nearOffice();
       hudBar.setPrompt(
-        layout.isActive ? layoutPrompt()
-          : canUseOffice ? fr.office.prompt
-            : layout.aimed && !carry.aimed ? aimedPrompt() : null,
+        layout.isActive ? layoutPrompt() : decorTool.isActive || player.seated ? decorTool.prompt()
+          : canUseOffice ? fr.office.prompt : deskPrompt ? deskPrompt
+            : layout.aimed && !carry.aimed ? aimedPrompt() : carry.aimed ? null : decorTool.prompt(),
       );
       if (canUseOffice && (input.wasPressed('KeyE') || (input.wasButtonPressed(0) && !carry.heldItem))) session.openOffice();
       // Tablet (bought): the office screen from anywhere.
-      else if (isPlaying && state.phase === 'work' && !layout.isActive && state.upgrades.tablet > 0 && input.wasPressed('Tab')) session.openOffice();
-      if (isPlaying && state.phase === 'work' && !layout.isActive) {
+      else if (isPlaying && state.phase === 'work' && !layout.isActive && !decorTool.isActive && state.upgrades.tablet > 0 && input.wasPressed('Tab')) session.openOffice();
+      if (isPlaying && state.phase === 'work' && !layout.isActive && !decorTool.isActive) {
         if (input.wasPressed('KeyC')) session.openRobot();
         if (input.wasPressed('KeyH')) screens.showLogbook(state, () => { screens.hide(); play(); });
         if (input.wasPressed('F2')) dev.open();
-        if (input.wasPressed('KeyE') && !canUseOffice && !(askedRequest(state) && nearBridge()) && progress?.findInHand) commands.dispatch({ type: 'keepFind', playerId: LOCAL_PLAYER_ID });
+        if (input.wasPressed('KeyE') && !canUseOffice && progress?.findInHand) commands.dispatch({ type: 'keepFind', playerId: LOCAL_PLAYER_ID });
         if (input.wasPressed('KeyV')) {
           const r = playerPerks(state).scannerM;
           if (r <= 0) hudBar.toast(fr.sort.noScanner);
           else if (marks.scan(player.position, r)) sound?.scan();
           else hudBar.toast(fr.sort.scanWait);
         }
-      }
-      // Weighbridge (GDD § 4.6): what stands on it, and the player's answer.
-      const on = traffic.onBridge(), weighed = on ? state.requests.find((r) => r.id === on.id) : undefined;
-      const odd = weighed?.weighing;
-      bridge.update(frameDt, weighed ? weighed.nominalKg + (odd?.excessKg ?? 0) : 0, odd && weighed ? weighed.nominalKg : null);
-      const canAnswer = isPlaying && !layout.isActive && !!askedRequest(state) && nearBridge();
-      if (canAnswer && !canUseOffice) {
-        if (input.wasPressed('KeyE')) commands.dispatch({ type: 'answerWeighing', playerId: LOCAL_PLAYER_ID, bill: true });
-        else if (input.wasPressed('KeyG')) commands.dispatch({ type: 'answerWeighing', playerId: LOCAL_PLAYER_ID, bill: false });
       }
       marks.frameUpdate(isRunning ? frameDt : 0, isPlaying ? progress?.tutorialTarget() ?? null : null);
       pc.update(state, frameDt);
@@ -427,7 +448,7 @@ async function bootstrap(): Promise<void> {
       hudBar.setVisible(state.phase === 'work' && !paused && !screens.isOpen);
       hudBar.update(state, zoneKg(), wasteKg());
       hudBar.updateProgress(state, run.current, run.comboLeft);
-      hudBar.updateHelp(state, isPlaying ? frameDt : 0, nearBridge(), () => (isPlaying ? takeTip(state, {
+      hudBar.updateHelp(state, isPlaying ? frameDt : 0, () => (isPlaying ? takeTip(state, {
         heldKg: carry.heldItem?.def.massKg ?? 0, findNear: !!progress?.findInHand,
         compositeNear: !!(carry.heldItem ?? carry.aimed)?.def.composite, items: items.count, wasteKg: wasteKg(), zoneKg: zoneKg(),
       }) : null));
@@ -437,6 +458,9 @@ async function bootstrap(): Promise<void> {
       reticle.update(carry.aimed?.def ?? null, carry.heldItem?.def ?? null, isPlaying);
       renderer.setAtmosphere(state.clockMin, state.today.weather, frameDt);
       yard.update(frameDt, renderer.atmosphere);
+      decorField.update(frameDt, renderer.atmosphere, state);
+      landmarks.update(frameDt, renderer.atmosphere);
+      if (isRunning) decorDesk?.update();
       renderer.render();
 
       if (frameDt > 0) fps += (1 / frameDt - fps) * 0.05;
@@ -464,7 +488,7 @@ async function bootstrap(): Promise<void> {
 
   if (import.meta.env.DEV) {
     (window as unknown as { __game: unknown }).__game = {
-      state, physics, player, input, renderer, items, carry, broom, hands, machineField, conveyors, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, billboard, sound, dust, hudBar, robots, progress, run, marks, showcase, untangler, breakage, dev,
+      state, physics, player, input, renderer, items, carry, broom, hands, machineField, conveyors, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, billboard, sound, dust, hudBar, robots, progress, run, marks, showcase, untangler, breakage, dev, desk, decorField, landmarks, decorTool, decorDesk,
     };
   }
 }

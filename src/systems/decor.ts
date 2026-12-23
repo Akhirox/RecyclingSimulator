@@ -1,6 +1,6 @@
 import {
   DECOR, DECOR_ITEMS, DECOR_KINDS, LANDMARKS, SCENERY_SOLIDS, SITE_NAME, THEMES, THEME_GROUPS,
-  type DecorKind, type LandmarkId, type ThemeGroup, type ThemeOption, type Unlock,
+  SHOW_YARD, type DecorKind, type LandmarkId, type ThemeGroup, type ThemeOption, type Unlock,
 } from '../data/decor';
 import type { DecorPlaced, GameState } from '../state/gameState';
 // Circular with layout.ts and docks.ts, but only used inside functions.
@@ -244,4 +244,13 @@ export function giveAllDecor(state: GameState): void {
     if (area) clearDecor(state, [area]);
   }
   state.decor.ownSign = true;
+}
+
+/** Tests: the whole yard decorated, themes and works included. */
+export function buildDecorYard(state: GameState): void {
+  giveAllDecor(state);
+  for (const [kind, x, z, rot] of SHOW_YARD) {
+    if (decorStock(state, kind) <= 0) addStock(state, kind, 1);
+    placeDecor(state, kind, { x, z, rot });
+  }
 }

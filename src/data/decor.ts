@@ -142,6 +142,16 @@ export const LANDMARK_AT = {
 /** The centre's own name on the gate. */
 export const SITE_NAME = { price: 350, max: 22 };
 
+/** Where the eyes are once seated (local, m), and which way they look. */
+export const SEATS: Partial<Record<DecorKind, { x: number; y: number; z: number; yaw: number }>> = {
+  bench: { x: 0, y: 1.18, z: 0.05, yaw: Math.PI }, picnicTable: { x: 0.42, y: 1.2, z: 0.72, yaw: 0 },
+};
+export const DRINK_KINDS = ['coffee', 'vending'] as const;
+/** The dev tools' decorated yard: one of (almost) everything, where a player with taste would put it. */
+export const SHOW_YARD: [DecorKind, number, number, number][] = [];
+/** Length of a game on the arcade machine (s). */
+export const ARCADE_S = 8;
+
 export const DECOR = {
   /** Placement: finer than the machines, eighths of a turn. */
   gridStep: 0.25,
@@ -167,9 +177,9 @@ export const DECOR = {
   open: [
     { x0: -30, z0: 12.5, x1: 30, z1: 30 }, { x0: -30, z0: -30, x1: -18.5, z1: -17.5 }, { x0: 22.5, z0: -30, x1: 30, z1: -22.5 },
   ],
-  /** ...except there: the site road and its two legs, the way to the office door, the finds corner. */
+  /** ...except there: the site road and its two legs, the reception beside the weighbridge, the way to the office door, the finds corner. */
   closed: [
-    { x0: -30, z0: 12.5, x1: 30, z1: 19.1 }, { x0: 20.6, z0: 19.1, x1: 27.4, z1: 30 }, { x0: -27.4, z0: 19.1, x1: -20.2, z1: 30 },
+    { x0: -30, z0: 12.5, x1: 30, z1: 19.1 }, { x0: 18.4, z0: 19.1, x1: 28, z1: 30 }, { x0: -27.4, z0: 19.1, x1: -20.2, z1: 30 },
     { x0: 6.2, z0: 19.1, x1: 11.4, z1: 20.95 }, { x0: 6.2, z0: 20.9, x1: 9.1, z1: 25.2 },
   ],
 };
