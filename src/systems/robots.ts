@@ -34,6 +34,8 @@ export interface NavGrid {
 export function robotObstacles(state: GameState): Rect[] {
   const rects: Rect[] = [...robotNoGo(state), ...decorObstacles(state)];
   for (const b of state.bins) rects.push(binFootprint(b.x, b.z, b.rot));
+  const cart = state.factory.cart;
+  if (cart) rects.push({ x0: cart.x - 0.6, z0: cart.z - 0.6, x1: cart.x + 0.6, z1: cart.z + 0.6 });
   for (const m of state.machines) {
     // Robots duck under the middle of a straight belt: only its legs, at both ends, stand in the way.
     if (m.kind === 'belt') rects.push(...beltLegs(m));

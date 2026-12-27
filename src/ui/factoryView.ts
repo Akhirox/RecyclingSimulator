@@ -3,7 +3,8 @@ import { FACTORY, FACTORY_ITEMS, METALS, PLANTS, PLANT_IDS, STAGES, type Factory
 import { MATERIALS } from '../data/materials';
 import type { GameState } from '../state/gameState';
 import { canBuyFactory, canDeliver, factoryKg, factoryLock, isBuilt, nextFactoryPrice, owned, plantRate, productPrice, productRevenue, readyGoods, storeCapacity } from '../systems/factory';
-import { ICONS, hex } from './kit';
+import { extractorLinks } from '../systems/metalFlow';
+import { ICONS, MACHINE_ICONS, hex, info, tip } from './kit';
 
 /** HTML of the refinery (GDD § 14): the computer's tab, and the shop's. Plain strings; the buttons are bound below. */
 
@@ -15,6 +16,8 @@ export interface FactoryHandlers {
   power(plant: PlantId): void;
   takes(plant: PlantId, metal: Metal): void;
   feed(metal: Metal): void;
+  /** Share of its bin from which the drone goes for this metal. */
+  droneAt(metal: Metal, at: number): void;
   autoShip(on: boolean): void;
 }
 
@@ -38,7 +41,7 @@ export function factoryHtml(state: GameState): string {
     <div class="tile ${kg > cap * 0.95 ? 'bad' : 'accent'}"><div class="k">${t.stock}</div><div class="v">${fr.kg(kg)}</div><div class="detail">/ ${fr.kg(cap)}${kg > cap * 0.95 ? ` · ${t.full}` : ''}</div></div>
     <div class="tile good"><div class="k">${t.sold}</div><div class="v">${fr.eur0(state.ledger.factory.sales)}</div></div>
     <div class="tile"><div class="k">${t.truck}</div><div class="v small">${t.truckState[f.truck?.phase ?? 'none']}</div><div class="detail">${due > 0 ? t.waiting(fr.eur0(due)) : '&nbsp;'}</div></div>
-    <div class="tile"><div class="k">${t.drone}</div><div class="v small">${!f.drone ? t.droneState.idle : f.drone.picked ? t.droneState.back : t.droneState.go}</div><div class="detail">${f.drone ? fr.materials[f.drone.metal] : '&nbsp;'}</div></div>
+    <div class="tile"><div class="k">${t.arrival}</div><div class="v small">${t.outlets(extractorLinks(state).length)}</div><div class="detail">${f.owned.drone === 0 ? t.noDrone : `${t.drone} : ${!f.drone ? t.droneState.idle : `${f.drone.picked ? t.droneState.back : t.droneState.go} · ${fr.materials[f.drone.metal]}`}`}</div></div>
   </div>`;
   const heads = STAGES.map((s) => {
     const id = PLANT_IDS.find((p) => PLANTS[p].to === s);
@@ -52,7 +55,9 @@ export function factoryHtml(state: GameState): string {
   const cell = (s: Stage, m: Metal) => {
     const v = f.stock[s][m], user = PLANT_IDS.find((p) => PLANTS[p].from === s), made = s === 'raw' || f.owned[PLANT_IDS.find((p) => PLANTS[p].to === s)!] > 0;
     if (!made && v < 0.05) return '<div class="fx-cell off"></div>';
-    const toggle = s === 'raw' ? `<button data-ffeed="${m}" class="tg ${f.feed[m] ? 'on' : ''}">${f.feed[m] ? t.fetchOn : t.fetchOff}</button>`
+    const from = s === 'raw' && f.owned.drone > 0 && f.feed[m] ? `<div class="seg" ${tip(t.fromTip)}><small>${t.from}</small>${FACTORY.drone.thresholds.map((k) =>
+      `<button data-fdrone="${m}|${k}" class="${f.droneAt[m] === k ? 'on' : ''}">${t.fromAt(k)}</button>`).join('')}</div>` : '';
+    const toggle = s === 'raw' ? `<button data-ffeed="${m}" class="tg ${f.feed[m] ? 'on' : ''}" ${tip(t.fetchTip)}>${f.feed[m] ? t.fetchOn : t.fetchOff}</button>${from}`
       : user && f.owned[user] > 0 ? `<button data-ftakes="${user}|${m}" class="tg ${f.plants[user].takes[m] ? 'on' : ''}">${f.plants[user].takes[m] ? t.keepOn : t.keepOff}</button>` : '';
     const sell = s === 'raw' ? '' : `<small>${t.price(price2(productPrice(state, s, m)))}</small>
       <button data-fsell="${s}|${m}" class="primary ${v >= 1 ? '' : 'none'}">${t.sell(fr.eur0(productRevenue(state, s, m, v)))}</button>`;
@@ -67,38 +72,54 @@ export function factoryHtml(state: GameState): string {
   }).join('');
   const ready = readyGoods(state), all = ready.reduce((a, g) => a + productRevenue(state, g.stage, g.metal, g.kg), 0);
   return `${tiles}
-    <div class="section-title">${ICONS.factory}${t.flow}</div>
+    <div class="section-title">${ICONS.factory}${t.flow}${info(t.help)}</div>
     <div class="fx"><div></div>${heads}${rows}</div>
-    <p class="help">${t.help}</p>
-    <div class="row-card order"><div><b>${t.auto}</b><div class="detail">${t.autoText(FACTORY.autoShip.kg)}</div></div>
+    <div class="row-card order"><div><b>${t.auto}</b>${info(t.autoText(FACTORY.autoShip.kg))}</div>
       <div class="${f.autoShip ? 'pos' : 'warn'}">${f.autoShip ? t.autoOn : t.autoOff}</div>
       <div class="end"><button data-fauto="${f.autoShip ? 0 : 1}">${f.autoShip ? t.turnOff : t.turnOn}</button>
       <button class="primary" data-fall ${ready.length > 0 ? '' : 'disabled'}>${t.sellAll(fr.eur0(all))}</button></div></div>
-    <div class="section-title">${ICONS.paper}${t.orders}</div><p class="help">${t.ordersHelp}</p>
+    <div class="section-title">${ICONS.paper}${t.orders}${info(t.ordersHelp)}</div>
     <div class="rows">${orders || `<p class="help">${t.noOrders}</p>`}</div>`;
 }
 
-export function factoryShopHtml(state: GameState): string {
+/** The three ways to bring metal, side by side. */
+function waysHtml(state: GameState): string {
+  const t = fr.factory.shop, perMin = METALS.map((m) => (FACTORY.bale.kg[m] * 60) / FACTORY.bale.everyS), D = FACTORY.drone;
+  const row = (id: 'cart' | 'belt' | 'drone', icon: string, rate: string, on: boolean) =>
+    `<div class="way ${on ? 'on' : ''}">${icon}<div><b>${t.way[id]}</b><small>${t.wayNote[id]}</small></div><span>${rate}</span></div>`;
+  return `<div class="ways">${row('cart', ICONS.cart, t.wayRate.cart(FACTORY.cart.kg), owned(state, 'mill') > 0)}
+    ${row('drone', ICONS.truck, t.wayRate.drone((D.loadKg[Math.max(1, owned(state, 'drone'))] * 60) / D.tripS), owned(state, 'drone') > 0)}
+    ${row('belt', MACHINE_ICONS.extractor, t.wayRate.belt(Math.min(...perMin), Math.max(...perMin)), extractorLinks(state).length > 0)}</div>`;
+}
+
+/** `pieces`: the shop's cards of the outlet and its belts. */
+export function factoryShopHtml(state: GameState, pieces: string): string {
   const t = fr.factory.shop, f = state.factory;
-  const cards = FACTORY_ITEMS.map(({ id, prices }) => {
+  const card = ({ id, prices }: (typeof FACTORY_ITEMS)[number]) => {
     const lv = owned(state, id), price = nextFactoryPrice(state, id), lock = factoryLock(state, id), ok = canBuyFactory(state, id);
     let fact = '';
     if (id in PLANTS) {
       const now = plantRate(state, id as PlantId), step = FACTORY.speed[Math.min(lv, FACTORY.speed.length - 1)] / FACTORY.speed[Math.max(0, lv - 1)];
-      fact = `${lv === 0 || price === null ? t.rate(now) : t.nextRate(now, now * step)} · ${t.perDay(fr.eur0(PLANTS[id as PlantId].dailyCost))}`;
+      fact = lv === 0 || price === null ? t.rate(now) : t.nextRate(now, now * step);
     } else if (id === 'store') fact = t.capacity(FACTORY.storeKg[lv], FACTORY.storeKg[lv + 1] ?? null);
-    else if (id === 'drone') fact = t.load(FACTORY.drone.loadKg[lv], FACTORY.drone.loadKg[lv + 1] ?? null);
+    else if (id === 'drone') fact = lv === 0 ? t.load(FACTORY.drone.loadKg[1], null) : t.load(FACTORY.drone.loadKg[lv], FACTORY.drone.loadKg[lv + 1] ?? null);
     const action = price === null ? `<span class="badge-ok">${fr.shop.bought}</span>`
       : lock ? `<span class="detail">${'item' in lock ? fr.shop.requires(fr.factory.items[lock.item]) : t.needsLevel(lock.level)}</span>`
         : `<button class="primary" data-fbuy="${id}" ${ok ? '' : 'disabled'}>${ok ? (lv > 0 && prices.length > 1 ? t.upgrade : fr.shop.buyShort) : fr.shop.noCash}</button>`;
     const site = id in PLANTS && f.plants[id as PlantId].buildLeft > 0 ? ` · ${t.building}` : '';
+    const more = id in PLANTS ? `\n${t.perDay(fr.eur0(PLANTS[id as PlantId].dailyCost))}` : '';
     return `<div class="card ${lv > 0 ? 'owned' : ''} ${lock ? 'locked' : ''}">
-      <div class="card-top">${id === 'land' ? ICONS.zone : id === 'drone' ? ICONS.truck : id === 'solar' ? ICONS.sun : id === 'night' ? ICONS.clock : id === 'store' ? ICONS.box : ICONS.factory}<div><div class="card-name">${fr.factory.items[id]}</div>
-        ${prices.length > 1 || id === 'drone' ? `<div class="card-lvl">${t.level(id === 'drone' ? lv + 1 : lv, id === 'drone' ? prices.length + 1 : prices.length)}${site}</div>` : ''}</div></div>
-      <div class="card-text">${fr.factory.effects[id]}</div>${fact ? `<div class="chore">${fact}</div>` : ''}
+      <div class="card-top" ${tip(`${fr.factory.items[id]}|${fr.factory.effects[id]}${more}`)}>${id === 'land' ? ICONS.zone : id === 'drone' ? ICONS.truck : id === 'solar' ? ICONS.sun : id === 'night' ? ICONS.clock : id === 'store' ? ICONS.box : ICONS.factory}<div class="grow"><div class="card-name">${fr.factory.items[id]}</div>
+        ${prices.length > 1 ? `<div class="card-lvl">${t.level(lv, prices.length)}${site}</div>` : ''}</div><i class="tip-i">i</i></div>
+      <div class="card-text">${fr.factory.tags[id]}</div>${fact ? `<div class="chore">${fact}</div>` : ''}
       <div class="card-foot"><div class="cost">${price === null ? '' : fr.eur0(price)}</div>${action}</div></div>`;
-  }).join('');
-  return `<p class="help">${t.intro}<br><b>${t.howTo}</b></p><div class="cards">${cards}</div>`;
+  };
+  const drone = FACTORY_ITEMS.filter((i) => i.id === 'drone').map(card).join('');
+  const plants = `<div class="section-title">${ICONS.factory}${t.plants}${info(`${t.intro}\n${t.howTo}`)}</div>
+    <div class="cards">${FACTORY_ITEMS.filter((i) => i.id !== 'drone').map(card).join('')}</div>`;
+  const ways = `<div class="section-title">${ICONS.truck}${t.ways}${info(t.waysTip)}</div>${waysHtml(state)}<div class="cards">${pieces}${drone}</div>`;
+  // Once there is a workshop, feeding it comes first.
+  return owned(state, 'mill') > 0 ? ways + plants : plants + ways;
 }
 
 /** Binds the buttons of both. */
@@ -111,5 +132,6 @@ export function bindFactory(on: (sel: string, fn: (el: HTMLElement) => void) => 
   on('[data-fpower]', (b) => h.power(b.dataset.fpower as PlantId));
   on('[data-ftakes]', (b) => { const [p, m] = two(b.dataset.ftakes!); h.takes(p as PlantId, m as Metal); });
   on('[data-ffeed]', (b) => h.feed(b.dataset.ffeed as Metal));
+  on('[data-fdrone]', (b) => { const [m, k] = two(b.dataset.fdrone!); h.droneAt(m as Metal, Number(k)); });
   on('[data-fauto]', (b) => h.autoShip(b.dataset.fauto === '1'));
 }

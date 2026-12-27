@@ -15,6 +15,8 @@ export interface DepositResult {
   correct: boolean;
   /** A composite item thrown in whole (always wrong): what it was made of (kg). */
   mixed?: MaterialMass;
+  /** A bale put back in a bin: it was already counted, and earns nothing. */
+  bale?: true;
 }
 
 export function totalMass(m: MaterialMass): number {
@@ -42,6 +44,14 @@ export function deposit(state: GameState, containerId: string, material: Materia
     if (!correct) t.errors++;
   }
   return { containerId, material, kg, correct };
+}
+
+/** A bale of pressed metal fallen off the refinery's belts, put back in a bin: only the bin's contents change. */
+export function depositBale(state: GameState, containerId: string, material: MaterialId, kg: number): DepositResult {
+  const bin = state.bins.find((b) => b.id === containerId);
+  if (!bin) return { ...deposit(state, containerId, material, kg), bale: true };
+  bin.contents[material] += kg;
+  return { containerId, material, kg, correct: material === bin.accepts, bale: true };
 }
 
 /**

@@ -57,7 +57,7 @@ export const FACTORY_ITEMS: FactoryItemDef[] = [
   { id: 'foundry', prices: [8000, 8000, 14000], requires: 'mill', level: 9 },
   { id: 'press', prices: [7000, 7000, 12000], requires: 'foundry', level: 10 },
   { id: 'coiler', prices: [16000, 14000, 24000], requires: 'press', level: 12 },
-  { id: 'drone', prices: [2000, 5000], requires: 'mill', level: 8 },
+  { id: 'drone', prices: [2500, 4000, 6000], requires: 'mill', level: 8 },
   { id: 'solar', prices: [5500], requires: 'mill', level: 9 },
   { id: 'night', prices: [9000], requires: 'foundry', level: 11 },
 ];
@@ -73,8 +73,20 @@ export const FACTORY = {
   storeKg: [500, 2000, 5000, 12000],
   storeDailyCost: 5,
 
-  /** Freight drone: a round trip (s), when it picks up (share of the trip), its load at each level (kg). */
-  drone: { tripS: 20, pickAt: 0.45, loadKg: [45, 100, 220], minKg: { copper: 3, aluminium: 8, steel: 15 } as Record<Metal, number> },
+  /** Most of the store one metal may take before it is ground: the conveyors would fill it with steel. */
+  rawShare: 0.3,
+  /** Bin outlets: mass of a bale, and one every `everyS` seconds (at speed tier 1). */
+  bale: { kg: { steel: 25, aluminium: 12, copper: 8 } as Record<Metal, number>, everyS: 5 },
+  /** Hand cart: its load (kg), the player's pace pushing it, how close to a bin or to the intake it must be (m). */
+  cart: { kg: 100, pace: 0.8, reachM: 1.7 },
+  /**
+   * Freight drone: a round trip (s), when it picks up (share of the trip), its load at each level (kg; 0: not bought).
+   * Handy, but always slower than one bin outlet. It goes once a bin is filled to the share the player sets.
+   */
+  drone: {
+    tripS: 26, pickAt: 0.45, loadKg: [0, 14, 24, 34], minKg: { copper: 3, aluminium: 6, steel: 10 } as Record<Metal, number>,
+    thresholds: [0, 0.25, 0.5, 0.75],
+  },
 
   /**
    * Casting (foundry): over the last `windowS` seconds of a batch the metal gets hotter, from 0 to 1. Poured by hand
@@ -120,6 +132,10 @@ export const FACTORY_SITE = {
   land: { x0: 30, z0: -29, x1: 65, z1: 7 } as Area,
   /** Way through the yard's east fence, between two of its posts, and the ground kept free in front of it. */
   gate: { z0: -15, z1: -9, noBuild: { x0: 26.5, z0: -15, x1: 30, z1: -9 } as Area },
+  /** Where the conveyors hand the metal over, at the fence (center; flow toward +X), and the ground kept free around it. */
+  intake: { x: 28.2, z: -20.5, noBuild: { x0: 26.7, z0: -21.4, x1: 30, z1: -15 } as Area },
+  /** Where the hand cart waits at first. */
+  cart: { x: 27.8, z: -17.2, yaw: Math.PI / 2 },
   /** Workshops: center, footprint, height. */
   plants: {
     mill: { x: 37.5, z: -22.5, ry: 0 },

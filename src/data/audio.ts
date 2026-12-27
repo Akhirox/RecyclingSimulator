@@ -69,6 +69,9 @@ export type ImpactSound =
 
 /** How each item sounds when it hits something. */
 export const ITEM_SOUND: Record<ItemId, ImpactSound> = {
+  baleSteel: 'metalSolid',
+  baleAluminium: 'metalSheet',
+  baleCopper: 'metalSolid',
   beam: 'metalSolid',
   electricMotor: 'metalSolid',
   rim: 'metalSolid',

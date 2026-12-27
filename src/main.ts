@@ -58,9 +58,12 @@ import { Soundscape } from './audio/soundscape';
 import { RobotSystem } from './entities/robots';
 import { RobotGarage } from './entities/robotBay';
 import { Refinery } from './entities/refinery';
+import { MetalLine } from './entities/metalLine';
+import { MetalCart } from './player/metalCart';
 import { FACTORY } from './data/factory';
 import { FactoryDesk } from './core/factoryDesk';
-import { factoryKg, storeCapacity } from './systems/factory';
+import { cartKg, factoryKg, storeCapacity } from './systems/factory';
+import { extractorLinks } from './systems/metalFlow';
 import { Dust } from './render/dust';
 import { Debris } from './render/debris';
 import { Progression } from './core/progression';
@@ -117,11 +120,15 @@ async function bootstrap(): Promise<void> {
   });
   const robots = new RobotSystem(renderer.scene, physics, items, state, new RobotGarage(renderer.scene, physics), carry.isHeld,
     () => player.position, (p) => hudBarRef?.toast(fr.team.levelUp(p.name, levelOf(p))));
+  renderer.aoHidden.push(robots.aoHidden);
+  const metalLine = new MetalLine(state, items, conveyors, carry.isHeld, () => containers.markDirty());
+  const cart = new MetalCart(renderer.scene, physics, player, state, commands, input, () => robots.sync());
   /** Rebuilds the machines that changed; items where a piece now stands are lifted onto it. */
   const syncMachines = () => {
     const changed = machineField.syncFromState(state);
     conveyors.setMachines(state);
     crushers.sync(state);
+    metalLine.sync();
     robots.sync();
     for (const m of changed) conveyors.clearFootprint(m);
   };
@@ -149,11 +156,11 @@ async function bootstrap(): Promise<void> {
     }
     return kg;
   };
-  // All the waste still on the site (the day's goal): every item still in the world is unsorted.
+  // All the waste still on the site (the day's goal): every item still in the world is unsorted, but the refinery's bales.
   const wasteKg = () => {
     let kg = crusherKg(state);
     // A rare find left on the ground is not waste: it does not fail the day.
-    for (const it of items.all()) if (!it.def.find) kg += it.def.massKg;
+    for (const it of items.all()) if (!it.def.find && !it.def.bale) kg += it.def.massKg;
     return kg;
   };
 
@@ -194,6 +201,7 @@ async function bootstrap(): Promise<void> {
     drops.syncPads(state);
     syncMachines();
     refinery.sync(state);
+    cart.sync();
     decorDesk?.sync();
     progress?.sync();
   };
@@ -246,7 +254,7 @@ async function bootstrap(): Promise<void> {
     bridge: new WeighbridgeDisplay(renderer.scene, physics), entrance: new Entrance(renderer.scene, physics),
   });
   factoryDesk = new FactoryDesk({
-    state, commands, input, refinery, hudBar, popups, sound: () => sound, binsChanged: () => containers.markDirty(),
+    state, commands, input, refinery, cart, fed: () => metalLine.takeEvents(), syncWorld: () => syncWorld(), hudBar, popups, sound: () => sound, binsChanged: () => containers.markDirty(),
     bought: () => session.bought(), redraw: () => session.redraw(), onXp: (xp) => hudBar.xpGain(xp),
   });
   const debug = new DebugPanel(uiRoot, {
@@ -292,7 +300,7 @@ async function bootstrap(): Promise<void> {
   };
   const aimedPrompt = (): string => {
     const m = layout.aimedMachine;
-    if (m) return linePrompt(m, conveyors.status(m.id), conveyors.chuteFull(m.id), conveyors.traffic(m.id));
+    if (m) return linePrompt(m, conveyors.status(m.id), conveyors.chuteFull(m.id), conveyors.traffic(m.id), metalLine.outlet(m.id));
     return fr.layout.pick;
   };
 
@@ -386,6 +394,7 @@ async function bootstrap(): Promise<void> {
   }, renderer.camera);
   /** Hammer (T) and broom (R): one tool at a time, and nothing in hand. */
   const useTool = (tool: 'broom' | 'hammer' | null) => {
+    if (tool && cart.held) commands.dispatch({ type: 'dropCart', playerId: LOCAL_PLAYER_ID });
     if (tool && carry.heldItem) commands.dispatch({ type: 'release', playerId: LOCAL_PLAYER_ID });
     if (broom.active !== (tool === 'broom') && broom.active) broom.toggle();
     if (hammer.active !== (tool === 'hammer') && hammer.active) { hammer.toggle(); sound?.tool(); }
@@ -414,10 +423,12 @@ async function bootstrap(): Promise<void> {
   const loop = new GameLoop({
     fixedUpdate(dt) {
       if (!running()) return;
+      cart.fixedUpdate(dt);
       player.fixedUpdate(dt);
       carry.fixedUpdate(dt);
       broom.fixedUpdate(dt);
       conveyors.fixedUpdate(dt);
+      metalLine.fixedUpdate(dt);
       crushers.fixedUpdate(dt);
       robots.fixedUpdate(dt);
       untangler.fixedUpdate(dt);
@@ -450,7 +461,9 @@ async function bootstrap(): Promise<void> {
         if (input.wasPressed('KeyR')) useTool(broom.active ? null : 'broom');
         else if (input.wasPressed('KeyT')) useTool(hammer.active ? null : 'hammer');
       }
-      const tool = broom.active || hammer.active;
+      // A window opened, or something else in hand: the cart stays there.
+      if (cart.held && (screens.isOpen || state.phase !== 'work' || carry.heldItem || player.seated)) commands.dispatch({ type: 'dropCart', playerId: LOCAL_PLAYER_ID });
+      const tool = broom.active || hammer.active || cart.held;
       // Reception first: while its card is open, the digits are its own.
       traffic.viewer.copy(renderer.camera.position);
       const deskPrompt = desk?.frameUpdate(isRunning ? frameDt : 0, isPlaying && state.phase === 'work' && !layout.isActive && !decorTool.isActive, renderer.camera) ?? null;
@@ -467,6 +480,8 @@ async function bootstrap(): Promise<void> {
       if (isRunning) {
         machineField.frameUpdate(frameDt, (id) => {
           const floor = conveyors.floorMoving(id);
+          const out = metalLine.outlet(id) ? state.machines.find((m) => m.id === id) : undefined;
+          if (out) return { status: metalLine.status(out), moving: false, floor, busy: metalLine.busy(id), reach: metalLine.outlet(id)!.reach };
           return { status: conveyors.status(id), moving: conveyors.moving(id), floor, busy: crushers.busy(id) };
         });
       }
@@ -475,16 +490,18 @@ async function bootstrap(): Promise<void> {
       hands.update({
         held: carry.heldItem,
         broom: broom.grips(gripTop, gripLow) ? { top: gripTop, low: gripLow } : null,
-        hammer: hammer.grips(gripRight, gripLeft) ? { right: gripRight, left: gripLeft } : null,
+        hammer: hammer.grips(gripRight, gripLeft) || cart.grips(renderer.camera, gripRight, gripLeft) ? { right: gripRight, left: gripLeft } : null,
       }, frameDt);
 
       const canUseOffice = isPlaying && state.phase === 'work' && !layout.isActive && !decorTool.isActive && nearOffice();
       const robotPrompt = talkToRobots(isPlaying && !canUseOffice && !tool && !deskPrompt && !decorTool.isActive && !player.seated);
       if (isPlaying) { player.eyePosition(eye); player.lookDirection(look); }
       const factoryPrompt = factoryDesk?.frameUpdate(isPlaying && state.phase === 'work' && !layout.isActive && !decorTool.isActive && !player.seated, eye, look) ?? null;
+      const cartPrompt = cart.frameUpdate(isPlaying && state.phase === 'work' && !canUseOffice && !deskPrompt && !layout.isActive && !decorTool.isActive && !broom.active && !hammer.active && !carry.heldItem && !carry.aimed && !player.seated, eye, look);
+      cart.update(frameDt);
       hudBar.setPrompt(
         layout.isActive ? layoutPrompt() : decorTool.isActive || player.seated ? decorTool.prompt()
-          : canUseOffice ? fr.office.prompt : deskPrompt ? deskPrompt : factoryPrompt ? factoryPrompt
+          : canUseOffice ? fr.office.prompt : deskPrompt ? deskPrompt : cartPrompt ? cartPrompt : factoryPrompt ? factoryPrompt
             : robotPrompt ? robotPrompt : layout.aimed && !carry.aimed ? aimedPrompt() : carry.aimed ? null : hammer.active ? (!hammer.target && hammer.learning ? fr.hammer.prompt : null) : decorTool.prompt(),
       );
       if (canUseOffice && (input.wasPressed('KeyE') || (input.wasButtonPressed(0) && !carry.heldItem && !tool))) session.openOffice();
@@ -563,7 +580,7 @@ async function bootstrap(): Promise<void> {
         progress: fr.debug.progressStats(levelInfo(state.player.xp).level, state.player.xp, run.current),
         fixes: fr.debug.fixStats(untangler.active, input.mouse.dropped),
         line: fr.debug.lineStats(conveyors.pieceCount, conveyors.stats.carried, conveyors.stats.ejected, conveyors.stats.jams),
-        factory: fr.debug.factoryStats(factoryKg(state), storeCapacity(state), state.ledger.factory.sales, state.ledger.factory.energy),
+        factory: fr.debug.factoryStats(factoryKg(state), storeCapacity(state), state.ledger.factory.sales, state.ledger.factory.energy, extractorLinks(state).length, cartKg(state)),
       });
       input.endFrame();
     },
@@ -574,7 +591,7 @@ async function bootstrap(): Promise<void> {
 
   if (import.meta.env.DEV) {
     (window as unknown as { __game: unknown }).__game = {
-      state, physics, player, input, renderer, items, carry, broom, hammer, debris, hands, machineField, conveyors, crushers, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, billboard, sound, dust, hudBar, robots, progress, run, marks, showcase, untangler, breakage, dev, desk, loop, decorField, landmarks, decorTool, decorDesk, refinery, factoryDesk,
+      state, physics, player, input, renderer, items, carry, broom, hammer, debris, hands, machineField, conveyors, crushers, syncMachines, commands, reticle, containers, events, session, traffic, zoneKg, screens, binField, layout, drops, billboard, sound, dust, hudBar, robots, progress, run, marks, showcase, metalLine, cart, untangler, breakage, dev, desk, loop, decorField, landmarks, decorTool, decorDesk, refinery, factoryDesk,
     };
   }
 }

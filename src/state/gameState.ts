@@ -19,6 +19,7 @@ import { FACTORY_ITEMS, type FactoryItem, type Metal, type PlantId, type Product
 import { REPUTATION, type ExcuseId } from '../data/weighing';
 import type { RobotUpgradeId, TeamMode, TeamPriority } from '../data/team';
 import { adoptOldRobots } from '../systems/crewMigration';
+import { openIntake } from '../systems/metalFlow';
 
 /**
  * Pure, JSON-serializable game state. Never import three.js or Rapier here.
@@ -365,12 +366,18 @@ export interface FactoryOrder { id: string; client: number; stage: Product; meta
 
 /** The refinery (GDD § 14). */
 export interface FactoryState {
+  /** 2: the drone is bought, metal comes by conveyor or cart. */
+  rev: number;
   owned: Record<FactoryItem, number>;
   /** Metal in store, per stage (kg). */
   stock: Record<Stage, Record<Metal, number>>;
   plants: Record<PlantId, PlantState>;
-  /** Metals the drone fetches from the bins. */
+  /** Metals meant for the refinery: bin outlets and drone take them, the collection truck does not. */
   feed: Record<Metal, boolean>;
+  /** The drone goes for a metal once its bin is filled to this share. */
+  droneAt: Record<Metal, number>;
+  /** The hand cart, where it stands and what it holds (kg). */
+  cart: { x: number; z: number; yaw: number; load: Record<Metal, number> } | null;
   drone: { binId: string; metal: Metal; kg: number; left: number; picked: boolean } | null;
   loads: FactoryLoad[];
   truck: { phase: 'come' | 'load' | 'leave'; left: number } | null;
@@ -384,10 +391,12 @@ export interface FactoryState {
 const perMetal = (v: number): Record<Metal, number> => ({ copper: v, aluminium: v, steel: v });
 const newPlant = (): PlantState => ({ on: true, takes: { copper: true, aluminium: true, steel: true }, buildLeft: 0, batch: null });
 export const newFactory = (): FactoryState => ({
+  rev: 2,
   owned: Object.fromEntries(FACTORY_ITEMS.map((i) => [i.id, 0])) as Record<FactoryItem, number>,
   stock: { raw: perMetal(0), powder: perMetal(0), cast: perMetal(0), ingot: perMetal(0), coil: perMetal(0) },
   plants: { mill: newPlant(), foundry: newPlant(), press: newPlant(), coiler: newPlant() },
   feed: { copper: true, aluminium: true, steel: true },
+  droneAt: perMetal(0.25), cart: null,
   drone: null, loads: [], truck: null, autoShip: false, orders: [],
   pressure: { powder: perMetal(0), cast: perMetal(0), ingot: perMetal(0), coil: perMetal(0) },
   seq: 0,
@@ -557,5 +566,11 @@ export function deserializeState(json: string): GameState {
   delete (state as { shelter?: unknown }).shelter;
   delete (state.upgrades as Record<string, number>).shelter;
   adoptOldRobots(state);
+  // The drone came with the first workshop: whoever had it keeps it.
+  if (data.factory && (data.factory.rev ?? 1) < 2) {
+    if (state.factory.owned.mill > 0) state.factory.owned.drone++;
+    state.factory.rev = 2;
+  }
+  openIntake(state);
   return state;
 }

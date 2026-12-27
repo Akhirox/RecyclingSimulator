@@ -7,7 +7,7 @@ import type { Contract, DayMood, GameState } from '../state/gameState';
 import { canInstall, levelInfo, skillLevel, skillPoints } from '../systems/progress';
 import { canAccept } from '../systems/contracts';
 import { collectionCount } from '../systems/finds';
-import { ICONS, SKILL_ICONS, hex } from './kit';
+import { brief, ICONS, SKILL_ICONS, hex } from './kit';
 
 /** HTML of the progression views (robot window, contracts tab, day's event). Plain strings, no logic. */
 
@@ -55,7 +55,7 @@ export function challengesHtml(state: GameState): string {
         <div class="detail">${v.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} / ${m.target.toLocaleString('fr-FR')}</div></div>
       <div class="st">${ok ? `✓ ${fr.challenges.done}` : `${m.xp} XP${m.eur ? ` · ${fr.eur0(m.eur)}` : ''}`}</div></div>`;
   }).join('');
-  return `<p class="help">${fr.challenges.intro}</p><div class="rows">${rows}</div>`;
+  return `${brief(fr.challenges.intro)}<div class="rows">${rows}</div>`;
 }
 
 /** `picture`: image of a find (data URL), or null while there is none. */
@@ -69,7 +69,7 @@ export function collectionHtml(state: GameState, picture: (id: string) => string
       <span class="rar" style="color:${color}">${fr.finds.rarity[f.rarity]}</span>
       ${c > 1 ? `<span class="qty">${fr.finds.copies(c)}</span>` : ''}</div>`;
   }).join('');
-  return `<p class="help">${fr.finds.intro(n, FINDS.length, Math.round(n * FIND_RULES.feePerFind * 100))}</p><div class="finds">${cells}</div>`;
+  return `${brief(fr.finds.intro(n, FINDS.length, Math.round(n * FIND_RULES.feePerFind * 100)))}<div class="finds">${cells}</div>`;
 }
 
 export function contractText(c: Contract): string {
@@ -94,7 +94,7 @@ export function contractsHtml(state: GameState): string {
   const active = b.active.map((c) => contractRow(state, c, '')).join('');
   const offers = b.offers.map((c) => contractRow(state, c,
     `<button class="primary" data-contract="${c.id}" ${ok ? '' : 'disabled'}>${ok ? fr.contracts.accept : fr.contracts.full}</button>`)).join('');
-  return `<p class="help">${fr.contracts.intro(CONTRACTS.maxActive)}</p>
+  return `${brief(fr.contracts.intro(CONTRACTS.maxActive))}
     <div class="section-title">${ICONS.paper}${fr.contracts.active}</div><div class="rows">${active || `<p class="help">${fr.contracts.noneActive}</p>`}</div>
     <div class="section-title">${ICONS.star}${fr.contracts.offers}</div><div class="rows">${offers || (state.day < CONTRACTS.fromDay ? `<p class="help">${fr.contracts.noOffers}</p>` : '')}</div>`;
 }

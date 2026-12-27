@@ -495,32 +495,15 @@ kbd.mouse { background: linear-gradient(#ffe08a, var(--accent)); box-shadow: 0 3
 .opts .lbl { width: 62px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
 .screen .opts button.opt { padding: 5px 9px; font-size: 12.5px; }
 .screen .opts button.opt.on { background: var(--accent); color: var(--accent-ink); border-bottom-color: #a5770a; }
-.row-card.team-orders { grid-template-columns: 1fr 1.5fr; align-items: start; }
-.row-card.team-orders .detail { margin-top: 5px; }
-.robot-card .grow { flex: 1; min-width: 0; }
 .bot-name { width: 100%; padding: 2px 4px; margin-left: -4px; font: inherit; font-size: 18px; font-weight: 800; color: var(--text); background: transparent;
   border: 0; border-bottom: 1px dashed var(--line-2); }
 .bot-name:focus { outline: none; background: var(--panel-3); border-bottom-color: var(--accent); }
-.robot-card .xp { display: flex; align-items: center; gap: 8px; }
-.robot-card .xp .detail { white-space: nowrap; }
-.robot-card .bot-status { font-size: 13.5px; }
-.robot-card .bot-status .detail { display: block; }
-.robot-card .xp .mini { flex: 1; }
-.robot-card { border-top: 4px solid var(--job, transparent); }
-.robot-card .opts .lbl { width: 100%; }
-.robot-card .bot-status { min-height: 40px; }
-.robot-card .job-text { min-height: 34px; }
 .robot-card .opts.items { max-height: 150px; overflow-y: auto; padding: 6px; background: rgba(0,0,0,0.22); }
 .robot-card .opts .swatch { margin-right: 5px; }
 .screen .robot-card .danger { background: var(--bad); color: #fff; }
-.robot-card .ups-head { margin-top: 6px; min-height: 22px; }
-.robot-card .ups { display: flex; flex-direction: column; gap: 4px; }
-.screen .robot-card .up { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; padding: 5px 9px; text-align: left; font-size: 12.5px; white-space: normal; }
 .screen .robot-card .up.can { box-shadow: inset 3px 0 0 var(--accent); }
 .robot-card .up .nm { font-weight: 800; }
 .robot-card .up .pr { font-weight: 800; font-variant-numeric: tabular-nums; }
-.robot-card .up .tx { grid-column: 1 / 3; font-size: 12px; font-weight: 500; text-transform: none; letter-spacing: 0; opacity: 0.75; }
-.robot-card .up .dots { display: inline-flex; gap: 3px; margin-left: 8px; }
 .robot-card .up .dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.18); }
 .robot-card .up .dots i.on { background: var(--good); }
 
@@ -625,3 +608,73 @@ kbd.mouse { background: linear-gradient(#ffe08a, var(--accent)); box-shadow: 0 3
 .paint-chip .paint-colors i { flex: 1; }
 .paint-chip b { font-size: 14px; }
 .paint-chip small { font-size: 11.5px; color: var(--muted); }
+
+/* --- Explanations on hover --- */
+.tip-bubble { position: fixed; z-index: 50; max-width: 340px; padding: 10px 14px; background: #0b0e11; color: #d5dde4; border-left: 3px solid var(--accent);
+  box-shadow: 0 0 0 1px var(--line-2), 0 10px 28px rgba(0,0,0,0.6); font-size: 13.5px; line-height: 1.45; white-space: pre-line; pointer-events: none; }
+.tip-bubble b { display: block; margin-bottom: 3px; color: #fff; font-size: 14.5px; }
+.tip-i { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 17px; height: 17px; margin-left: 7px; border-radius: 50%;
+  border: 1.5px solid var(--line-2); color: var(--muted); font: 800 11px/1 var(--font); text-transform: none; letter-spacing: 0; cursor: help; vertical-align: 1px; }
+.tip-i:hover, .tip-i:focus-visible, [data-tip]:hover > .tip-i { border-color: var(--accent); color: var(--accent); outline: none; }
+.card-top[data-tip] { cursor: help; }
+.card .card-top .grow { flex: 1; min-width: 0; }
+.card .card-top .tip-i { align-self: flex-start; margin: 0; }
+/* A disabled button swallows the pointer: what holds it explains it. */
+[data-tip] > button:disabled { pointer-events: none; }
+
+/* --- Crew: a list and one robot --- */
+.row-card.buy-bot { grid-template-columns: 40px 1fr auto auto; gap: 14px; margin-bottom: 8px; }
+.buy-bot > .ico { width: 34px; height: 34px; color: var(--accent); }
+.buy-bot b { font-size: 17px; }
+.buy-bot .cost { font-size: 20px; font-weight: 800; text-align: right; }
+.buy-bot .cost small { display: block; font-size: 12px; color: var(--muted); font-weight: 600; }
+.row-card.team-orders { grid-template-columns: auto 1fr; gap: 8px 26px; margin-bottom: 8px; }
+.team-orders .opts { margin: 0; }
+.team-orders .opts .lbl { width: auto; margin-right: 6px; }
+.team-sum { grid-column: 1 / 3; display: flex; gap: 26px; font-size: 13.5px; color: var(--muted); }
+.team-sum b { color: var(--text); font-variant-numeric: tabular-nums; }
+.crew { display: grid; grid-template-columns: 250px 1fr; gap: 8px; align-items: start; }
+.bot-list { display: flex; flex-direction: column; gap: 4px; }
+.screen .bot-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 8px 12px; text-align: left; background: var(--panel-2); border: 0; clip-path: none;
+  border-left: 4px solid var(--job); text-transform: none; letter-spacing: 0; cursor: pointer; }
+.screen .bot-row:hover { background: var(--panel-3); }
+.screen .bot-row.on { background: var(--panel-3); box-shadow: inset 0 0 0 2px var(--accent); }
+.bot-row .nm { font-size: 16px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bot-row .lv, .bot-row small { font-size: 12px; font-weight: 600; color: var(--muted); }
+.bot-row .lv, .bot-row .jb { text-align: right; }
+.bot-row small.warn { color: var(--accent); }
+.bot-row .badge { margin-left: 6px; padding: 1px 6px; border-radius: 9px; background: var(--good); color: #0e2a0d; font-style: normal; font-size: 11px; font-weight: 800; }
+.robot-card { display: flex; flex-direction: column; gap: 9px; padding: 14px 16px; background: var(--panel-2); border-top: 4px solid var(--job, transparent); min-width: 0; }
+.bot-head { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: center; }
+.bot-head .bot-name { font-size: 21px; }
+.robot-card .xp { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.robot-card .xp .mini { flex: 1; }
+.robot-card .bot-status { font-size: 13.5px; min-height: 18px; }
+.robot-card .opts { margin: 0; }
+.robot-card .opts .lbl { display: inline-flex; align-items: center; width: 108px; }
+.card .stamp:has(.badge-n) { min-height: 22px; }
+.card:not(.decor) .stamp .none { display: none; }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 16px; padding: 9px 12px; background: rgba(0,0,0,0.2); }
+.facts > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.facts small { font-size: 12px; color: var(--muted); }
+.facts b { font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.robot-card .ups-head { display: flex; align-items: center; min-height: 22px; font-size: 14px; }
+.robot-card .ups-head .badge-ok { margin-left: 10px; }
+.robot-card .ups { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 5px; }
+.screen .robot-card .up { display: grid; grid-template-columns: 1fr auto; gap: 5px 8px; align-items: center; width: 100%; padding: 7px 10px; text-align: left; font-size: 12.5px; }
+.robot-card .up .nm { grid-column: 1 / 3; }
+.robot-card .up .dots { display: inline-flex; gap: 3px; }
+.robot-card > .acts { display: flex; gap: 6px; justify-content: flex-end; }
+@media (max-width: 900px) { .crew { grid-template-columns: 1fr; } .facts { grid-template-columns: 1fr 1fr; } }
+
+/* --- Refinery: ways to bring metal, drone threshold --- */
+.ways { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.way { display: grid; grid-template-columns: 30px 1fr; gap: 4px 10px; align-items: center; padding: 10px 14px; background: var(--panel-2); border-left: 4px solid var(--line-2); }
+.way.on { border-left-color: var(--good); }
+.way .ico { width: 28px; height: 28px; color: var(--accent); }
+.way small { display: block; font-size: 12.5px; color: var(--muted); }
+.way > span { grid-column: 2; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.fx-cell .seg { display: flex; flex-wrap: wrap; gap: 2px; }
+.fx-cell .seg small { width: 100%; }
+.screen .fx-cell .seg button { flex: 1; padding: 3px 2px; font-size: 11.5px; letter-spacing: 0; clip-path: none; }
+.screen .fx-cell .seg button.on { background: var(--accent); color: var(--accent-ink); }

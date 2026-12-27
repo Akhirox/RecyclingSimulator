@@ -64,6 +64,12 @@ export type Command =
   /** Refinery workshop: switched on or off, or (with a metal) made to take that metal or leave it. */
   | { type: 'setPlant'; playerId: number; plant: PlantId; metal?: Metal }
   | { type: 'setFeed'; playerId: number; metal: Metal }
+  /** The drone goes for this metal once its bin is filled to this share. */
+  | { type: 'setDrone'; playerId: number; metal: Metal; at: number }
+  | { type: 'takeCart'; playerId: number }
+  | { type: 'dropCart'; playerId: number }
+  | { type: 'loadCart'; playerId: number; binId: string }
+  | { type: 'emptyCart'; playerId: number }
   | { type: 'autoShip'; playerId: number; on: boolean }
   | { type: 'pour'; playerId: number }
   | { type: 'endDay'; playerId: number };

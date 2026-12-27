@@ -9,7 +9,7 @@ import { WORLD } from '../data/world';
 import { MATERIALS, MATERIAL_IDS, type MaterialId } from '../data/materials';
 import { debrisMaterial } from '../render/debrisTexture';
 import { CONTAINERS } from '../data/bins';
-import { deposit, depositMixed, canDeposit, landfillCostToday, landfillRemainingKg, totalMass, LANDFILL_ID } from '../systems/containers';
+import { depositBale, deposit, depositMixed, canDeposit, landfillCostToday, landfillRemainingKg, totalMass, LANDFILL_ID } from '../systems/containers';
 import { previewSale } from '../systems/market';
 import { compositeSplit } from '../systems/composites';
 import { isFind } from '../systems/finds';
@@ -144,7 +144,7 @@ export class ContainerSystem {
       }
       const res = item.def.composite
         ? depositMixed(this.state, zone.id, compositeSplit(item.def))
-        : deposit(this.state, zone.id, item.def.material, item.def.massKg);
+        : (item.def.bale ? depositBale : deposit)(this.state, zone.id, item.def.material, item.def.massKg);
       const view = this.bins.find((v) => v.zone.id === zone.id);
       if (view) {
         for (const m of MATERIAL_IDS) {

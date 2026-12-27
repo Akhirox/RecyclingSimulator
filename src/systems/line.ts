@@ -1,6 +1,7 @@
 import { LINE_TIERS, MACHINES, SPLIT_MODES, type MachineKind, type SplitMode } from '../data/machines';
 import type { GameState, MachineState } from '../state/gameState';
 import { feedsInto, tierOf, tierValue } from './machines';
+import { outletBelt } from './metalFlow';
 
 /** Running the sorting line (GDD § 8.5): connected pieces, stop and restart, speed tiers. Pure. */
 
@@ -13,12 +14,18 @@ export function lineOf(state: GameState, id: string): MachineState[] {
 
 /** The connected lines, each in the state's order. */
 export function lines(state: GameState): MachineState[][] {
-  const pieces = [...state.machines];
+  // The refinery's intake is nobody's to stop or speed up.
+  const pieces = state.machines.filter((m) => m.kind !== 'intake');
   const group = new Map(pieces.map((m) => [m.id, m.id]));
   const root = (id: string): string => (group.get(id) === id ? id : root(group.get(id)!));
   for (const m of pieces) for (const side of [false, true]) {
     const n = feedsInto(state, m, side);
-    if (n) group.set(root(m.id), root(n.id));
+    if (n && n.kind !== 'intake') group.set(root(m.id), root(n.id));
+  }
+  // A bin outlet goes with the belt it drops on.
+  for (const m of pieces) {
+    const b = m.kind === 'extractor' ? outletBelt(state, m) : null;
+    if (b && b.kind !== 'intake') group.set(root(m.id), root(b.id));
   }
   const out = new Map<string, MachineState[]>();
   for (const m of pieces) {

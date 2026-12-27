@@ -126,7 +126,7 @@ export function machinePorts(m: Pick<MachineState, 'kind' | 'x' | 'z' | 'rot' | 
     const p = toWorld(f, u, v), d = dirToWorld(f, du, dv);
     return { x: p.x, z: p.z, dx: d.x, dz: d.z };
   };
-  const input = m.kind === 'feeder' || m.kind === 'receiver' ? null : port(-L / 2, 0, 1, 0);
+  const input = m.kind === 'feeder' || m.kind === 'receiver' || m.kind === 'extractor' ? null : port(-L / 2, 0, 1, 0);
   // A corner turns to the right of the flow (to the left when mirrored), around a pivot at (−L/2, R).
   const R = LINE.cornerRadius;
   const turned = () => port(-L / 2 + R, R, 0, 1);
@@ -185,6 +185,7 @@ export function machineFootprints(state: GameState, exceptId?: string, withOverh
  * be above a bin, not above another machine.
  */
 export function canPlaceMachine(state: GameState, id: string, kind: MachineKind, x: number, z: number, rot: number, mirror: boolean): boolean {
+  if (kind === 'intake') return false;
   if (kind === 'receiver') {
     const onDock = openDocks(state).some((_, i) => {
       const p = receiverPose(i);
@@ -214,7 +215,11 @@ const round3 = (v: number) => Math.round(v * 1000) / 1000;
  */
 export function snapMachine(
   state: GameState, id: string, kind: MachineKind, x: number, z: number, rot: number, mirror: boolean,
-): { x: number; z: number; linked: boolean } {
+): { x: number; z: number; rot?: number; linked: boolean } {
+  if (kind === 'extractor') {
+    const at = snapToBin(state, x, z);
+    if (at) return { ...at, linked: true };
+  }
   const me = machinePorts({ kind, x, z, rot, mirror });
   let best: { dx: number; dz: number; d: number } | null = null;
   const consider = (from: Port | null, to: Port | null) => {
@@ -232,9 +237,41 @@ export function snapMachine(
     if (p.side) consider(me.input, p.side);
     if (me.side) consider(me.side, p.input);
   }
+  // A belt that runs by a bin outlet: right under where its bales drop.
+  if (!best && (kind === 'belt' || kind === 'longBelt') && me.input) {
+    const i = me.input, out = MACHINES.extractor.length / 2 + LINE.extractor.outlet;
+    for (const o of state.machines) {
+      if (o.kind !== 'extractor' || o.id === id) continue;
+      const p = toWorld(machineFrame(o), out, 0), along = (p.x - i.x) * i.dx + (p.z - i.z) * i.dz;
+      if (along < 0 || along > MACHINES[kind].length) continue;
+      const dx = p.x - i.x - along * i.dx, dz = p.z - i.z - along * i.dz, d = Math.hypot(dx, dz);
+      // Within its hood's reach already: it stays where it is.
+      const reach = LINE.extractor.outlet - (dx * (p.x - o.x) + dz * (p.z - o.z)) / out;
+      if (d > 1e-6 && reach >= LINE.extractor.reach.min + 0.1 && reach <= LINE.extractor.reach.max - 0.1) return { x, z, linked: true };
+      if (d <= LINE.snapDistance && (!best || d < (best as { d: number }).d)) best = { dx, dz, d };
+    }
+  }
   const b = best as { dx: number; dz: number; d: number } | null;
   if (!b) return { x, z, linked: false };
   return { x: round3(x + b.dx), z: round3(z + b.dz), linked: true };
+}
+
+/** Bin outlet: the side of a metal bin nearest to a point, if close enough: standing against it, turned away from it. */
+function snapToBin(state: GameState, x: number, z: number): { x: number; z: number; rot: number } | null {
+  const L = MACHINES.extractor.length, half = MACHINES.extractor.left;
+  let best: { x: number; z: number; rot: number } | null = null, near = LINE.extractor.snap;
+  for (const b of state.bins) {
+    if (b.accepts === 'waste') continue;
+    const r = binFootprint(b.x, b.z, b.rot);
+    const inX = Math.min(r.x1 - half, Math.max(r.x0 + half, x)), inZ = Math.min(r.z1 - half, Math.max(r.z0 + half, z));
+    // Rotations: local +X goes to +X, −Z, −X, +Z.
+    const spots = [{ x: r.x1 + L / 2, z: inZ, rot: 0 }, { x: inX, z: r.z0 - L / 2, rot: 1 }, { x: r.x0 - L / 2, z: inZ, rot: 2 }, { x: inX, z: r.z1 + L / 2, rot: 3 }];
+    for (const s of spots) {
+      const d = Math.hypot(s.x - x, s.z - z);
+      if (d < near) { near = d; best = { x: round3(s.x), z: round3(s.z), rot: s.rot }; }
+    }
+  }
+  return best;
 }
 
 /** The piece whose input this piece's output (or a splitter's second output, `side`) feeds exactly, if any. */
@@ -257,6 +294,8 @@ export function canBuyMachine(state: GameState, kind: MachineKind): boolean {
 
 /** Whether the player owns the machine this one needs, if any. */
 export function isUnlocked(state: GameState, kind: MachineKind): boolean {
+  if (kind === 'extractor') return state.factory.owned.mill > 0;
+  if (kind === 'intake') return false;
   const req = MACHINES[kind].requires;
   return !req || stockOf(state, req) + machineCount(state, req) > 0;
 }
@@ -324,7 +363,7 @@ export function placeMachine(state: GameState, kind: MachineKind, x: number, z: 
 /** Puts a placed piece back in the inventory. */
 export function storeMachine(state: GameState, id: string): MachineKind | null {
   const i = state.machines.findIndex((m) => m.id === id);
-  if (i < 0) return null;
+  if (i < 0 || state.machines[i].kind === 'intake') return null;
   const { kind, tier } = state.machines[i];
   state.machines.splice(i, 1);
   addStock(state, kind, 1);
@@ -475,6 +514,7 @@ export function sampleBelt(f: MachineFrame, px: number, py: number, pz: number, 
   if (px < b.x0 - mg || px > b.x1 + mg || pz < b.z0 - mg || pz > b.z1 + mg) return false;
   const { u, v } = toFlow(f, px, pz);
   const kind = f.m.kind;
+  if (kind === 'extractor') return false;
   const L = MACHINES[kind].length;
   if (u < -L / 2 || u > L / 2) return false;
 

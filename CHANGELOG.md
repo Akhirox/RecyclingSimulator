@@ -2,6 +2,25 @@
 
 ## [Non publié] — v0.1 en cours
 
+### Amener le métal à l'usine, et des écrans plus clairs
+- **Entrée de l'usine** à l'est de la cour, livrée avec le broyage : un tapis y arrive, ou on y vide le chariot.
+- **Sortie de benne** (450 €, touche 0) : elle se colle contre une benne de métal, presse le métal en balles et les pose sur le tapis qui passe devant. Sa hotte s'allonge jusqu'au tapis. Mk I : 300 kg/min d'acier, 144 d'aluminium, 96 de cuivre.
+- **Chariot à métal**, offert avec le broyage : E pour le pousser, charger 100 kg à une benne, vider à l'usine ; clic droit pour le lâcher.
+- **Drone en option** (2 500 €, trois niveaux) : il vient dès qu'une benne atteint le seuil choisi, métal par métal (0, 25, 50 ou 75 %). Il apporte 32 à 78 kg/min, toujours moins qu'une seule sortie de benne.
+- **Une ligne de tri peut finir à l'usine** : le métal trié y entre directement. Le tout-venant est rejeté sur le côté.
+- **Corrigé** : grand rectangle noir sur les bulles des robots.
+- **Écrans allégés** : quelques mots par carte, le reste dans une bulle au survol (« i »).
+- **Onglet Robots** : la liste de l'équipe à gauche, le robot choisi à droite.
+- **Onglet Usine de la boutique** : les trois façons d'amener le métal, côte à côte, avec leur débit.
+
+### Décisions (transport du métal)
+- Le drone n'est plus offert : il rendait les tapis inutiles. Une ancienne sauvegarde avec un broyage garde le sien.
+- Le métal voyage en balles, une par une, pour ne pas saturer la physique ni les tapis.
+- L'entrée de l'usine a une place fixe et ne se déplace pas. Ce qui la gênait est rangé ou déplacé.
+- Une balle ne compte pas une deuxième fois dans le recyclage, et ne rapporte pas d'expérience.
+- La nuit, les sorties de benne reliées continuent d'alimenter l'usine, sans simuler les tapis.
+- Le métal brut n'occupe pas plus de 30 % du stock par matériau, pour que l'acier ne prenne pas toute la place.
+
 ### La raffinerie : une fin de partie
 - **Terrain à vendre** à l'est de la cour (boutique, nouvel onglet « Usine »). Une fois acheté, la palissade s'ouvre sur 1 200 m², avec un quai et une voie pour les camions.
 - **Quatre ateliers** à la suite : broyage (poudre), fonderie (lingots bruts), presse (lingots pressés), laminoir (bobines). Chaque étape vaut plus cher, l'acier surtout : une bobine vaut 6 fois le métal brut. Trois niveaux par atelier.

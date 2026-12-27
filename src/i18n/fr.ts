@@ -75,6 +75,9 @@ export const fr = {
   },
   officeSign: 'BUREAU',
   items: {
+    baleSteel: 'Balle d\'acier',
+    baleAluminium: 'Balle d\'aluminium',
+    baleCopper: 'Balle de cuivre',
     beam: 'Poutrelle courte',
     crumpledSheet: 'Tôle froissée',
     drum: 'Bidon métallique vide',
@@ -359,6 +362,15 @@ export const fr = {
       heavySledge: 'Une tête plus grosse : la moitié de dégâts en plus à chaque coup, pour casser les objets mixtes plus vite.',
       hydroSledge: 'Un piston dans la tête : un coup suffit presque toujours, et l\'onde de choc fissure les objets mixtes voisins.',
     } as Record<string, string>,
+    /** What it brings, in a few words: the rest is in the bubble. */
+    tags: {
+      tablet: 'Le bureau partout : touche Tab', binSize: '+50 % de place par niveau', extraBin: 'Une benne de plus',
+      zone: '400 → 700 kg au sol', trolley: 'Objets lourds sans ralentir', ads: '+2 clients par jour et par niveau',
+      pros: '+1 client : artisans', dropoffs: '+1 client : bennes à vider', demolition: '+1 client : gros chantiers',
+      cables: '+1 client : lots riches en cuivre', intercom: 'Répondre à distance : touche I', agent: 'Tient la barrière pour vous',
+      pad: '3 bennes clients à la fois', dock2: '+3 clients, 2 déchargements à la fois', collect: 'Vend les bennes pleines, −10 %',
+      heavySledge: '+50 % de dégâts par coup', hydroSledge: 'Casse presque tout en un coup',
+    } as Record<string, string>,
     chores: {
       tablet: 'les allers-retours au bureau',
       binSize: 'vendre trop souvent',
@@ -383,10 +395,10 @@ export const fr = {
   machines: {
     title: 'Ligne de tri',
     intro: 'Des machines qui trient à votre place. Le plateau de réception se pose sur la zone de déchargement : les véhicules vident directement dessus, et il envoie tout sur un seul tapis. L\'aimant sort l\'acier, les trieuses optiques sortent le matériau choisi, chacune dans une goulotte. Posez une benne sous chaque goulotte et finissez la ligne au-dessus d\'une benne ou de la décharge.',
-    howTo: 'Les machines achetées vont dans votre inventaire (en bas de l\'écran) : touches 1 à 9 pour en sortir une et la poser. Elles se raccordent toutes seules bout à bout (flèches bleues). X range une machine dans l\'inventaire. Électricité et entretien facturés chaque soir, pour les machines posées.',
+    howTo: 'Les machines achetées vont dans votre inventaire (en bas de l\'écran) : touches 1 à 0 pour en sortir une et la poser. Elles se raccordent toutes seules bout à bout (flèches bleues). X range une machine dans l\'inventaire. Électricité et entretien facturés chaque soir, pour les machines posées.',
     owned: (n: number) => `${n} posée${n > 1 ? 's' : ''}`,
     inStock: (n: number) => `${n} en stock`,
-    perDay: (eur: string) => `${eur} / jour une fois posée`,
+    perDay: (eur: string) => `${eur} / jour`,
     buy: (eur: string) => `Acheter ${eur}`,
     sellOne: (eur: string) => `Revendre ${eur}`,
     names: {
@@ -415,6 +427,11 @@ export const fr = {
       magnet: 'Sort l\'acier de la ligne vers sa goulotte. Posez la benne Acier sous la goulotte.',
       sorter: 'Une caméra repère le matériau choisi et un jet d\'air l\'envoie dans la goulotte. E pour changer de matériau.',
       ...frLine.effects,
+    } as Record<string, string>,
+    /** What it does, in a few words: the rest is in the bubble. */
+    tags: {
+      receiver: 'Les véhicules vident dessus', feeder: 'Une bouche au sol, à remplir au balai', belt: 'Prolonge la ligne',
+      corner: 'Un quart de tour', magnet: 'Sort l\'acier', sorter: 'Sort le matériau choisi', ...frLine.tags,
     } as Record<string, string>,
     chores: {
       receiver: 'ramasser chaque déchargement à la main',
@@ -564,7 +581,7 @@ export const fr = {
     factory: 'Usine',
     fixes: 'Correctifs',
     fixStats: (pairs: number, spikes: number) => `${pairs} objets à séparer · ${spikes} sauts de souris`,
-    factoryStats: (kg: number, cap: number, sales: number, energy: number) => `${Math.round(kg)} / ${cap} kg · ventes ${Math.round(sales)} € · électricité ${Math.round(energy)} €`,
+    factoryStats: (kg: number, cap: number, sales: number, energy: number, outlets: number, cart: number) => `${Math.round(kg)} / ${cap} kg · ventes ${Math.round(sales)} € · électricité ${Math.round(energy)} € · sorties reliées ${outlets} · chariot ${Math.round(cart)} kg`,
     lineStats: (pieces: number, carried: number, ejected: number, jams: number) => `${pieces} pièces · ${carried} sur les tapis · ${ejected} éjectés · ${jams} débourrages`,
     notYet: '(étape suivante)',
   },

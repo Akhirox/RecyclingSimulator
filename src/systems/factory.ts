@@ -1,3 +1,4 @@
+import { extractorLinks, openIntake } from './metalFlow';
 import { FACTORY, FACTORY_ITEMS, FACTORY_SITE, METALS, PLANTS, PLANT_IDS, PRODUCTS, STAGES, type FactoryItem, type Metal, type PlantId, type Product, type Stage } from '../data/factory';
 import { DAY, MARKET } from '../data/economy';
 import { MATERIALS } from '../data/materials';
@@ -14,6 +15,8 @@ export type FactoryEvent =
   | { type: 'built'; plant: PlantId }
   | { type: 'picked'; metal: Metal; kg: number }
   | { type: 'dropped'; metal: Metal; kg: number }
+  /** Metal handed over at the intake, by belt or by cart. */
+  | { type: 'fed'; metal: Metal; kg: number }
   | { type: 'batch'; plant: PlantId; metal: Metal; kg: number }
   | { type: 'shipped'; eur: number; kg: number; orders: number };
 
@@ -44,7 +47,10 @@ export function buyFactory(state: GameState, id: FactoryItem): boolean {
   state.factory.owned[id]++;
   // A new workshop is built under the player's eyes, or overnight. A better one keeps working.
   if (isPlant(id) && state.factory.owned[id] === 1) state.factory.plants[id].buildLeft = state.phase === 'work' ? FACTORY.buildS : 0;
-  if (id === 'mill' && state.factory.owned.mill === 1 && state.factory.orders.length === 0) drawFactoryOrders(state);
+  if (id === 'mill' && state.factory.owned.mill === 1) {
+    openIntake(state);
+    if (state.factory.orders.length === 0) drawFactoryOrders(state);
+  }
   return true;
 }
 
@@ -82,10 +88,98 @@ export function consumer(state: GameState, stage: Stage, metal: Metal): PlantId 
 
 // ---- Drone -----------------------------------------------------------------------------------------------------------
 
-/** The drone fetches this metal: its bins are not for the collection truck, unless the store is full. */
+/** Room left for a metal waiting to be ground (kg): in the store, and in its own share of it. */
+export function rawRoom(state: GameState, metal: Metal): number {
+  const cap = storeCapacity(state);
+  return Math.max(0, Math.min(cap - factoryKg(state), cap * FACTORY.rawShare - state.factory.stock.raw[metal]));
+}
+
+/** The refinery wants this metal now, at least `kg` of it. */
+export function wanted(state: GameState, metal: string, kg: number): metal is Metal {
+  return metal !== 'waste' && state.factory.feed[metal as Metal] && consumer(state, 'raw', metal as Metal) !== null && rawRoom(state, metal as Metal) >= kg;
+}
+
+/** This metal goes to the refinery by itself: its bins are not for the collection truck, unless the store is full. */
 export function feedsFactory(state: GameState, metal: string): metal is Metal {
-  return metal !== 'waste' && state.factory.feed[metal as Metal] && consumer(state, 'raw', metal as Metal) !== null
-    && storeCapacity(state) - factoryKg(state) >= FACTORY.drone.minKg[metal as Metal];
+  return wanted(state, metal, FACTORY.drone.minKg[metal as Metal])
+    && (owned(state, 'drone') > 0 || extractorLinks(state).some((l) => state.bins.find((b) => b.id === l.binId)!.accepts === metal));
+}
+
+/** Takes good metal out of a bin (kg), impurities thrown away with their share of it. */
+function takeGood(state: GameState, bin: BinState, upTo: number): number {
+  const good = goodKg(state, bin), kg = Math.max(0, Math.min(good, upTo));
+  if (kg <= EPS) return 0;
+  for (const m of Object.keys(bin.contents) as (keyof typeof bin.contents)[]) bin.contents[m] *= 1 - kg / good;
+  return kg;
+}
+
+/** Bin outlet: presses one bale out of a bin. Null if the refinery does not want it, or there is not enough. */
+export function takeBale(state: GameState, binId: string): Metal | null {
+  const bin = state.bins.find((b) => b.id === binId);
+  if (!bin || bin.accepts === 'waste') return null;
+  const kg = FACTORY.bale.kg[bin.accepts];
+  if (!wanted(state, bin.accepts, kg) || goodKg(state, bin) < kg) return null;
+  takeGood(state, bin, kg);
+  return bin.accepts;
+}
+
+/**
+ * An item reaches the intake: its metal goes in store. False if there is no room for it. A bale was counted as recycled
+ * when it entered its bin; an item straight from the sorting line is now.
+ */
+export function feedIntake(state: GameState, metal: Metal, kg: number, bale: boolean): boolean {
+  if (storeCapacity(state) - factoryKg(state) < kg) return false;
+  state.factory.stock.raw[metal] += kg;
+  if (!bale) for (const t of [state.recycling, state.ledger.recycling]) {
+    t.totalKg += kg;
+    t.recycledKg += kg;
+  }
+  return true;
+}
+
+/** What the bin outlets bring without their belts being played (night shift, economy model). `acc`: time since each one's last bale. */
+export function haul(state: GameState, links: { id: string; binId: string; speed: number }[], dt: number, acc: Map<string, number>): void {
+  for (const l of links) {
+    const t = (acc.get(l.id) ?? 0) + dt * l.speed;
+    if (t < FACTORY.bale.everyS) { acc.set(l.id, t); continue; }
+    const m = takeBale(state, l.binId);
+    if (m) state.factory.stock.raw[m] += FACTORY.bale.kg[m];
+    acc.set(l.id, m ? t - FACTORY.bale.everyS : FACTORY.bale.everyS);
+  }
+}
+
+// ---- Hand cart -------------------------------------------------------------------------------------------------------
+
+export const cartKg = (state: GameState): number => (state.factory.cart ? total(state.factory.cart.load) : 0);
+
+/** What the cart could take from a bin now (kg). */
+export function cartCanLoad(state: GameState, binId: string): number {
+  const bin = state.bins.find((b) => b.id === binId);
+  if (!state.factory.cart || !bin || bin.accepts === 'waste') return 0;
+  const kg = Math.min(goodKg(state, bin), FACTORY.cart.kg - cartKg(state));
+  return kg >= 1 ? kg : 0;
+}
+
+export function loadCart(state: GameState, binId: string): number {
+  const most = cartCanLoad(state, binId), bin = state.bins.find((b) => b.id === binId);
+  if (most <= 0 || !bin) return 0;
+  const kg = takeGood(state, bin, most);
+  state.factory.cart!.load[bin.accepts as Metal] += kg;
+  return kg;
+}
+
+/** Empties the cart into the intake, as far as there is room. */
+export function emptyCart(state: GameState): { metal: Metal; kg: number }[] {
+  const c = state.factory.cart, out: { metal: Metal; kg: number }[] = [];
+  if (!c) return out;
+  for (const m of METALS) {
+    const kg = Math.min(c.load[m], storeCapacity(state) - factoryKg(state));
+    if (kg <= EPS) continue;
+    c.load[m] -= kg;
+    state.factory.stock.raw[m] += kg;
+    out.push({ metal: m, kg });
+  }
+  return out;
 }
 
 /** Good metal a bin would give (kg): impurities spoil some of it, as they do for a sale. */
@@ -96,11 +190,14 @@ function goodKg(state: GameState, bin: BinState): number {
 
 function sendDrone(state: GameState): void {
   const f = state.factory;
+  if (f.owned.drone === 0) return;
   // The fullest bin first, so that none overflows.
   let best: BinState | null = null, fill = 0;
   for (const b of state.bins) {
-    if (!feedsFactory(state, b.accepts) || goodKg(state, b) < FACTORY.drone.minKg[b.accepts as Metal]) continue;
+    const min = FACTORY.drone.minKg[b.accepts as Metal];
+    if (!wanted(state, b.accepts, min) || goodKg(state, b) < min) continue;
     const k = b.contents[b.accepts] / b.capacityKg;
+    if (k < f.droneAt[b.accepts]) continue;
     if (k > fill) { fill = k; best = b; }
   }
   if (best) f.drone = { binId: best.id, metal: best.accepts as Metal, kg: 0, left: FACTORY.drone.tripS, picked: false };
@@ -110,14 +207,8 @@ function sendDrone(state: GameState): void {
 function pick(state: GameState): number {
   const d = state.factory.drone!, bin = state.bins.find((b) => b.id === d.binId);
   d.picked = true;
-  if (!bin || state.factory.owned.drone + 1 > FACTORY.drone.loadKg.length) return 0;
-  const good = goodKg(state, bin);
-  if (good <= EPS) return 0;
-  const room = storeCapacity(state) - factoryKg(state);
-  const kg = Math.max(0, Math.min(good, room, FACTORY.drone.loadKg[state.factory.owned.drone])), k = kg / good;
-  for (const m of Object.keys(bin.contents) as (keyof typeof bin.contents)[]) bin.contents[m] *= 1 - k;
-  d.kg = kg;
-  return kg;
+  if (!bin) return 0;
+  return (d.kg = takeGood(state, bin, Math.min(rawRoom(state, d.metal), FACTORY.drone.loadKg[state.factory.owned.drone])));
 }
 
 function dropLoad(state: GameState): FactoryEvent | null {
@@ -347,7 +438,8 @@ export function factoryMorning(state: GameState): Partial<Record<Product, number
     // Nobody ships at night.
     const auto = f.autoShip;
     f.autoShip = false;
-    for (let t = 0; t < FACTORY.nightS; t += 0.5) for (const e of tickFactory(state, 0.5)) if (e.type === 'batch') made[PLANTS[e.plant].to] = (made[PLANTS[e.plant].to] ?? 0) + e.kg;
+    const links = extractorLinks(state), acc = new Map<string, number>();
+    for (let t = 0; t < FACTORY.nightS; t += 0.5, haul(state, links, 0.5, acc)) for (const e of tickFactory(state, 0.5)) if (e.type === 'batch') made[PLANTS[e.plant].to] = (made[PLANTS[e.plant].to] ?? 0) + e.kg;
     f.autoShip = auto;
   }
   drawFactoryOrders(state);
@@ -355,4 +447,6 @@ export function factoryMorning(state: GameState): Partial<Record<Product, number
 }
 
 /** The refinery's part of the yard kept free, once the land is bought. */
-export const factoryNoBuild = (state: GameState) => (owned(state, 'land') > 0 ? [FACTORY_SITE.gate.noBuild] : []);
+export const factoryNoBuild = (state: GameState) => [
+  ...(owned(state, 'land') > 0 ? [FACTORY_SITE.gate.noBuild] : []), ...(owned(state, 'mill') > 0 ? [FACTORY_SITE.intake.noBuild] : []),
+];

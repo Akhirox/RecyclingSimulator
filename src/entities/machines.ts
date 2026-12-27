@@ -7,6 +7,7 @@ import type { PieceStatus } from './conveyors';
 import { MACHINES, LINE, LINE_TIERS, type MachineKind } from '../data/machines';
 import { BARRIER_GROUPS } from '../physics/groups';
 import { MATERIALS } from '../data/materials';
+import { FACTORY } from '../data/factory';
 import { contrastText, signMaterial } from '../render/materials';
 import { Sculpt, tint, type Ink } from '../render/sculpt';
 import { extrude, lathe, tube, type V3 } from '../render/geometry';
@@ -47,6 +48,11 @@ interface Live {
   lamp: THREE.MeshStandardMaterial;
   /** Crusher: its toothed rollers (turning around u) and which way each turns. */
   rolls: { mesh: THREE.Object3D; dir: number }[];
+  /** Bin outlet: its press, and the claw over the bin. */
+  press: THREE.Object3D | null;
+  claw: THREE.Object3D | null;
+  /** Its hood, sliding to the belt. */
+  hood: THREE.Object3D | null;
 }
 
 /** What a piece is doing, for its looks. */
@@ -56,6 +62,8 @@ export interface PieceLook {
   moving: boolean;
   floor: boolean;
   busy: boolean;
+  /** Bin outlet: how far its hood goes. */
+  reach?: number;
 }
 
 /** Beacon colors: running, stopped by the player, waiting, jammed. */
@@ -147,7 +155,7 @@ export class MachineField {
       belt: new THREE.MeshStandardMaterial({ map: own(this.beltTex[tier - 1]), roughness: 0.9, metalness: 0 }),
       slat: kind === 'receiver' ? new THREE.MeshStandardMaterial({ map: own(this.slatTex), roughness: 0.55, metalness: 0.5 }) : null,
       lamp: new THREE.MeshStandardMaterial({ color: LAMP.run, emissive: LAMP.run, emissiveIntensity: 1.2 }),
-      rolls: [],
+      rolls: [], press: null, claw: null, hood: null,
     };
   }
 
@@ -205,6 +213,13 @@ export class MachineField {
       }
       // Jammed: it flashes. Stopped: a steady red.
       lamp.emissiveIntensity = l.status === 'jam' ? (this.time % 0.5 < 0.25 ? 2.2 : 0.1) : 1.2;
+      if (b.live.hood && l.reach) b.live.hood.scale.x = (l.reach + 0.05) / (LINE.extractor.outlet + 0.05);
+      if (b.live.press && b.live.claw && l.busy) {
+        // One bale: the claw digs and lifts, then the press comes down.
+        const t = ((this.time * k) / FACTORY.bale.everyS) % 1, dig = Math.sin(Math.min(1, t / 0.55) * Math.PI);
+        b.live.claw.position.y = -0.55 * dig;
+        b.live.press.position.y = -0.42 * Math.sin(Math.max(0, (t - 0.55) / 0.45) * Math.PI);
+      }
       if (b.live.rolls.length === 0) continue;
       const turning = l.status !== 'stop';
       for (const r of b.live.rolls) if (turning) r.mesh.rotation.x += r.dir * dt * (l.busy ? 5 : 1.6) * k;
@@ -282,7 +297,78 @@ export class MachineField {
       case 'crusher':
         this.crusher(ctx, L);
         break;
+      case 'extractor':
+        this.extractor(ctx, L);
+        break;
+      case 'intake':
+        this.intake(ctx, L);
+        break;
     }
+  }
+
+  /** Bin outlet: a claw over the bin's rim, a press in a cabinet with an open window, a hood that drops the bales on the belt. */
+  private extractor(c: PartContext, L: number): void {
+    const teal = 0x2f7f86, dark = 0x2b2f35, h = L / 2, paint = c.paint(teal), top = 2.25;
+    c.box(0, 0.09, 0, L, 0.18, 1.5, dark, { surface: 'paint' });
+    // Cabinet: solid below, four posts and a roof around the press above.
+    c.box(0, 0.75, 0, L - 0.1, 1.16, 1.3, teal, { surface: 'paint' });
+    for (const u of [-1, 1]) for (const v of [-1, 1]) c.box(u * (h - 0.11), 1.78, v * 0.59, 0.12, 0.95, 0.12, teal, { collider: false, surface: 'paint' });
+    c.box(0, 1.78, 0, L - 0.12, 0.95, 1.28, 0, { visual: false });
+    c.box(0, top + 0.05, 0, L, 0.12, 1.42, teal, { collider: false, surface: 'paint' });
+    c.box(0, 1.35, 0, L - 0.16, 0.05, 1.1, dark, { collider: false });
+    for (const v of [-1, 1]) for (let i = 0; i < 6; i++) c.box(-h + 0.12 + i * 0.235, 0.3, v * 0.66, 0.12, 0.16, 0.012, i % 2 ? BLACK : YELLOW, { collider: false });
+    // Two columns on the roof carry the press' cylinder.
+    c.s.rod(CHROME, 0.09, 0.5, c.at(0.12, top + 0.28, 0), [0, 0, 0], 14);
+    c.s.rod(paint, 0.15, 0.3, c.at(0.12, top + 0.42, 0), [0, 0, 0], 16);
+    c.s.rod('iron', 0.17, 0.05, c.at(0.12, top + 0.58, 0), [0, 0, 0], 16);
+    const press = new Sculpt();
+    press.rod(CHROME, 0.06, 0.7, [0.12, 2.12, 0], [0, 0, 0], 12);
+    press.box('steelDark', 0.72, 0.12, 0.72, [0.12, 1.86, 0]);
+    c.live.press = press.mesh();
+    c.group.add(c.live.press);
+    // Boom and claw over the bin.
+    for (const v of [-1, 1]) c.s.bar(c.paint(YELLOW), c.at(-h + 0.2, top + 0.06, v * 0.3), c.at(-h - 0.75, top + 0.26, v * 0.1), 0.045, 8);
+    c.s.rod('iron', 0.09, 0.34, c.at(-h - 0.75, top + 0.26, 0), [90, 0, 0], 12);
+    const claw = new Sculpt(), cu = -h - 0.75;
+    claw.rod('iron', 0.016, 0.9, [cu, top - 0.16, 0], [0, 0, 0], 6);
+    claw.rod(tint('white', YELLOW), 0.12, 0.14, [cu, top - 0.62, 0], [0, 0, 0], 12);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + 0.785, x = Math.cos(a), z = Math.sin(a);
+      claw.bar('steelDark', [cu + x * 0.08, top - 0.66, z * 0.08], [cu + x * 0.26, top - 0.8, z * 0.26], 0.03, 6);
+      claw.bar('steelDark', [cu + x * 0.26, top - 0.8, z * 0.26], [cu + x * 0.06, top - 1.02, z * 0.06], 0.026, 6);
+    }
+    c.live.claw = claw.mesh();
+    c.group.add(c.live.claw);
+    // Outlet hood over the belt.
+    const hood = new Sculpt();
+    for (const v of [-1, 1]) hood.box(paint, 0.95, 0.42, 0.04, [0.42, 1.94, v * 0.42]);
+    hood.box(paint, 0.97, 0.05, 0.9, [0.42, 2.17, 0]);
+    for (let i = 0; i < 5; i++) hood.box(tint('white', 0x2c3036), 0.012, 0.4, 0.13, [0.91, 1.93, -0.32 + i * 0.16]);
+    c.live.hood = hood.mesh();
+    c.live.hood.position.x = h;
+    c.group.add(c.live.hood);
+    c.sign(0, 0.98, 0.665, 1.0, 0.3, fr.line.extractorSign, 0x23282d, 1);
+    c.sign(0, 0.98, -0.665, 1.0, 0.3, fr.line.extractorSign, 0x23282d, -1);
+    c.sign(0, 0.62, 0.665, 0.42, 0.15, fr.line.tier(c.tier), c.tier === 1 ? 0x23282d : new THREE.Color(c.accent).multiplyScalar(0.45).getHex(), 1);
+    c.led(0.4, 0.62, 0.665, 0.05, 0.03, 0.012, 0x5fe36a);
+    this.control(c, -h + 0.3, -0.72);
+  }
+
+  /** Refinery intake: a belt into a hood at the fence; what is not metal is pushed off to its right. */
+  private intake(c: PartContext, L: number): void {
+    const w = LINE.beltWidth, half = w / 2, teal = 0x2f7f86, u0 = 0.72, u1 = L / 2, um = (u0 + u1) / 2;
+    this.straight(c, L, true, false);
+    c.box(0, H + LINE.lipHeight / 2, half + 0.02, L, LINE.lipHeight, 0.04, C.rail, { friction: 0.1 });
+    this.rail(c, (-L / 2 + 0.5) / 2, half + 0.05, L / 2 + 0.5);
+    // Hood: posts, roof, rubber curtain, open on its right for what is thrown out.
+    for (const u of [u0, u1 - 0.05]) for (const v of [-1, 1]) c.box(u, 1.35, v * 0.84, 0.1, 2.7, 0.1, teal, { surface: 'paint' });
+    c.box(um, H + 0.75, -0.84, u1 - u0, 1.4, 0.05, teal, { collider: false, surface: 'paint' });
+    c.box(um, 2.72, 0, u1 - u0 + 0.1, 0.12, 1.84, teal, { collider: false, surface: 'paint' });
+    c.box(u1 - 0.02, H + 0.75, 0, 0.05, 1.5, 1.7, 0x1c2024, { surface: 'paint' });
+    for (let i = 0; i < 7; i++) c.box(u0, 2.24, -0.6 + i * 0.2, 0.014, 0.8, 0.17, 0x2c3036, { collider: false });
+    c.box(u0 - 0.02, 3.0, 0, 0.1, 0.52, 2.2, 0x23282d, { collider: false, surface: 'paint' });
+    c.boardAcross(u0 - 0.08, 3.0, 2.1, 0.44, fr.line.intakeSign, teal);
+    for (const v of [-1, 1]) for (let i = 0; i < 5; i++) c.box(u0 - 0.055, 0.5 + i * 0.22, v * 0.84, 0.012, 0.13, 0.11, i % 2 ? BLACK : YELLOW, { collider: false });
   }
 
   /** A straight belt at the line's height: frame, frictionless slab, moving surface, rails, legs, end rollers. */
@@ -972,6 +1058,14 @@ class PartContext {
   }
 
   /** A sign facing outward on the side `v` (±1) of a housing. */
+  /** A sign across the flow, read by what comes in. */
+  boardAcross(u: number, y: number, w: number, h: number, text: string, bg: number): void {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), signMaterial(text, bg));
+    mesh.position.set(u, y, 0);
+    mesh.rotation.y = -Math.PI / 2;
+    this.group.add(mesh);
+  }
+
   sign(u: number, y: number, v: number, w: number, h: number, text: string, bg: number, facing: number): void {
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), signMaterial(text, bg));
     mesh.position.set(u, y, v * this.side + 0.005 * facing * this.side);

@@ -129,7 +129,7 @@ export const SCENERY = {
     { kind: 'trellis', side: 'n', t: -4.5, color: FLOWERS.white },
     { kind: 'extinguisher', side: 'w', t: -14.2 }, { kind: 'trellis', side: 'w', t: -7.5, color: FLOWERS.violet }, { kind: 'tools', side: 'w', t: -1.5 },
     { kind: 'trellis', side: 'w', t: 1.5, color: FLOWERS.yellow }, { kind: 'notice', side: 'w', t: 4.5 }, { kind: 'trellis', side: 'w', t: 10.5, color: FLOWERS.pink },
-    { kind: 'cabinet', side: 'e', t: -19.8 }, { kind: 'trellis', side: 'e', t: -16.5, color: FLOWERS.red }, { kind: 'extinguisher', side: 'e', t: -8.4 },
+    { kind: 'cabinet', side: 'e', t: -22.4 }, { kind: 'trellis', side: 'e', t: -16.5, color: FLOWERS.red }, { kind: 'extinguisher', side: 'e', t: -8.4 },
     { kind: 'trellis', side: 'e', t: -4.5, color: FLOWERS.white }, { kind: 'hose', side: 'e', t: -1.6 }, { kind: 'trellis', side: 'e', t: 4.5, color: FLOWERS.violet },
     { kind: 'notice', side: 'e', t: 7.5 }, { kind: 'trellis', side: 'e', t: 10.5, color: FLOWERS.pink },
     { kind: 'trellis', side: 's', t: -15.9, color: FLOWERS.white }, { kind: 'hose', side: 's', t: -7.4 }, { kind: 'trellis', side: 's', t: -4.35, color: FLOWERS.red },

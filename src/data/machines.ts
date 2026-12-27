@@ -9,7 +9,7 @@ import type { MaterialId } from './materials';
  * systems/machines.ts), not by friction: the belt surfaces themselves are frictionless.
  */
 
-export type MachineKind = 'receiver' | 'feeder' | 'belt' | 'longBelt' | 'corner' | 'splitter' | 'magnet' | 'sorter' | 'crusher';
+export type MachineKind = 'receiver' | 'feeder' | 'belt' | 'longBelt' | 'corner' | 'splitter' | 'magnet' | 'sorter' | 'crusher' | 'extractor' | 'intake';
 
 export interface MachineDef {
   kind: MachineKind;
@@ -47,12 +47,19 @@ export const MACHINES: Record<MachineKind, MachineDef> = {
   sorter: { kind: 'sorter', price: 1200, dailyCost: 8, length: 3, left: 1.35, right: 1.8, mirrorable: true },
   // Crusher: a belt running past a hopper on its right; the pieces come back onto the belt further on. See LINE.crusher.
   crusher: { kind: 'crusher', price: 2400, dailyCost: 8, length: 4.5, left: 0.8, right: 2.6, mirrorable: true, requires: 'sorter' },
+  // Refinery (GDD § 14). Bin outlet: stands against a metal bin, presses its metal into bales and drops them on a belt
+  // (LINE.extractor). Its length puts the belt beside a bin back on the placement grid.
+  extractor: { kind: 'extractor', price: 450, dailyCost: 4, length: 1.4, left: 0.8, right: 0.8, mirrorable: false },
+  // The refinery's intake at the yard's fence: comes with the grinding workshop, never moved nor sold.
+  intake: { kind: 'intake', price: 0, dailyCost: 0, length: 3, left: 0.8, right: 0.8, mirrorable: false },
 };
 
 /** The sorting line's pieces, in the shop's order. */
 export const LINE_ORDER: MachineKind[] = ['receiver', 'feeder', 'belt', 'longBelt', 'corner', 'splitter', 'magnet', 'sorter', 'crusher'];
 /** Inventory order: hotbar slot i holds MACHINE_ORDER[i]. */
-export const MACHINE_ORDER: MachineKind[] = [...LINE_ORDER];
+export const MACHINE_ORDER: MachineKind[] = [...LINE_ORDER, 'extractor'];
+/** What carries metal to the refinery (shop, refinery tab). */
+export const FEED_ORDER: MachineKind[] = ['extractor', 'belt', 'longBelt', 'corner'];
 
 /** A line piece's speed tier (Mk I, II, III): what it changes. */
 export interface LineTier {
@@ -273,6 +280,13 @@ export const LINE = {
     perKgS: 0.08,
     throughS: 0.6,
   },
+  /**
+   * Bin outlet: where a bale drops (past its end, over the belt; its hood slides in or out to the belt that is there), how high it falls from and lands, how close to a bin
+   * it is pulled against it while placing, and how far around the drop the belt must be free (m).
+   */
+  extractor: { outlet: 0.9, reach: { min: 0.7, max: 2.3 }, dropY: 0.75, landY: 0.24, snap: 1.6, clearM: 0.85 },
+  /** Refinery intake: an item this close to its end goes in (m). */
+  intakeEnd: 0.4,
   /** Magnetic snap when placing: a piece's input is pulled onto another's output closer than this (m). */
   snapDistance: 1.2,
   /** Share of the price paid back when a machine in the inventory is sold. */

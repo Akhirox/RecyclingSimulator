@@ -48,6 +48,8 @@ export const MACHINE_ICONS: Record<MachineKind, string> = {
   longBelt: svg('<rect x="1" y="9" width="22" height="6" rx="3"/><path d="M5 12h14M16 10l3 2-3 2M9 10l3 2-3 2"/>'),
   splitter: svg('<path d="M3 12h6l9-7M9 12l9 7"/><path d="M14 4h5v5M14 20h5v-5"/>'),
   crusher: svg('<path d="M3 4h18l-4 7H7z"/><circle cx="8" cy="15" r="3"/><circle cx="16" cy="15" r="3"/><path d="M10 21h4"/>'),
+  extractor: svg('<path d="M3 12h8v9H3z"/><path d="M7 12V5h7v4"/><path d="M11 9h6l-3 3.5z"/><path d="M14 17h7M18 14l3 3-3 3"/>'),
+  intake: svg('<path d="M14 21V8l7-4v17z"/><path d="M2 15h9M8 12l3 3-3 3"/>'),
   corner: svg('<path d="M4 20V12a8 8 0 0 1 8-8h8"/><path d="M8 20v-8a4 4 0 0 1 4-4h8"/><path d="M17 3l3 3-3 3"/>'),
   magnet: svg('<path d="M6 3v9a6 6 0 0 0 12 0V3"/><path d="M6 7h3M15 7h3"/><path d="M10 3v9a2 2 0 0 0 4 0V3"/>'),
   sorter: svg('<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
@@ -68,7 +70,19 @@ export const SKILL_ICONS: Record<SkillId, string> = {
 
 /** Escapes text going into HTML. */
 export function esc(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/** Attribute: what the bubble says when the pointer is on this ("Title|text", or just the text). See ui/tooltip.ts. */
+export const tip = (text: string): string => `data-tip="${esc(text)}"`;
+
+/** A small "i" that explains what it follows. */
+export const info = (text: string): string => `<span class="tip-i" tabindex="0" ${tip(text)}>i</span>`;
+
+/** Help kept short: its first sentence, the rest in a bubble. */
+export function brief(text: string, more = ''): string {
+  const cut = text.search(/[.!?] /), rest = [cut < 0 ? '' : text.slice(cut + 2), more].filter(Boolean).join('\n');
+  return `<p class="help">${cut < 0 ? text : text.slice(0, cut + 1)}${rest ? info(rest) : ''}</p>`;
 }
 
 /** A key cap. Mouse buttons and the wheel get a mouse glyph. */

@@ -45,16 +45,18 @@ describe('refinery', () => {
   });
 
   it('takes metal from the bins to coils without losing or making any', () => {
-    const s = site('mill', 'store', 'foundry', 'press', 'coiler');
+    const s = site('mill', 'store', 'foundry', 'press', 'coiler', 'drone', 'drone', 'drone');
     bin(s, 'steel').contents.steel = 300;
-    run(s, 500);
+    s.factory.droneAt.steel = 0;
+    run(s, 700);
     expect(bin(s, 'steel').contents.steel + factoryKg(s)).toBeCloseTo(300, 4);
     expect(s.factory.stock.coil.steel).toBeGreaterThan(200);
     expect(s.ledger.factory.energy).toBeGreaterThan(0);
   });
 
   it('a dirty bin gives less, and a full store stops the drone', () => {
-    const s = site('mill');
+    const s = site('mill', 'drone', 'drone', 'drone');
+    s.factory.droneAt.steel = 0;
     s.factory.plants.mill.on = false;
     expect(run(s, 30)).toHaveLength(0);
     s.factory.plants.mill.on = true;
@@ -69,7 +71,7 @@ describe('refinery', () => {
   });
 
   it('leaves alone the metals the player keeps, and hides from the collection truck those it uses', () => {
-    const s = site('mill');
+    const s = site('mill', 'drone');
     s.upgrades.collect = 1;
     const b = bin(s, 'steel');
     b.contents.steel = binCapacityKg(s, 'steel');

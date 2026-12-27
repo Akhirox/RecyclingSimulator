@@ -514,7 +514,7 @@ export class Session {
     this.keepRich();
     if (report.gameOver) clearSave(s.sandbox);
     else saveGame(s);
-    this.d.screens.showReport(s, report, s.looseItems.filter((l) => !ITEMS[l.def as ItemId]?.find).length, () => {
+    this.d.screens.showReport(s, report, s.looseItems.filter((l) => !ITEMS[l.def as ItemId]?.find && !ITEMS[l.def as ItemId]?.bale).length, () => {
       if (report.gameOver) {
         this.d.screens.showGameOver(report.gameOver, report.day, () => this.newGame(s.sandbox));
         return;

@@ -1,6 +1,7 @@
 import { fr } from '../i18n/fr';
 import type { GameState } from '../state/gameState';
 import { isRealLine, lineInfo, lines } from '../systems/line';
+import { info } from './kit';
 import { pieceDailyCost, tierOf } from '../systems/machines';
 
 /** Shop, sorting line tab: each connected line, its pace, what slows it down, and the button to speed it all up. */
@@ -18,5 +19,5 @@ export function lineSpeedHtml(state: GameState): string {
       : `<button class="primary" data-upline="${pieces[0].id}" ${state.money >= l.upgradePrice ? '' : 'disabled'}>${t.upgrade(fr.line.tier(l.tier + 1), fr.eur0(l.upgradePrice))}</button>`;
     return `<div class="line-row"><b>${t.line(i + 1)}</b><span class="mk t${l.tier}">${fr.line.tier(l.tier)}</span><div>${facts.join(' · ')}<small>${slow}</small></div>${act}</div>`;
   }).join('');
-  return `<div class="line-speed"><h3>${t.title}</h3><p class="help">${t.intro}</p>${rows}</div>`;
+  return `<div class="line-speed"><h3>${t.title}${info(t.intro)}</h3>${rows}</div>`;
 }

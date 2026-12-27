@@ -1,4 +1,5 @@
 import type { MaterialId } from './materials';
+import { FACTORY, type Metal } from './factory';
 import { FIND_IDS, FIND_SHAPES, type FindId } from './findShapes';
 import { COMPOSITES, type CompositeDef, type CompositeId } from './composites';
 
@@ -36,8 +37,13 @@ export type ItemId =
   | 'satelliteDish' | 'roadSign' | 'keg' | 'coffeePot' | 'ventDuct'
   | 'copperCauldron' | 'tapSet' | 'heatCoil'
   | 'suitcase' | 'gardenGnome' | 'skateboard' | 'teddyBear' | 'toilet' | 'parasol' | 'guitar'
+  | BaleId
   | CompositeId
   | FindId;
+
+/** Pressed metal on its way to the refinery (GDD § 14). */
+export type BaleId = 'baleSteel' | 'baleAluminium' | 'baleCopper';
+export const BALES: Record<Metal, BaleId> = { steel: 'baleSteel', aluminium: 'baleAluminium', copper: 'baleCopper' };
 
 export interface ItemDef {
   id: ItemId;
@@ -55,6 +61,8 @@ export interface ItemDef {
   find?: true;
   /** Made of several materials (data/composites.ts, GDD § 5.6). Its `material` is then where a line takes it: waste. */
   composite?: CompositeDef;
+  /** Already sorted, on its way to the refinery: neither waste nor something to earn from. */
+  bale?: true;
 }
 
 /** Angular damping of round items (they would roll forever otherwise). */
@@ -66,7 +74,16 @@ function findDef(id: FindId): ItemDef {
   return { id, material: 'waste', massKg: f.massKg, parts: f.parts, angularDamping: ROLLING_DAMPING, ccd: true, find: true };
 }
 
+/** Bales: the same size whatever the metal, narrower than a belt. */
+const baleDef = (metal: Metal): ItemDef => ({
+  id: BALES[metal], material: metal, massKg: FACTORY.bale.kg[metal], bale: true,
+  parts: [{ shape: { kind: 'box', w: 0.56, h: 0.38, d: 0.44 } }],
+});
+
 export const ITEMS: Record<ItemId, ItemDef> = {
+  baleSteel: baleDef('steel'),
+  baleAluminium: baleDef('aluminium'),
+  baleCopper: baleDef('copper'),
 
   // --- Steel ---
   beam: {

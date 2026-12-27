@@ -74,7 +74,9 @@ export class ConveyorSystem {
   private readonly ghosts = new Map<number, number>();
   /** Long axis of each kind of item, in its own frame (null: no clear long side). */
   private readonly axes = new Map<string, THREE.Vector3 | null>();
-  /** For the debug panel. */
+  /** Metal at the end of the refinery's intake: true once swallowed, false if it must wait. */
+  onIntake: ((it: Item) => boolean) | null = null;
+  private readonly arrived: Item[] = [];
   /** An item rides a belt. */
   onTaken: ((itemId: number) => void) | null = null;
   readonly stats = { carried: 0, ejected: 0, jams: 0, overflowed: 0 };
@@ -309,6 +311,16 @@ export class ConveyorSystem {
         this.rest(it);
         continue;
       }
+      if (piece.m.kind === 'intake' && s.toEnd < LINE.intakeEnd) {
+        if (it.def.composite || it.def.find || it.def.material === 'waste') {
+          this.eject(it, frame);
+          continue;
+        }
+        this.arrived.push(it);
+        piece.gate = true;
+        this.rest(it);
+        continue;
+      }
       if (piece.m.kind === 'crusher' && s.u < LINE.crusher.gateU) {
         const C = LINE.crusher, atHopper = Math.abs(s.u - C.ejectU) <= LINE.ejectZone;
         if (it.def.composite && atHopper && hasRoom(piece.m)) {
@@ -386,6 +398,8 @@ export class ConveyorSystem {
       if (s.guard) this.guardJam(it, p, piece);
       else this.track.delete(it.id);
     }
+    // After the loop: these leave the world.
+    for (const it of this.arrived.splice(0)) this.onIntake?.(it);
     // Forget items that left the world (counted in a bin, despawned).
     if (++this.steps % 120 === 0) {
       for (const m of [this.injecting, this.on]) for (const id of [...m.keys()]) if (!this.items.get(id)) m.delete(id);

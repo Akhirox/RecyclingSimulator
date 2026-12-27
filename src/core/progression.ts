@@ -158,13 +158,13 @@ export class Progression {
 
   private onDeposit(e: GameEvents['itemDeposited']): void {
     const { state, run, sound, popups, reticle } = this.d;
-    const hand = run.deposit(e);
+    const hand = e.bale ? { own: false, combo: 0, throwM: 0 } : run.deposit(e);
     sound.deposit(e, hand);
     let text = fr.popup.deposit(fr.kg(e.kg), fr.materialsLower[e.material]);
     if (e.mixed) text = fr.composite.binned(fr.kg(e.kg));
     else if (!e.correct) text += ` — ${e.containerId === LANDFILL_ID ? fr.popup.lost : fr.popup.wrongBin}`;
     else if (hand.own && e.material !== 'waste') text += fr.popup.value(fr.eur(e.kg * currentPrice(state.market, e.material)));
-    if (hand.own && e.correct) {
+    if (hand.own && e.correct && !e.bale) {
       const r = rewardHandSort(state, { material: e.material, kg: e.kg, combo: hand.combo, throwM: hand.throwM });
       if (r.longThrow) text += fr.sort.longThrow(hand.throwM);
       this.d.hudBar.xpGain(r.xp);

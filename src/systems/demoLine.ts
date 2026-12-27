@@ -70,7 +70,7 @@ export function buildDemoLine(state: GameState): void {
     const out = machinePorts(line2[line2.length - 1]).output;
     Object.assign(state.bins.find((b) => b.accepts === 'waste')!, { x: r3(out.x + SKIP_OFFSET.x), z: r3(out.z + SKIP_OFFSET.z), rot: 0 });
   }
-  state.machines = [...line1, ...line2];
+  state.machines = [...line1, ...line2, ...state.machines.filter((m) => m.kind === 'intake')];
   state.machineSeq = Math.max(state.machineSeq, state.machines.length);
   // Other bins in the way go to the nearest free spot; the lines' own stay (the first of each material, and the second line's).
   for (const b of state.bins) {

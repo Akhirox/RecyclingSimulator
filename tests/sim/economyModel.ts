@@ -18,7 +18,7 @@ import { ROBOT } from '../../src/data/robots';
 import type { RobotUpgradeId } from '../../src/data/team';
 import { collectBins, collectionDue } from '../../src/systems/collection';
 import { dockCount } from '../../src/systems/docks';
-import { buyFactory, canBuyFactory, deliverOrder, nextFactoryPrice, pour, pourHeat, readyGoods, shipProduct, tickFactory } from '../../src/systems/factory';
+import { buyFactory, canBuyFactory, deliverOrder, emptyCart, haul, loadCart, nextFactoryPrice, pour, pourHeat, readyGoods, shipProduct, tickFactory } from '../../src/systems/factory';
 import { FACTORY, type FactoryItem } from '../../src/data/factory';
 import { buyRobot, freeSlots, recordSorted, upgradePrice, upgradeRobot } from '../../src/systems/team';
 import type { UpgradeId } from '../../src/data/shop';
@@ -195,7 +195,10 @@ export interface SimOptions {
 export type Phase4 = 'crew' | 'dock2' | 'collect' | 'crusher' | 'speed' | 'factory';
 
 /** The refinery (GDD § 14): what a sensible player buys, in order; the share of the day it has metal; castings poured by hand. */
-const REFINERY: FactoryItem[] = ['land', 'mill', 'foundry', 'press', 'store', 'coiler', 'solar', 'night', 'store', 'mill', 'foundry', 'press', 'coiler', 'drone'];
+const REFINERY: FactoryItem[] = ['land', 'mill', 'foundry', 'press', 'store', 'coiler', 'solar', 'night', 'store', 'mill', 'foundry', 'press', 'coiler'];
+/** Bringing the metal: an outlet on each metal bin and the belts to the intake; until then, a few trips with the cart. */
+const FEED: Partial<Record<MachineKind, number>> = { extractor: 3, longBelt: 4, corner: 3 };
+const CART_TRIPS = 5;
 const REFINERY_DAY_SHARE = 0.75;
 const POURED_BY_HAND = 0.3;
 
@@ -212,6 +215,7 @@ export function simulate(o: SimOptions): SimResult {
   let robots = 0;
   const phase4 = o.phase4 ?? ['crew', 'dock2', 'collect', 'crusher', 'speed', 'factory'];
   let line2 = false;
+  let conveyors = false;
   /** Speed tier of the whole installation, and the crusher in front of its first line. */
   let tier = 1;
   let crusher = false;
@@ -401,7 +405,15 @@ export function simulate(o: SimOptions): SimResult {
       countSale(state, rec);
     };
     if (state.factory.owned.mill > 0) {
+      const links = state.bins.filter((b) => b.accepts !== 'waste').slice(0, 3).map((b) => ({ id: b.id, binId: b.id, speed: 1 })), acc = new Map<string, number>();
+      let trips = 0;
       for (let t = 0; t < DAY.realDurationS * REFINERY_DAY_SHARE; t += 0.5) {
+        if (conveyors) haul(state, links, 0.5, acc);
+        else if (t >= (trips * DAY.realDurationS * REFINERY_DAY_SHARE) / CART_TRIPS) {
+          trips++;
+          for (const l of links) loadCart(state, l.binId);
+          emptyCart(state);
+        }
         tickFactory(state, 0.5);
         const heat = pourHeat(state);
         if (heat !== null && heat >= FACTORY.pour.from && heat <= FACTORY.pour.to && pseudo() < POURED_BY_HAND * 0.3) pour(state);
@@ -496,6 +508,8 @@ export function simulate(o: SimOptions): SimResult {
           firstBuy[`usine:${id}${want}`] ??= report.day;
         }
       }
+      const feedCost = Object.entries(FEED).reduce((a, [k, n]) => a + MACHINES[k as MachineKind].price * n, 0);
+      if (state.factory.owned.mill > 0 && !conveyors) spend('usine:tapis', feedCost, () => { state.money -= feedCost; return (conveyors = true); });
       if (phase4.includes('collect') && state.upgrades.dock2 > 0 && state.upgrades.collect === 0) buy('collect');
     }
     easy = report.cleared && idle >= growIdle ? easy + 1 : 0;

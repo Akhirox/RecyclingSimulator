@@ -9,14 +9,14 @@ import { CARRY } from '../src/data/carry';
 import { canCarry, carrySpeedFactor, throwSpeed, maxCarryAccel } from '../src/systems/carry';
 import { shapeVolume } from '../src/entities/items';
 
-const WASTE_IDS = ITEM_IDS.filter((id) => !ITEMS[id].find);
+const WASTE_IDS = ITEM_IDS.filter((id) => !ITEMS[id].find && !ITEMS[id].bale);
 
 describe('item data', () => {
-  it('has the 54 plain items, 8 composites and 16 finds with valid material, mass and parts', () => {
+  it('has the 54 plain items, 8 composites, 16 finds and 3 bales with valid material, mass and parts', () => {
     expect(WASTE_IDS).toHaveLength(54 + COMPOSITE_IDS.length);
     expect(COMPOSITE_IDS).toHaveLength(8);
     expect(FIND_IDS).toHaveLength(16);
-    expect(ITEM_IDS).toHaveLength(78);
+    expect(ITEM_IDS).toHaveLength(81);
     for (const id of ITEM_IDS) {
       const d = ITEMS[id];
       expect(d.id).toBe(id);

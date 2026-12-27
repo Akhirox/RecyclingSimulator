@@ -45,7 +45,7 @@ export const frHelp = {
       untidy: 'Les restes d\'hier occupent encore le quai. Débarrassez-les avant l\'arrivée des premiers clients.',
       decor: 'Une décoration vous attend en stock : touche B pour la sortir, molette pour la tourner, clic pour la poser. Plus votre centre a de charme, plus votre réputation monte.',
       land: 'Le terrain derrière la palissade, à l\'est de la cour, est à vendre (boutique, onglet Usine). Vous pourrez y transformer vos métaux en poudre, en lingots puis en bobines, bien mieux payés.',
-      refinery: 'Le drone vide vos bennes pour l\'usine : inutile de vendre le métal vous-même. Tout se règle au bureau, onglet Usine : ce qu\'il va chercher, ce qui se transforme, ce qui se vend.',
+      refinery: 'Apportez du métal à l\'entrée de l\'usine, à l\'est de la cour. Le chariot est à côté : poussez-le contre une benne, chargez, videz. Plus rapide : une sortie de benne et des tapis jusqu\'à l\'entrée (boutique, onglet Usine).',
       pour: 'À la fonderie, tenez-vous au pupitre en fin de fusion : touche E quand la jauge est dans le vert, et la coulée rapporte une prime. Sinon, elle se fait toute seule.',
     } as Record<TipId, string>,
   },

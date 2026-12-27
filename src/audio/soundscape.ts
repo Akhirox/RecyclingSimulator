@@ -175,6 +175,11 @@ export class Soundscape {
     this.v.throw(0.15);
   }
 
+  /** Scrap tipped into the hand cart, or out of it. */
+  cartLoad(pos: Vec3): void {
+    this.v.crash('sheet', true, pos);
+  }
+
   scan(): void {
     this.v.scan();
   }

@@ -15,6 +15,7 @@ import { emptyHopper } from '../systems/crusher';
 import { cycleSplit, nextTierPrice, setLineStopped, toggleStop, upgradePiece } from '../systems/line';
 import { binFootprint, canPlaceBin, moveBin, snap, type Rect } from '../systems/layout';
 import { openDocks } from '../systems/docks';
+import { INTAKE_ID } from '../systems/metalFlow';
 import { fr } from '../i18n/fr';
 import {
   canPlaceMachine, machineFootprint, machinePorts, moveMachine, snapMachine, cycleSorterTarget, toggleOverflow, placeMachine, storeMachine,
@@ -40,7 +41,7 @@ interface Moving {
 const _eye = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 /** Hotbar keys: slot i holds MACHINE_ORDER[i]. */
-export const HOTBAR_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'];
+export const HOTBAR_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0'];
 
 /**
  * Yard layout (GDD § 3.4): look at a bin or a machine, F to pick it up; it follows the aim on a grid,
@@ -250,6 +251,7 @@ export class LayoutTool {
         const sp = snapMachine(this.state, id, kind, m.x, m.z, m.rot, m.mirror);
         m.x = sp.x;
         m.z = sp.z;
+        if (sp.rot !== undefined) m.rot = sp.rot;
         m.linked = sp.linked;
       }
       f = machineFootprint(kind, m.x, m.z, m.rot, m.mirror);
@@ -352,6 +354,9 @@ export class LayoutTool {
     const ports = machinePorts({ kind, x: m.x, z: m.z, rot: m.rot, mirror: m.mirror });
     const L = MACHINES[kind].length;
     const out = ports.output;
+    if (kind === 'extractor') {
+      this.arrows[0].visible = false;
+    }
     const inp = ports.input ?? { x: out.x - out.dx * L, z: out.z - out.dz * L, dx: out.dx, dz: out.dz };
     const y = LINE.beltHeight + 0.15;
     const low = kind === 'feeder' ? 0.15 : kind === 'receiver' ? LINE.receiver.floorHeight + 0.15 : y;
@@ -400,7 +405,8 @@ export class LayoutTool {
     if (!hit) return null;
     const h = hit.collider.handle;
     const machine = this.machines.fromCollider(h);
-    if (machine) return { type: 'machine', id: machine };
+    // The refinery's intake stays where it is.
+    if (machine) return machine === INTAKE_ID ? null : { type: 'machine', id: machine };
     const bin = this.bins.fromCollider(h);
     return bin ? { type: 'bin', id: bin } : null;
   }

@@ -159,6 +159,8 @@ export class RobotSystem {
   private gridKey = '';
   /** Straight belts, where robots drive with their mast down. */
   private belts: Rect[] = [];
+  /** Not drawn by the AO pass: the speech bubbles. It draws everything opaque, their transparent part too. */
+  readonly aoHidden = new THREE.Group();
   private readonly ignored = new Map<number, number>();
   /** What the player threw or pointed at, for the robots that follow them, and until when. */
   private readonly marked = new Map<number, number>();
@@ -184,7 +186,9 @@ export class RobotSystem {
     private readonly playerPos: () => { x: number; z: number },
     /** A robot just reached a new level. */
     private readonly onLevelUp: (p: RobotProfile) => void = () => {},
-  ) {}
+  ) {
+    scene.add(this.aoHidden);
+  }
 
   /** After the crew, the bins or the machines changed. A robot that was not there starts in its bay. */
   sync(): void {
@@ -1174,7 +1178,8 @@ export class RobotSystem {
     const view = buildBotView();
     const badge = new RobotBadge(), bubble = new RobotBubble();
     view.root.add(badge.group);
-    this.scene.add(view.root, bubble.sprite);
+    this.scene.add(view.root);
+    this.aoHidden.add(bubble.sprite);
     return {
       p, slot, x: park.x, z: park.z, heading: 0, speed: 0, body, view,
       task: 'idle', parked: true, path: [], wp: 0, target: null, itemId: null, drop: null, carried: null, basket: [],
@@ -1188,7 +1193,8 @@ export class RobotSystem {
     this.releaseAll(b);
     for (let i = 0; i < b.body.numColliders(); i++) this.byCollider.delete(b.body.collider(i).handle);
     this.physics.world.removeRigidBody(b.body);
-    this.scene.remove(b.view.root, b.bubble.sprite);
+    this.scene.remove(b.view.root);
+    b.bubble.sprite.removeFromParent();
     b.badge.dispose();
     b.bubble.dispose();
     this.bots.delete(b.p.id);

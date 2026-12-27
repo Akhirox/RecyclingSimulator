@@ -165,7 +165,7 @@ export class Drone {
     this.hook.position.y = -low;
     this.bale.visible = !!d?.picked && d.kg > 0;
     if (d) this.bale.material = METAL_MATS[d.metal];
-    if (d) this.bale.scale.setScalar(0.75 + 0.5 * Math.min(1, d.kg / 100));
+    if (d) this.bale.scale.setScalar(0.75 + 0.5 * Math.min(1, d.kg / 50));
   }
 }
 

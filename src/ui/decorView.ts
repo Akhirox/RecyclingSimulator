@@ -5,7 +5,7 @@ import {
 import type { GameState } from '../state/gameState';
 import { charm, charmRank, charmReputation, decorPlacedCount, decorResale, decorStock, missing, ownsTheme, themeOf } from '../systems/decor';
 import { fr } from '../i18n/fr';
-import { ICONS, esc, hex, meter } from './kit';
+import { brief, ICONS, esc, hex, meter } from './kit';
 
 /** The shop's decoration tab (GDD § 8.9). */
 
@@ -77,9 +77,9 @@ export function decorHtml(state: GameState): string {
   const head = `<div class="charm-bar"><div class="charm-rank">${ICONS.star}<div><b>${t.ranks[rank]}</b><small>${t.charm} ${Math.round(c)}</small></div></div>
     <div class="charm-next">${meter(next === null ? 1 : (c - from) / (next - from), 'var(--accent)')}
       <small>${next === null ? t.top : t.nextRank(t.ranks[rank + 1], Math.ceil(next - c))} · ${t.reputation(Math.round(charmReputation(state)))}</small></div></div>`;
-  const body = section === 'themes' ? `<p class="help">${t.themesIntro}</p><div class="theme-list">${themes(state)}</div>`
-    : section === 'works' ? `<p class="help">${t.landmarksIntro}</p><div class="cards">${LANDMARK_IDS.map((l) => workCard(state, l)).join('')}</div>`
-      : `<p class="help">${t.intro}<br><b>${t.howTo}</b></p><div class="cards">${DECOR_KINDS.filter((k) => DECOR_ITEMS[k].family === section).map((k) => itemCard(state, k)).join('')}</div>`;
+  const body = section === 'themes' ? `${brief(t.themesIntro)}<div class="theme-list">${themes(state)}</div>`
+    : section === 'works' ? `${brief(t.landmarksIntro)}<div class="cards">${LANDMARK_IDS.map((l) => workCard(state, l)).join('')}</div>`
+      : `${brief(t.intro, t.howTo)}<div class="cards">${DECOR_KINDS.filter((k) => DECOR_ITEMS[k].family === section).map((k) => itemCard(state, k)).join('')}</div>`;
   return `${head}<div class="opts decor-tabs">${sections.map(([id, label]) => `<button class="opt ${id === section ? 'on' : ''}" data-dsec="${id}">${label}</button>`).join('')}</div>${body}`;
 }
 

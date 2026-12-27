@@ -11,12 +11,13 @@ import { goalHtml, rateText } from './goalView';
 import { zoneLimitKg, nextPrice, upgradeLevel, canBuy, isAvailable, EXTRA_BIN_MATERIALS } from '../systems/shop';
 import { UPGRADES, type UpgradeDef, type UpgradeId } from '../data/shop';
 import type { MaterialId } from '../data/materials';
-import { MACHINES, MACHINE_ORDER, LINE_ORDER, type MachineKind } from '../data/machines';
+import { FEED_ORDER, MACHINES, MACHINE_ORDER, LINE_ORDER, type MachineKind } from '../data/machines';
 import { canBuyMachine, isUnlocked, machineCount, sellTier, stockOf, resaleValue } from '../systems/machines';
 import { lineSpeedHtml } from './lineView';
 import { bindFactory, factoryHtml, factoryShopHtml, type FactoryHandlers } from './factoryView';
 import { canDeliver } from '../systems/factory';
-import { ICONS, MACHINE_ICONS, hex, keycap } from './kit';
+import { ICONS, MACHINE_ICONS, brief, hex, info, keycap, tip } from './kit';
+import { Tooltip } from './tooltip';
 import { controlsCard } from './hud';
 import { bindDecor, decorHtml, type DecorHandlers } from './decorView';
 import { logbookHtml, reputationTile } from './helpViews';
@@ -94,6 +95,7 @@ const WINDOW_KEYS: Record<string, string> = { office: 'Tab', robot: 'KeyC', logb
 /** Full-screen screens (title, office, shop, report, game over), drawn as game windows. Only one is open at a time. */
 export class Screens {
   private readonly el: HTMLDivElement;
+  private readonly tips: Tooltip;
   private open = false;
   /** What Échap does on the open screen (close it, or go back one level), or null when it can't be closed. */
   private onEscape: (() => void) | null = null;
@@ -113,6 +115,7 @@ export class Screens {
     this.el = document.createElement('div');
     this.el.className = 'screen interactive hidden';
     root.appendChild(this.el);
+    this.tips = new Tooltip(root, this.el);
     this.el.addEventListener('pointerdown', () => { this.pressed = true; });
     window.addEventListener('pointerup', () => { this.pressed = false; });
     // The pointer is free while a screen is open, so the page gets Échap.
@@ -151,6 +154,7 @@ export class Screens {
     this.shown = '';
     this.el.classList.add('hidden');
     this.el.innerHTML = '';
+    this.tips.refresh();
   }
 
   private showRaw(id: string, html: string, onEscape: (() => void) | null): void {
@@ -168,6 +172,7 @@ export class Screens {
     this.el.classList.remove('hidden');
     const body = this.el.querySelector('.win-body');
     if (body && same) body.scrollTop = prev;
+    this.tips.refresh();
   }
 
   private window(id: string, o: WindowOpts, onEscape: (() => void) | null, onTab?: (id: string) => void): void {
@@ -306,9 +311,8 @@ export class Screens {
       </div>
       <div class="section-title">${ICONS.check}${fr.goal.title}</div>
       <div class="goal-box">${goalHtml(state, waste)}</div>
-      <div class="section-title">${ICONS.calendar}${fr.planning.title}</div>
+      <div class="section-title">${ICONS.calendar}${fr.planning.title}${info(fr.planning.help(zoneLimitKg(state)))}</div>
       <div class="rows">${planRows}</div>
-      <p class="help">${fr.planning.help(zoneLimitKg(state))}</p>
       ${dropRows ? `<div class="section-title">${ICONS.box}${fr.dropoff.title}</div><div class="rows">${dropRows}</div>` : ''}`;
   }
 
@@ -339,14 +343,14 @@ export class Screens {
       <div class="col-head sell"><span>${fr.office.material}</span><span>${fr.office.price}</span><span>${fr.office.saturation}</span><span>${fr.office.stock}</span><span></span><span></span></div>
       <div class="rows">${rows}</div>
       ${this.collectionRow(state)}
-      <p class="help">${fr.office.sellHelp}</p>`;
+      ${brief(fr.office.sellHelp)}`;
   }
 
   /** Collection contract (GDD § 8.8), once bought: running, or suspended to sell by hand. */
   private collectionRow(state: GameState): string {
     if (upgradeLevel(state, 'collect') === 0) return '';
     const off = state.collectionPaused, c = fr.collection;
-    return `<div class="row-card order" style="margin-top:10px"><div><b>${c.title}</b><div class="detail">${c.text(COLLECTION.callAt, COLLECTION.takeAt, COLLECTION.discount)}</div></div>
+    return `<div class="row-card order" style="margin-top:10px"><div><b>${c.title}</b>${info(c.text(COLLECTION.callAt, COLLECTION.takeAt, COLLECTION.discount))}</div>
       <div class="${off ? 'warn' : 'pos'}">${off ? c.paused : c.running}</div>
       <div class="end"><button data-collect="${off ? 'run' : 'pause'}">${off ? c.resume : c.pause}</button></div></div>`;
   }
@@ -361,7 +365,7 @@ export class Screens {
         <div class="detail">${fr.orders.row(o.delayMin)}</div>
         <div class="end"><button class="primary" data-order="${o.id}" ${ok ? '' : 'disabled'}>${label}</button></div></div>`;
     }).join('');
-    return `<p class="help">${fr.orders.help}</p><div class="rows">${rows || `<p class="help">${fr.orders.none}</p>`}</div>`;
+    return `${brief(fr.orders.help)}<div class="rows">${rows || `<p class="help">${fr.orders.none}</p>`}</div>`;
   }
 
   showReport(state: GameState, r: DayReport, leftover: number, onNext: () => void): void {
@@ -438,33 +442,31 @@ export class Screens {
         action = `<div class="acts">${EXTRA_BIN_MATERIALS.map((m) =>
           `<button class="primary" data-buy="${u.id}" data-mat="${m}" ${ok ? '' : 'disabled'}>${fr.binNames[m]}</button>`).join('')}</div>`;
       } else action = `<button class="primary" data-buy="${u.id}" ${ok ? '' : 'disabled'}>${ok ? t.buyShort : t.noCash}</button>`;
-      const chore = t.chores[u.id] ? `<div class="chore">${t.chore(t.chores[u.id])}</div>` : '';
       return `<div class="card ${lv > 0 ? 'owned' : ''}">
-        <div class="card-top">${u.group === 'growth' ? ICONS.grow : ICONS.gear}<div><div class="card-name">${t.names[u.id]}</div>
-          ${max > 1 ? `<div class="card-lvl">${t.level(lv, max)}</div>` : ''}</div></div>
-        <div class="card-text">${t.effects[u.id]}</div>${chore}
+        <div class="card-top" ${tip(`${t.names[u.id]}|${t.effects[u.id]}${t.chores[u.id] ? `\n${t.chore(t.chores[u.id])}` : ''}`)}>${u.group === 'growth' ? ICONS.grow : ICONS.gear}<div class="grow"><div class="card-name">${t.names[u.id]}</div>
+          ${max > 1 ? `<div class="card-lvl">${t.level(lv, max)}</div>` : ''}</div><i class="tip-i">i</i></div>
+        <div class="card-text">${t.tags[u.id]}</div>
         <div class="card-foot"><div class="cost">${price === null ? '' : fr.eur0(price)}${u.id === 'extraBin' && price !== null ? `<small>${t.pickMaterial}</small>` : ''}</div>${action}</div></div>`;
     };
     const mt = fr.machines;
     const machineCards = (kinds: MachineKind[]) => kinds.map((k) => {
       const i = MACHINE_ORDER.indexOf(k);
       const d = MACHINES[k], placed = machineCount(state, k), stock = stockOf(state, k), ok = canBuyMachine(state, k);
-      const chore = mt.chores[k] ? `<div class="chore">${t.chore(mt.chores[k])}</div>` : '';
       return `<div class="card ${placed + stock > 0 ? 'owned' : ''}">
-        <div class="card-top">${MACHINE_ICONS[k]}<div><div class="card-name">${mt.names[k]}</div><div class="card-lvl">${mt.slot((i + 1) % 10)}</div></div></div>
+        <div class="card-top" ${tip(`${mt.names[k]}|${mt.effects[k]}${mt.chores[k] ? `\n${t.chore(mt.chores[k])}` : ''}`)}>${MACHINE_ICONS[k]}<div class="grow"><div class="card-name">${mt.names[k]}</div><div class="card-lvl">${mt.slot((i + 1) % 10)}</div></div><i class="tip-i">i</i></div>
         <div class="stamp"><span class="badge-n ${placed > 0 ? '' : 'none'}">${mt.owned(placed)}</span><span class="badge-ok ${stock > 0 ? '' : 'none'}">${mt.inStock(stock)}</span></div>
-        <div class="card-text">${mt.effects[k]}</div>${chore}
+        <div class="card-text">${mt.tags[k]}</div>
         <div class="card-foot"><div class="cost">${fr.eur0(d.price)}<small>${mt.perDay(fr.eur0(d.dailyCost))}</small></div>
           <div class="acts"><button data-sellstock="${k}" class="${stock > 0 ? '' : 'none'}">${mt.sellOne(fr.eur0(resaleValue(k, sellTier(state, k))))}</button>
           <button class="primary" data-machine="${k}" ${ok ? '' : 'disabled'}>${ok ? t.buyShort : isUnlocked(state, k) ? t.noCash : fr.line.requires(mt.names[d.requires!])}</button></div></div></div>`;
     }).join('');
     let body: string;
-    if (tab === 'line') body = `<p class="help">${mt.intro}<br><b>${mt.howTo}</b></p>${lineSpeedHtml(state)}<div class="cards">${machineCards(LINE_ORDER)}</div>`;
-    else if (tab === 'robots') body = `<p class="help">${fr.robots.intro}<br><b>${fr.robots.howTo}</b></p>${buyRobotHtml(state)}${state.team.robots.length > 0 ? teamHtml(state, h.team.live) : ''}`;
-    else if (tab === 'gear') body = `<p class="help">${t.gearIntro} ${t.intro}</p><div class="cards">${UPGRADES.filter((u) => u.group === 'gear').map(card).join('')}</div>`;
-    else if (tab === 'factory') body = factoryShopHtml(state);
+    if (tab === 'line') body = `${brief(mt.intro, mt.howTo)}${lineSpeedHtml(state)}<div class="cards">${machineCards(LINE_ORDER)}</div>`;
+    else if (tab === 'robots') body = `${buyRobotHtml(state)}${state.team.robots.length > 0 ? teamHtml(state, h.team.live) : ''}`;
+    else if (tab === 'gear') body = `${brief(`${t.gearIntro} ${t.intro}`)}<div class="cards">${UPGRADES.filter((u) => u.group === 'gear').map(card).join('')}</div>`;
+    else if (tab === 'factory') body = factoryShopHtml(state, machineCards(FEED_ORDER));
     else if (tab === 'decor') body = decorHtml(state);
-    else body = `<p class="help">${t.growthIntro}<br><b>${t.tomorrow(dailyClientCount(state))}</b></p><div class="cards">${UPGRADES.filter((u) => u.group === 'growth').map(card).join('')}</div>`;
+    else body = `<p class="help"><b>${t.tomorrow(dailyClientCount(state))}</b>${info(t.growthIntro)}</p><div class="cards">${UPGRADES.filter((u) => u.group === 'growth').map(card).join('')}</div>`;
     this.window('shop', {
       icon: ICONS.cart, title: day ? t.dayTitle : t.title(state.day + 1), sub: t.sub, money: state.money, closable: day,
       tabs: [

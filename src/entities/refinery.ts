@@ -64,6 +64,8 @@ export class Refinery {
   private board: ScaleDisplay | null = null;
   private lights: YardLights | null = null;
   private readonly plantLights = new YardLights();
+  /** The covered conveyor from the yard's intake to the grinding workshop. */
+  private gallery: Part | null = null;
   private drone: Drone | null = null;
   private truck: GoodsTruck | null = null;
   private readonly smoke: Smoke[] = [];
@@ -107,7 +109,13 @@ export class Refinery {
         setRoof(1 + PLANT_IDS.indexOf(id), null);
       }
     }
-    if (this.drone) this.drone.group.visible = o.mill > 0;
+    if (this.drone) this.drone.group.visible = o.drone > 0;
+    const linked = has && o.mill > 0;
+    if (linked && !this.gallery) this.gallery = this.buildGallery();
+    else if (!linked && this.gallery) {
+      this.gallery.remove();
+      this.gallery = null;
+    }
     this.syncSolar(state);
   }
 
@@ -135,6 +143,30 @@ export class Refinery {
     }
     kit.build(p.root, true);
     mergeStatic(p.root);
+    return p;
+  }
+
+  /** From the hood in the yard, through the fence, up into the workshop's wall. */
+  private buildGallery(): Part {
+    const p = new Part(this.root, this.physics), kit = new Kit(), z = S.intake.z, H = WORLD.ground.halfSize;
+    const a = { x: S.intake.x + 1.45, y: 1.75 }, b = { x: S.plants.mill.x - S.plant.w / 2 + 0.1, y: 3.45 };
+    const len = Math.hypot(b.x - a.x, b.y - a.y), rz = Math.atan2(b.y - a.y, b.x - a.x), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    kit.box('corrugated', 0x2f7f86, mx, my, z, len, 1.25, 1.35, 0, 0, rz);
+    // Roof, windows, floor beams.
+    const at = (u: number, up: number): [number, number] => [mx + u * Math.cos(rz) - up * Math.sin(rz), my + u * Math.sin(rz) + up * Math.cos(rz)];
+    const [rx, ry] = at(0, 0.68), [wx, wy] = at(0.15, 0.12), [fx, fy] = at(0, -0.66);
+    kit.box('paint', 0xf0ebdf, rx, ry, z, len + 0.16, 0.1, 1.6, 0, 0, rz);
+    kit.box('plastic', 0xa9c6d6, wx, wy, z, len - 0.9, 0.42, 1.38, 0, 0, rz);
+    for (const e of [-1, 1]) kit.box('paint', DARK, fx, fy, z + e * 0.6, len, 0.16, 0.12, 0, 0, rz);
+    for (const e of [-1, 1]) kit.box('paint', DARK, H + 1.7, 1.02, z + e * 0.6, 0.14, 2.04, 0.14);
+    // Where it goes through the fence, and into the wall.
+    for (const e of [-1, 1]) kit.box('blocks', 0xffffff, H, 1.5, z + e * 0.92, 0.5, 3, 0.4);
+    kit.box('hazard', 0xffffff, H, 3.05, z, 0.54, 0.22, 2.3);
+    kit.box('paint', DARK, b.x - 0.12, b.y, z, 0.16, 1.7, 1.7);
+    p.solid(H, 1.5, z, 0.5, 3, 2.3);
+    p.solid(mx + 0.3, 2.9, z, len - 0.5, 1.7, 1.4);
+    p.solid(H + 1.7, 1, z, 0.2, 2, 1.4);
+    kit.build(p.root, true);
     return p;
   }
 

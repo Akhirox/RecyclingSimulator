@@ -8,7 +8,10 @@ import type { Popups } from '../ui/popups';
 import type { Soundscape } from '../audio/soundscape';
 import type { Refinery } from '../entities/refinery';
 import { CONSOLE } from '../entities/refineryPlants';
-import { buyFactory, deliverOrder, factoryKg, isBuilt, pour, pourHeat, readyGoods, shipProduct, storeCapacity, tickFactory, type FactoryEvent } from '../systems/factory';
+import type { MetalCart } from '../player/metalCart';
+import { openIntake } from '../systems/metalFlow';
+import { FACTORY_SITE } from '../data/factory';
+import { buyFactory, deliverOrder, emptyCart, factoryKg, loadCart, isBuilt, pour, pourHeat, readyGoods, shipProduct, storeCapacity, tickFactory, type FactoryEvent } from '../systems/factory';
 import { plantStatus, type FactoryHandlers } from '../ui/factoryView';
 import { fr } from '../i18n/fr';
 
@@ -17,6 +20,11 @@ export interface FactoryDeskDeps {
   commands: CommandBus;
   input: Input;
   refinery: Refinery;
+  cart: MetalCart;
+  /** What came in by belt since the last step. */
+  fed(): FactoryEvent[];
+  /** The first workshop brings the intake: the yard changed. */
+  syncWorld(): void;
   hudBar: HudBar;
   popups: Popups;
   sound(): Soundscape | null;
@@ -41,7 +49,8 @@ export class FactoryDesk {
     const { state, commands, hudBar } = d;
     commands.register('buyFactory', (c) => {
       if (!buyFactory(state, c.item)) return;
-      d.refinery.sync(state);
+      if (c.item === 'mill') d.syncWorld();
+      else d.refinery.sync(state);
       const name = fr.factory.items[c.item];
       if (c.item === 'land') hudBar.banner(fr.factory.landTitle, fr.factory.landSub);
       else hudBar.toast(c.item in state.factory.plants && state.factory.plants[c.item as PlantId].buildLeft > 0 ? fr.factory.siteToast(name) : fr.factory.boughtToast(name));
@@ -69,6 +78,23 @@ export class FactoryDesk {
       d.redraw();
     });
     commands.register('setFeed', (c) => { state.factory.feed[c.metal] = !state.factory.feed[c.metal]; d.redraw(); });
+    commands.register('setDrone', (c) => { state.factory.droneAt[c.metal] = c.at; d.redraw(); });
+    commands.register('loadCart', (c) => {
+      const kg = loadCart(state, c.binId);
+      if (kg <= 0) return;
+      d.binsChanged();
+      const p = state.factory.cart!;
+      d.sound()?.cartLoad({ x: p.x, y: 0.7, z: p.z });
+      d.popups.spawn(this.at.set(p.x, 1.2, p.z), `+${fr.factory.kg(kg)}`, 'neutral', true);
+    });
+    commands.register('emptyCart', () => {
+      const out = emptyCart(state), kg = out.reduce((a, x) => a + x.kg, 0), p = state.factory.cart;
+      if (!p) return;
+      if (kg <= 0) return hudBar.toast(fr.factory.fullToast);
+      for (const x of out) this.events.push({ type: 'fed', ...x });
+      d.sound()?.cartLoad({ x: p.x, y: 0.7, z: p.z });
+      d.popups.spawn(this.at.set(p.x, 1.4, p.z), fr.factory.cart.fed(fr.factory.kg(kg)), 'good', true);
+    });
     commands.register('autoShip', (c) => { state.factory.autoShip = c.on; d.redraw(); });
     commands.register('pour', () => {
       const r = pour(state);
@@ -92,6 +118,7 @@ export class FactoryDesk {
       power: (plant) => c.dispatch({ type: 'setPlant', playerId, plant }),
       takes: (plant, metal) => c.dispatch({ type: 'setPlant', playerId, plant, metal }),
       feed: (metal) => c.dispatch({ type: 'setFeed', playerId, metal }),
+      droneAt: (metal, at) => c.dispatch({ type: 'setDrone', playerId, metal, at }),
       autoShip: (on) => c.dispatch({ type: 'autoShip', playerId, on }),
     };
   }
@@ -100,6 +127,7 @@ export class FactoryDesk {
   fixedUpdate(dt: number): void {
     const { state, hudBar } = this.d;
     if (state.phase !== 'work' || state.factory.owned.land === 0) return;
+    this.events.push(...this.d.fed());
     for (const e of tickFactory(state, dt)) {
       this.events.push(e);
       if (e.type === 'picked') this.d.binsChanged();
@@ -121,7 +149,7 @@ export class FactoryDesk {
     const { state, input, refinery, commands } = this.d;
     this.gauge = null;
     const id = free ? refinery.aimed(eye, look) : null;
-    if (!id || !isBuilt(state, id)) return null;
+    if (!id || !isBuilt(state, id)) return free ? this.intakePrompt(eye, look) : null;
     if (input.wasPressed('KeyN')) commands.dispatch({ type: 'setPlant', playerId: LOCAL_PLAYER_ID, plant: id });
     if (id === 'foundry') {
       const heat = pourHeat(state), P = FACTORY.pour;
@@ -132,6 +160,16 @@ export class FactoryDesk {
       }
     }
     return fr.factory.prompt.plant(fr.factory.items[id], plantStatus(state, id), state.factory.plants[id].on);
+  }
+
+  /** The intake explains itself to whoever looks at it. */
+  private intakePrompt(eye: THREE.Vector3, look: THREE.Vector3): string | null {
+    const { state } = this.d, S = FACTORY_SITE.intake;
+    if (state.factory.owned.mill === 0) return null;
+    this.at.set(S.x, 1.5, S.z).sub(eye);
+    const d = this.at.length();
+    if (d > 4 || this.at.dot(look) / d < 0.9) return null;
+    return storeCapacity(state) - factoryKg(state) < 1 ? fr.factory.fullToast : fr.factory.prompt.intake;
   }
 
   /** What happened since the last frame, for the models. */
@@ -162,7 +200,9 @@ export class FactoryDesk {
 export function giveFactory(state: GameState): void {
   const o = state.factory.owned;
   const top = o.land > 0 && o.coiler > 0;
-  Object.assign(o, top ? { mill: 3, foundry: 3, press: 3, coiler: 3, store: 3, drone: 2 } : { land: 1, mill: 1, foundry: 1, press: 1, coiler: 1, store: 1, drone: 0, night: 1, solar: 1 });
+  Object.assign(o, top ? { mill: 3, foundry: 3, press: 3, coiler: 3, store: 3, drone: 3 } : { land: 1, mill: 1, foundry: 1, press: 1, coiler: 1, store: 1, drone: 1, night: 1, solar: 1 });
+  openIntake(state);
+  for (const [k, n] of [['extractor', 3], ['longBelt', 4], ['belt', 6], ['corner', 3]] as const) state.inventory[k] = Math.max(state.inventory[k] ?? 0, n);
   for (const p of PLANT_IDS) state.factory.plants[p].buildLeft = 0;
   for (const m of METALS) for (const p of PRODUCTS) state.factory.stock[p][m] += m === 'copper' ? 15 : 60;
 }

@@ -42,7 +42,28 @@ function bag(profile: V2[], seg: number, sx: number, sz: number, fold: number, s
   });
 }
 
+/** Pressed metal: crushed sheets in layers, held by two straps. */
+const baleModel = (main: Ink, light: Ink, dark: Ink): ItemModel => ({
+  variants: 3,
+  build(s, v) {
+    const r = rng(31 + v);
+    s.box(dark, 0.53, 0.35, 0.41);
+    for (let l = 0; l < 7; l++) {
+      const y = -0.165 + l * 0.055;
+      s.box(l % 2 ? main : light, 0.555 - r() * 0.02, 0.046, 0.435 - r() * 0.02, [(r() - 0.5) * 0.012, y, (r() - 0.5) * 0.012], [(r() - 0.5) * 3, (r() - 0.5) * 2, (r() - 0.5) * 3]);
+      for (let i = 0; i < 3; i++) s.box(i % 2 ? dark : light, 0.07 + r() * 0.1, 0.05, 0.03, [(r() - 0.5) * 0.4, y, (r() < 0.5 ? -1 : 1) * 0.207], [r() * 40, 0, (r() - 0.5) * 30]);
+    }
+    for (const x of [-0.14, 0.14]) {
+      s.box('iron', 0.035, 0.392, 0.45, [x, 0, 0]);
+      s.box('steelLight', 0.05, 0.02, 0.06, [x, 0.195, 0.05]);
+    }
+  },
+});
+
 const BASE_MODELS: Record<Exclude<ItemId, FindId | CompositeId | VarietyId>, ItemModel> = {
+  baleSteel: baleModel('steel', 'steelLight', 'steelDark'),
+  baleAluminium: baleModel('alu', 'aluBright', 'alu'),
+  baleCopper: baleModel('copper', 'copperLight', 'copperDark'),
   // --- Steel ---------------------------------------------------------------------------------------------------
   beam: {
     variants: 2,

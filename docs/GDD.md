@@ -797,6 +797,8 @@ Chaque étape doit rester jouable et testable.
 - [x] Second quai de déchargement (§ 8.8)
 - [x] Ligne de tri : arrêt par pièce et d'urgence, trois vitesses, broyeur, aiguillage, vrais fantômes (§ 8.5)
 - [x] Agrandissement du terrain : la raffinerie (§ 14)
+- [x] Transport du métal : sorties de benne, tapis jusqu'à l'usine, chariot, drone à seuil (§ 14)
+- [x] Écrans allégés, explications au survol
 - **Coop en ligne** (hôte qui fait autorité, WebRTC ou WebSocket)
 - Emballage pour Steam (Electron / Tauri)
 
@@ -819,12 +821,20 @@ Une fois le tri bien rodé, le joueur ne vend plus ses métaux bruts : il les tr
 
 **S'agrandir** (boutique, onglet « Usine ») : d'abord le terrain à l'est (6 000 €, niveau 8), derrière la palissade « Terrain à vendre ». Puis les ateliers, dans l'ordre de la chaîne : broyage 4 000 €, fonderie 8 000 € (niveau 9), presse 7 000 € (niveau 10), laminoir 16 000 € (niveau 12). Trois niveaux chacun. Acheté en journée, un atelier sort de terre en 40 s derrière ses échafaudages ; acheté le soir, il est prêt le matin. Autour : entrepôt (500 kg au départ, jusqu'à 12 t), drone plus fort, toits solaires (−60 % d'électricité), équipe de nuit.
 
-**Le drone cargo** vient avec le broyage. Il prend le métal dans les bennes, le plus cher d'abord, et le verse dans la trémie. La collecte automatique lui laisse ces bennes.
+**Amener le métal** : le broyage est livré avec une **entrée** à l'est de la cour, à la place fixe, et un **chariot**. Trois moyens, du plus manuel au plus paresseux (règles dans `systems/metalFlow.ts` et `systems/factory.ts`) :
+
+| Moyen | Prix | Débit |
+|---|---|---|
+| Chariot à pousser | offert | 100 kg par voyage |
+| Sortie de benne et tapis | 450 € la sortie, plus les tapis | 300 kg/min d'acier, 144 d'aluminium, 96 de cuivre (Mk I) |
+| Drone cargo | 2 500, 4 000 puis 6 000 € | 32, 55 puis 78 kg/min |
+
+La **sortie de benne** se colle contre une benne de métal et pose des balles sur le tapis qui passe devant. Une ligne de tri peut aussi finir directement à l'entrée. Le **drone** part quand une benne atteint le seuil choisi pour ce métal. Règle d'équilibrage : le drone au dernier niveau apporte toujours moins qu'une seule sortie de benne (vérifié par un test). La collecte automatique laisse à l'usine les bennes qui l'alimentent.
 
 **La coulée** : au pupitre de la fonderie, dans les 9 dernières secondes de chauffe, E quand l'aiguille est dans le vert donne 12 % de la valeur du lot et de l'expérience. Sinon, la coulée se fait seule, sans prime. N arrête ou relance un atelier.
 
-**L'ordinateur, onglet « Usine »** : ce que le drone va chercher, ce qui se transforme ou se garde, le stock et le prix de chaque produit, les ventes, l'expédition automatique. Un camion vient charger ; l'argent arrive quand il repart.
+**L'ordinateur, onglet « Usine »** : les métaux acceptés et le seuil du drone, ce qui se transforme ou se garde, le stock et le prix de chaque produit, les ventes, l'expédition automatique. Un camion vient charger ; l'argent arrive quand il repart.
 
 **Commandes industrielles** : jusqu'à trois à la fois, payées 1,4 fois le prix, en 2 à 5 jours. Une commande manquée ne coûte rien.
 
-**Rythme mesuré** (modèle économique, joueur moyen) : terrain vers le jour 45, laminoir vers le jour 60. Ensuite, environ 6 900 € par jour contre 2 200 € sans raffinerie.
+**Rythme mesuré** (modèle économique, joueur moyen) : terrain vers le jour 45, laminoir vers le jour 65. Ensuite, environ 6 800 € par jour contre 2 100 € sans raffinerie.
