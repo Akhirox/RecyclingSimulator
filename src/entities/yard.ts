@@ -3,6 +3,7 @@ import type { PhysicsWorld } from '../physics/physicsWorld';
 import { addStaticBox } from '../physics/bodyFactory';
 import { WORLD } from '../data/world';
 import { SCENERY } from '../data/scenery';
+import { FACTORY_SITE } from '../data/factory';
 import { MATERIALS } from '../data/materials';
 import { flatMaterial, signMaterial, contrastText } from '../render/materials';
 import { boxGeo, planeGeo, scaleUV, surface } from '../render/textures';
@@ -30,6 +31,8 @@ export interface Yard {
   aoHidden: THREE.Object3D[];
   /** Plants the AO pass draws without their leaf cards. */
   aoPartial: THREE.Mesh[];
+  /** Stands on the land that is for sale (entities/refinery.ts hides it). */
+  containers: THREE.Object3D;
   /** Each frame: lamps, wind, smoke, birds, wind turbines. */
   update(frameDt: number, atmosphere: AtmosphereSample, eye: { x: number; z: number }, farLaneBusy: boolean): void;
 }
@@ -55,11 +58,13 @@ export function buildYard(scene: THREE.Scene, physics: PhysicsWorld): Yard {
 
   const plants = new THREE.Group(), far = new THREE.Group();
   root.add(plants, far);
-  buildPlants(plants, dressing.bushes, dressing.flowers);
+  const landHedge = new THREE.Group();
+  buildPlants(plants, dressing.bushes, dressing.flowers, landHedge);
   addSprigs(plants, dressing.sprigs, SCENERY.seed + 5);
   buildTrees(plants, far);
   buildTerrain(far);
   const marks = buildLandmarks(far);
+  marks.containers.add(landHedge);
   const life = new SceneryLife(root, marks.rotors, marks.chimneys);
   const traffic = new SceneryTraffic(root), pigeons = new Pigeons(root);
   far.traverse((o) => { if (!marks.rotors.includes(o)) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
@@ -69,6 +74,7 @@ export function buildYard(scene: THREE.Scene, physics: PhysicsWorld): Yard {
 
   const lamp = root.getObjectByName('office-lamp') as THREE.PointLight;
   return {
+    containers: marks.containers,
     aoHidden,
     aoPartial,
     update(dt, a, eye, farLaneBusy) {
@@ -430,19 +436,16 @@ export function officeScreenPose(): { x: number; y: number; z: number } {
   return { x: o.x + o.desk.offsetX, y: o.desk.h + 0.22 + o.screen.h / 2, z: deskZ + 0.1 - 0.01 };
 }
 
-/** Wooden plank fence on a block base, with posts, and the two gates. */
-function buildFence(root: THREE.Object3D, physics: PhysicsWorld): void {
-  const H = WORLD.ground.halfSize;
+/** One straight run of wooden fence, centered there. `open`: ends (−1, 1) that go into a gate pillar, without a post of their own. */
+export function fenceRun(root: THREE.Object3D, block: (x: number, y: number, z: number, w: number, h: number, d: number) => void, cx: number, cz: number, len: number, alongX: boolean, open: readonly number[] = []): void {
   const f = SCENERY.fence;
   const planks = surface('boards', { color: f.tint });
   const base = surface('blocks');
   const post = surface('paint', { color: f.postColor, metalness: 0.35 });
   const cap = surface('boards', { color: 0xd8c8b4 });
-  const g = WORLD.gates;
-  /** One straight run, centered there. `open`: ends (−1, 1) that go into a gate pillar, without a post of their own. */
-  const run = (cx: number, cz: number, len: number, alongX: boolean, open: readonly number[] = []) => {
+  {
     const w = alongX ? len : f.thickness, d = alongX ? f.thickness : len;
-    solid(physics, cx, f.height / 2, cz, w, f.height, d);
+    block(cx, f.height / 2, cz, w, f.height, d);
     deco(root, cx, f.base / 2, cz, alongX ? len : f.thickness + 0.08, f.base, alongX ? f.thickness + 0.08 : len, base);
     deco(root, cx, f.base + (f.height - f.base) / 2, cz, w, f.height - f.base, d, planks);
     // Posts and top rail on both faces.
@@ -460,10 +463,20 @@ function buildFence(root: THREE.Object3D, physics: PhysicsWorld): void {
       deco(root, cx + (alongX ? 0 : off), f.height - 0.08, cz + (alongX ? off : 0), alongX ? len : 0.06, 0.1, alongX ? 0.06 : len, cap);
     }
     deco(root, cx, f.height + 0.03, cz, alongX ? len : 0.34, 0.06, alongX ? 0.34 : len, cap);
-  };
+  }
+}
+
+/** The yard's fence, and the two gates. The way through to the refinery's land belongs to entities/refinery.ts. */
+function buildFence(root: THREE.Object3D, physics: PhysicsWorld): void {
+  const H = WORLD.ground.halfSize, f = SCENERY.fence, g = WORLD.gates;
+  const base = surface('blocks'), cap = surface('boards', { color: 0xd8c8b4 });
+  const run = (cx: number, cz: number, len: number, alongX: boolean, open?: readonly number[]) =>
+    fenceRun(root, (...b) => solid(physics, ...b), cx, cz, len, alongX, open);
   run(0, -H, 2 * H, true);
   run(-H, 0, 2 * H, false);
-  run(H, 0, 2 * H, false);
+  const way = FACTORY_SITE.gate;
+  run(H, (-H + way.z0) / 2, way.z0 + H, false);
+  run(H, (way.z1 + H) / 2, H - way.z1, false);
   // South fence: three runs around the entry (east) and exit (west) gates.
   const gw = g.width / 2, pw = gw + 0.25;
   // Each run ends in the middle of the pillar: no face of the one lies in a face of the other.
@@ -490,7 +503,7 @@ function buildFence(root: THREE.Object3D, physics: PhysicsWorld): void {
 }
 
 /** Hedges and flowers outside the fence, weeds and tufts at its foot, the bushes of the planters and the lawn. */
-function buildPlants(root: THREE.Object3D, bushes: PlantSpot[], flowers: PlantSpot[]): void {
+function buildPlants(root: THREE.Object3D, bushes: PlantSpot[], flowers: PlantSpot[], landHedge: THREE.Object3D): void {
   const s = SCENERY, H = WORLD.ground.halfSize, g = WORLD.gates, o = WORLD.office;
   const rnd = seeded(s.seed);
   const nearGate = (x: number, m: number) => [g.entryX, g.exitX].some((gx) => Math.abs(x - gx) < g.width / 2 + m);
@@ -503,6 +516,7 @@ function buildPlants(root: THREE.Object3D, bushes: PlantSpot[], flowers: PlantSp
       const scale = 1.3 + rnd() * (w > 0 ? 0.7 : 1.5), off = H + 0.15 + scale * 0.92, along = t + (rnd() - 0.5) * 1.2;
       const x = u ? u * off : along, z = w ? w * off : along;
       if (z > H && nearGate(x, 6)) continue;
+      if (x > H && z > FACTORY_SITE.gate.z0 - 2.5 && z < FACTORY_SITE.gate.z1 + 2.5) continue;
       list.push({ x, z, y: -0.06, scale, color: rnd() < 0.22 ? pick(rnd, [0xe8a0bc, 0xf2ead8, 0xc0a4e4, 0xf0d060]) : undefined });
     }
   }
@@ -510,7 +524,10 @@ function buildPlants(root: THREE.Object3D, bushes: PlantSpot[], flowers: PlantSp
   for (const [cx, cz] of [[-H, H], [H, H]]) {
     for (let i = 0; i < 4; i++) list.push({ x: cx - Math.sign(cx) * (0.5 + rnd() * 1.6), z: cz - Math.sign(cz) * (0.45 + rnd() * 0.5), scale: 0.4 + rnd() * 0.4 });
   }
-  addBushes(root, list, s.seed + 1);
+  // Those on the land for sale go with it.
+  const L = FACTORY_SITE.land, onLand = (p: PlantSpot) => p.x > H && p.z > L.z0 - 1 && p.z < L.z1 + 1.5;
+  addBushes(root, list.filter((p) => !onLand(p)), s.seed + 1);
+  addBushes(landHedge, list.filter(onLand), s.seed + 7);
   // Flower box under the office window.
   const wx = o.x + o.window.offsetX, boxZ = o.z - o.d / 2 - 0.25, boxY = o.window.bottom - 0.16;
   for (let i = 0; i < 7; i++) flowers.push({ x: wx + (i / 6 - 0.5) * (o.window.width - 0.35), z: boxZ, y: boxY, scale: 1 });

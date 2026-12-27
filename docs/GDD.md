@@ -796,10 +796,35 @@ Chaque étape doit rester jouable et testable.
 - ~~Tri optique~~ (livré), usine entièrement automatisée
 - [x] Second quai de déchargement (§ 8.8)
 - [x] Ligne de tri : arrêt par pièce et d'urgence, trois vitesses, broyeur, aiguillage, vrais fantômes (§ 8.5)
-- Agrandissement du terrain
+- [x] Agrandissement du terrain : la raffinerie (§ 14)
 - **Coop en ligne** (hôte qui fait autorité, WebRTC ou WebSocket)
 - Emballage pour Steam (Electron / Tauri)
 
 ## 13. Hors périmètre de la v0.1
 
 Machines, employés, incinérateur, toxiques, négociation, réputation des vendeurs, coop, sons élaborés, assets 3D externes, menus d'options avancés.
+
+## 14. La raffinerie (fin de partie, livrée)
+
+Une fois le tri bien rodé, le joueur ne vend plus ses métaux bruts : il les transforme. Valeurs dans `data/factory.ts`, règles pures dans `systems/factory.ts`.
+
+**La chaîne** : métal trié → **poudre** (broyage) → **lingot brut** (fonderie) → **lingot pressé** (presse) → **bobine** (laminoir). Rien ne se perd en route. Le tri reste la seule source de métal.
+
+| Produit (× le cours du métal) | Acier | Aluminium | Cuivre |
+|---|---|---|---|
+| Poudre | 2,0 | 1,5 | 1,25 |
+| Lingot brut | 3,0 | 2,1 | 1,5 |
+| Lingot pressé | 4,2 | 2,8 | 1,8 |
+| Bobine | 6,2 | 3,9 | 2,35 |
+
+**S'agrandir** (boutique, onglet « Usine ») : d'abord le terrain à l'est (6 000 €, niveau 8), derrière la palissade « Terrain à vendre ». Puis les ateliers, dans l'ordre de la chaîne : broyage 4 000 €, fonderie 8 000 € (niveau 9), presse 7 000 € (niveau 10), laminoir 16 000 € (niveau 12). Trois niveaux chacun. Acheté en journée, un atelier sort de terre en 40 s derrière ses échafaudages ; acheté le soir, il est prêt le matin. Autour : entrepôt (500 kg au départ, jusqu'à 12 t), drone plus fort, toits solaires (−60 % d'électricité), équipe de nuit.
+
+**Le drone cargo** vient avec le broyage. Il prend le métal dans les bennes, le plus cher d'abord, et le verse dans la trémie. La collecte automatique lui laisse ces bennes.
+
+**La coulée** : au pupitre de la fonderie, dans les 9 dernières secondes de chauffe, E quand l'aiguille est dans le vert donne 12 % de la valeur du lot et de l'expérience. Sinon, la coulée se fait seule, sans prime. N arrête ou relance un atelier.
+
+**L'ordinateur, onglet « Usine »** : ce que le drone va chercher, ce qui se transforme ou se garde, le stock et le prix de chaque produit, les ventes, l'expédition automatique. Un camion vient charger ; l'argent arrive quand il repart.
+
+**Commandes industrielles** : jusqu'à trois à la fois, payées 1,4 fois le prix, en 2 à 5 jours. Une commande manquée ne coûte rien.
+
+**Rythme mesuré** (modèle économique, joueur moyen) : terrain vers le jour 45, laminoir vers le jour 60. Ensuite, environ 6 900 € par jour contre 2 200 € sans raffinerie.

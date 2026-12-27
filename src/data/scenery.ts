@@ -56,13 +56,13 @@ export const SCENERY = {
     near: 52, mid: 170, forest: 900,
     midFrom: 52, midTo: 150,
     clear: [
-      { x0: -20, z0: -62, x1: 34, z1: -30 }, { x0: -46, z0: -56, x1: -18, z1: -34 }, { x0: -48, z0: -30, x1: -30, z1: 16 },
-      { x0: 30, z0: -24, x1: 50, z1: 14 }, { x0: 2, z0: 41, x1: 14, z1: 48 }, { x0: -340, z0: -131, x1: 340, z1: -113 },
+      { x0: -20, z0: -62, x1: 54, z1: -30 }, { x0: -46, z0: -56, x1: -18, z1: -34 }, { x0: -48, z0: -30, x1: -30, z1: 16 },
+      { x0: 30, z0: -34, x1: 70, z1: 12 }, { x0: 60, z0: -31, x1: 140, z1: -20 }, { x0: 60, z0: -2, x1: 140, z1: 9 }, { x0: 2, z0: 41, x1: 14, z1: 48 }, { x0: -340, z0: -131, x1: 340, z1: -113 },
     ],
     /** Rows of poplars: from (x0, z0) to (x1, z1). */
     poplars: [
       { x0: -70, z0: 46, x1: -14, z1: 46, step: 7 }, { x0: 22, z0: 46, x1: 78, z1: 46, step: 7 },
-      { x0: 52, z0: -40, x1: 52, z1: 22, step: 7.5 },
+      { x0: 72, z0: -17, x1: 72, z1: -5, step: 6 }, { x0: 72, z0: 13, x1: 72, z1: 31, step: 6 },
     ],
   },
   tufts: 420, flowers: 130,
@@ -71,7 +71,7 @@ export const SCENERY = {
   landmarks: {
     hall: { x: 3, z: -47, w: 36, d: 18, eave: 7.6, teeth: 5, toothRise: 2.6, wall: 0xf0e8d8, band: 0x2f7f86, roof: 0x9aa7ad, trim: 0xf0a52e, doors: [-11, -2, 7] },
     silos: [{ x: 27.5, z: -42, r: 2.3, h: 10.5 }, { x: 32.6, z: -43.5, r: 2.3, h: 10.5 }],
-    waterTower: { x: 44, z: -26, h: 17, r: 3.4, color: 0xf2efe6, stripe: 0xd2573a },
+    waterTower: { x: 45, z: -44, h: 17, r: 3.4, color: 0xf2efe6, stripe: 0xd2573a },
     gantry: { x: -33, z: -44, span: 20, depth: 10, h: 11.5, color: 0xeda42a },
     heaps: [{ x: -32, z: -44, r: 7.5, h: 5.2 }, { x: -38.5, z: -17, r: 5, h: 4.4 }],
     excavator: { x: -37.5, z: -7.5, rot: 2.95, color: 0xeb8a1e },
@@ -120,7 +120,7 @@ export const SCENERY = {
     tank: { x: 23.8, z: -24.6 },
     /** Lamp posts just outside the fence, leaning over it. */
     lamps: [
-      { x: -31, z: -15 }, { x: -31, z: 15 }, { x: 31, z: -15 }, { x: 31, z: 15 }, { x: -15, z: -31 }, { x: 15, z: -31 },
+      { x: -31, z: -15 }, { x: -31, z: 15 }, { x: 31, z: -16.6 }, { x: 31, z: 15 }, { x: -15, z: -31 }, { x: 15, z: -31 },
     ],
   },
   /** Fence, inside, between its posts (every 3 m). Kept clear of the posters, of the mural's place and of the gates. */
@@ -129,7 +129,7 @@ export const SCENERY = {
     { kind: 'trellis', side: 'n', t: -4.5, color: FLOWERS.white },
     { kind: 'extinguisher', side: 'w', t: -14.2 }, { kind: 'trellis', side: 'w', t: -7.5, color: FLOWERS.violet }, { kind: 'tools', side: 'w', t: -1.5 },
     { kind: 'trellis', side: 'w', t: 1.5, color: FLOWERS.yellow }, { kind: 'notice', side: 'w', t: 4.5 }, { kind: 'trellis', side: 'w', t: 10.5, color: FLOWERS.pink },
-    { kind: 'cabinet', side: 'e', t: -19.8 }, { kind: 'trellis', side: 'e', t: -16.5, color: FLOWERS.red }, { kind: 'extinguisher', side: 'e', t: -10.2 },
+    { kind: 'cabinet', side: 'e', t: -19.8 }, { kind: 'trellis', side: 'e', t: -16.5, color: FLOWERS.red }, { kind: 'extinguisher', side: 'e', t: -8.4 },
     { kind: 'trellis', side: 'e', t: -4.5, color: FLOWERS.white }, { kind: 'hose', side: 'e', t: -1.6 }, { kind: 'trellis', side: 'e', t: 4.5, color: FLOWERS.violet },
     { kind: 'notice', side: 'e', t: 7.5 }, { kind: 'trellis', side: 'e', t: 10.5, color: FLOWERS.pink },
     { kind: 'trellis', side: 's', t: -15.9, color: FLOWERS.white }, { kind: 'hose', side: 's', t: -7.4 }, { kind: 'trellis', side: 's', t: -4.35, color: FLOWERS.red },

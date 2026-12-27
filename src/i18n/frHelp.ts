@@ -20,7 +20,7 @@ export const frHelp = {
       wrongBin: 'Une erreur de tri', composite: 'Un objet mixte', zoneFull: 'Quai saturé', broom: 'Le grand balai', heavy: 'Charge lourde', sellBin: 'Benne bien remplie',
       weighing: 'Pesée suspecte', reputation: 'Votre réputation', find: 'Un objet rare', dropoff: 'Benne déposée', machine: 'Poser une machine', line: 'Piloter la ligne',
       robot: 'Votre robot trieur', gate: 'L\'accueil', intercom: 'L\'interphone', impact: 'Pollution', closing: 'Bientôt 19 h', contracts: 'Les contrats', orders: 'Encore du temps ?', untidy: 'Des restes d\'hier',
-      decor: 'Embellir le centre',
+      decor: 'Embellir le centre', land: 'Voir plus grand', refinery: 'L\'usine tourne', pour: 'La coulée',
     } as Record<TipId, string>,
     text: {
       wrongBin: 'Un mauvais objet dans une benne fait baisser sa pureté, donc son prix de vente : 10 % d\'intrus, c\'est 20 % de moins. Le panneau de la benne affiche la pureté.',
@@ -44,6 +44,9 @@ export const frHelp = {
       orders: 'Le site est vide ! Commandez un lot de ferraille au bureau pour gagner plus, ou fermez pour garder votre avance.',
       untidy: 'Les restes d\'hier occupent encore le quai. Débarrassez-les avant l\'arrivée des premiers clients.',
       decor: 'Une décoration vous attend en stock : touche B pour la sortir, molette pour la tourner, clic pour la poser. Plus votre centre a de charme, plus votre réputation monte.',
+      land: 'Le terrain derrière la palissade, à l\'est de la cour, est à vendre (boutique, onglet Usine). Vous pourrez y transformer vos métaux en poudre, en lingots puis en bobines, bien mieux payés.',
+      refinery: 'Le drone vide vos bennes pour l\'usine : inutile de vendre le métal vous-même. Tout se règle au bureau, onglet Usine : ce qu\'il va chercher, ce qui se transforme, ce qui se vend.',
+      pour: 'À la fonderie, tenez-vous au pupitre en fin de fusion : touche E quand la jauge est dans le vert, et la coulée rapporte une prime. Sinon, elle se fait toute seule.',
     } as Record<TipId, string>,
   },
   reputation: {
@@ -66,7 +69,7 @@ export const frHelp = {
     event: (e: string) => `Événement : ${e}`,
     actions: {
       endDay: 'Finir la journée', client: 'Faire venir un client', suspect: 'Client au poids suspect', queue: 'File de 4 clients', lot: 'Tas à trier', find: 'Trouvaille', composites: 'Objets à casser',
-      clean: 'Vider le site', fillBins: 'Remplir les bennes', unlock: 'Tout débloquer', machines: 'Une machine de chaque', demo: 'Ligne de tri montée', lineTier: 'Ligne : vitesse suivante',
+      clean: 'Vider le site', fillBins: 'Remplir les bennes', unlock: 'Tout débloquer', machines: 'Une machine de chaque', demo: 'Ligne de tri montée', lineTier: 'Ligne : vitesse suivante', factory: 'Usine complète, puis au maximum',
       robots: '3 robots au travail', decor: 'Toutes les décorations', decorYard: 'Centre tout décoré', level: '+1 niveau', modules: 'Tous les modules', tutorial: 'Refaire les premiers pas', tips: 'Revoir les astuces', restart: 'Nouvelle partie de test',
     },
     done: 'Fait',

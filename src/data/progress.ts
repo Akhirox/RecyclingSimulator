@@ -87,7 +87,7 @@ export const COMBO = {
 /** Lifetime counters shown and used by the challenges. */
 export type StatId =
   | 'sorted' | 'sortedKg' | 'wasteSorted' | 'bestCombo' | 'bestThrow' | 'soldEur' | 'cleanDays' | 'bestStreak'
-  | 'clients' | 'finds' | 'contracts' | 'perfectDays' | 'broken';
+  | 'clients' | 'finds' | 'contracts' | 'perfectDays' | 'broken' | 'refinedKg' | 'pours' | 'orders';
 
 export interface MilestoneDef {
   id: string;
@@ -114,6 +114,9 @@ export const MILESTONES: MilestoneDef[] = [
   ...tiers('clients', [[20, 20, 0], [150, 120, 150]]),
   ...tiers('finds', [[1, 20, 0], [6, 100, 150], [16, 750, 2000]]),
   ...tiers('contracts', [[1, 30, 0], [10, 200, 300]]),
+  ...tiers('refinedKg', [[200, 60, 0], [5000, 250, 500], [40000, 800, 3000]]),
+  ...tiers('pours', [[1, 40, 0], [25, 200, 300], [120, 500, 1000]]),
+  ...tiers('orders', [[1, 40, 0], [12, 300, 800]]),
 ];
 
 /** Grade of a day, from a score out of 100 (GDD § 3.2). */

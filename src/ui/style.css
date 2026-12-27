@@ -74,6 +74,8 @@ kbd.mouse { background: linear-gradient(#ffe08a, var(--accent)); box-shadow: 0 3
   background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.5); overflow: hidden; }
 .throw-gauge .fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--good), var(--accent) 60%, var(--bad)); }
 .throw-gauge .fill.full { animation: gauge-pulse 0.25s infinite alternate; }
+.throw-gauge.melt { width: 300px; height: 18px; }
+.throw-gauge.melt .fill, .throw-gauge.melt.perfect .fill { background: none; border-right: 5px solid #fff; box-sizing: border-box; animation: none; filter: drop-shadow(0 0 2px #000); }
 @keyframes gauge-pulse { from { filter: brightness(1); } to { filter: brightness(1.6); } }
 .throw-gauge.perfect { border-color: #fff; box-shadow: 0 0 12px #8ef08a; }
 .throw-gauge.perfect .fill { background: #8ef08a; }
@@ -323,6 +325,25 @@ kbd.mouse { background: linear-gradient(#ffe08a, var(--accent)); box-shadow: 0 3
 .mini span { position: absolute; left: 0; top: 0; bottom: 0; }
 .stock .mini { margin-top: 5px; }
 .get { font-weight: 800; color: var(--good); font-size: 16px; }
+.tile .v.small { font-size: 18px; }
+
+/* Refinery: stages across, metals down. */
+.fx { display: grid; grid-template-columns: 110px repeat(5, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+.fx-head { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; background: var(--panel-2); border-top: 3px solid var(--line-2); }
+.fx-head.run { border-top-color: var(--good); }
+.fx-head.off { opacity: 0.45; }
+.fx-head b { font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px; }
+.fx-head small { flex: 1; font-size: 12px; color: var(--muted); min-height: 30px; }
+.fx-head button, .fx-cell button { padding: 5px 8px; font-size: 12.5px; }
+.fx-metal { display: flex; align-items: center; gap: 6px; font-weight: 800; text-transform: uppercase; font-size: 13px; }
+.fx-cell { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; background: rgba(255,255,255,0.03); border-left: 3px solid transparent; }
+.fx-cell.has { background: var(--panel-2); border-left-color: var(--mc); }
+.fx-cell.off { background: none; }
+.fx-cell b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.fx-cell small { font-size: 12px; color: var(--muted); }
+.fx-cell .none { visibility: hidden; }
+.fx-cell .tg { color: var(--muted); }
+.fx-cell .tg.on { color: var(--good); }
 
 .stat-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; }
 .tile { padding: 10px 14px; background: var(--panel-2); clip-path: var(--chamfer-s); border-top: 3px solid var(--line-2); }

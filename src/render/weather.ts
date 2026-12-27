@@ -5,18 +5,18 @@ import { WORLD } from '../data/world';
 /** A roof the rain does not go through: rectangle on the ground and height (m). */
 export interface Roof { x0: number; z0: number; x1: number; z1: number; y: number }
 
-const MAX_ROOFS = 4;
+const MAX_ROOFS = 6;
 
 /** Uniforms shared by the rain and the wet ground. */
 export const roofUniforms = {
   uRoofs: { value: Array.from({ length: MAX_ROOFS }, () => new THREE.Vector4(0, 0, 0, 0)) },
-  uRoofY: { value: new THREE.Vector4(0, 0, 0, 0) },
+  uRoofY: { value: Array<number>(MAX_ROOFS).fill(0) },
 };
 
 /** Slot 0 is the office (fixed); the others are free for roofs the player buys. */
 export function setRoof(slot: number, r: Roof | null): void {
   roofUniforms.uRoofs.value[slot].set(r?.x0 ?? 0, r?.z0 ?? 0, r?.x1 ?? 0, r?.z1 ?? 0);
-  roofUniforms.uRoofY.value.setComponent(slot, r?.y ?? 0);
+  roofUniforms.uRoofY.value[slot] = r?.y ?? 0;
 }
 
 {
@@ -26,7 +26,7 @@ export function setRoof(slot: number, r: Roof | null): void {
 
 /** GLSL: 1 when the point is under a roof. */
 export const ROOF_GLSL = /* glsl */ `
-  uniform vec4 uRoofs[${MAX_ROOFS}]; uniform vec4 uRoofY;
+  uniform vec4 uRoofs[${MAX_ROOFS}]; uniform float uRoofY[${MAX_ROOFS}];
   float underRoof(vec3 p) {
     float k = 0.0;
     for (int i = 0; i < ${MAX_ROOFS}; i++) {

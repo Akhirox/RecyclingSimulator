@@ -2,6 +2,7 @@ import { frProgress } from './frProgress';
 import { frHelp } from './frHelp';
 import { frRobots } from './frRobots';
 import { frLine } from './frLine';
+import { frFactory } from './frFactory';
 import { frDecor } from './frDecor';
 import { frContent } from './frContent';
 import { frHammer } from './frHammer';
@@ -13,6 +14,7 @@ export const fr = {
   ...frHelp,
   ...frRobots,
   line: frLine,
+  factory: frFactory,
   ...frDecor,
   ...frHammer,
   ...frClients,
@@ -559,8 +561,10 @@ export const fr = {
     progress: 'Robot joueur',
     progressStats: (level: number, xp: number, combo: number) => `niveau ${level} · ${Math.round(xp)} XP · série ${combo}`,
     line: 'Ligne de tri',
+    factory: 'Usine',
     fixes: 'Correctifs',
     fixStats: (pairs: number, spikes: number) => `${pairs} objets à séparer · ${spikes} sauts de souris`,
+    factoryStats: (kg: number, cap: number, sales: number, energy: number) => `${Math.round(kg)} / ${cap} kg · ventes ${Math.round(sales)} € · électricité ${Math.round(energy)} €`,
     lineStats: (pieces: number, carried: number, ejected: number, jams: number) => `${pieces} pièces · ${carried} sur les tapis · ${ejected} éjectés · ${jams} débourrages`,
     notYet: '(étape suivante)',
   },

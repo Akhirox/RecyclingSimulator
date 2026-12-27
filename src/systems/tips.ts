@@ -6,6 +6,7 @@ import { stockTotal } from './machines';
 import { isRealLine, lines } from './line';
 import { zoneLimitKg } from './shop';
 import { waitingClient } from './reception';
+import { factoryLock, isBuilt, nextFactoryPrice } from './factory';
 
 /** What the world says, for the tips (GDD § 3.5). */
 export interface TipContext {
@@ -36,6 +37,9 @@ export function tipDue(state: GameState, id: TipId, c: TipContext): boolean {
     case 'line': return lines(state).some(isRealLine);
     case 'robot': return state.team.robots.length > 0;
     case 'decor': return Object.values(state.decor.stock).some((n) => (n ?? 0) > 0);
+    case 'land': { const p = nextFactoryPrice(state, 'land'); return p !== null && !factoryLock(state, 'land') && state.money >= p * TIPS.landShare; }
+    case 'refinery': return isBuilt(state, 'mill');
+    case 'pour': return isBuilt(state, 'foundry');
     case 'impact': return state.impact >= TIPS.impact;
     case 'closing': return realSecondsLeft(state) <= TIPS.closingS && c.wasteKg > 0;
     case 'contracts': return state.contracts.offers.length > 0;

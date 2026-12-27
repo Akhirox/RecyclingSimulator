@@ -87,6 +87,7 @@ export class Soundscape {
         case 'upgradeMachine':
         case 'upgradeLine':
         case 'placeOrder':
+        case 'buyFactory':
         case 'buyDecor':
         case 'buyLandmark':
           return () => (d.state.money < before ? this.v.buy() : this.v.denied());
@@ -105,6 +106,7 @@ export class Soundscape {
           return () => this.v.machineUp();
         case 'setSorter':
         case 'setSplitter':
+        case 'setPlant':
           return () => this.v.click();
         case 'toggleMachine':
         case 'stopLine':
@@ -155,6 +157,17 @@ export class Soundscape {
   hammerHit(on: 'item' | 'composite' | 'ground' | 'solid', k: number, piston: boolean, pos: Vec3): void {
     this.v.hammer(on, k, pos);
     if (piston) this.v.piston(pos);
+  }
+
+  private refineryLoop: Loop | null = null;
+  /** The refinery's nearest machine at work (null: silence). */
+  refinery(at: Vec3 | null, on: boolean): void {
+    if (at) {
+      this.refineryLoop ??= this.v.conveyorLoop(at);
+      this.refineryLoop?.at(at);
+      this.refineryLoop?.set('speed', 0.6);
+    }
+    this.refineryLoop?.level(at && on ? 1 : 0, 0.3);
   }
 
   /** Tool taken out or put away. */

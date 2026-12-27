@@ -19,6 +19,8 @@ export interface Landmarks {
   chimneys: THREE.Vector3[];
   /** Windows lit at dusk. */
   windows: THREE.MeshStandardMaterial;
+  /** Containers standing on the land that is for sale: gone once the player buys it. */
+  containers: THREE.Object3D;
 }
 
 const STEEL = 0x8b939a, DARK = 0x3a4046;
@@ -32,7 +34,6 @@ export function buildLandmarks(root: THREE.Object3D): Landmarks {
   scrapYard(kit);
   excavator(kit);
   bales(kit);
-  for (const c of SCENERY.landmarks.containers) container(kit, c.x, c.level * 2.6, c.z, Math.PI / 2, c.color);
   farm(kit);
   town(kit, windows);
   const chimneys = factory(kit, windows);
@@ -41,7 +42,11 @@ export function buildLandmarks(root: THREE.Object3D): Landmarks {
   skyline(kit, windows);
   const rotors = turbines(kit, root);
   kit.build(root, false);
-  return { rotors, chimneys, windows };
+  const boxes = new Kit(), containers = new THREE.Group();
+  for (const c of SCENERY.landmarks.containers) container(boxes, c.x, c.level * 2.6, c.z, Math.PI / 2, c.color);
+  boxes.build(containers, false);
+  root.add(containers);
+  return { rotors, chimneys, windows, containers };
 }
 
 /** Pane of glass on a wall; lit from inside in the evening. */

@@ -2,6 +2,25 @@
 
 ## [Non publié] — v0.1 en cours
 
+### La raffinerie : une fin de partie
+- **Terrain à vendre** à l'est de la cour (boutique, nouvel onglet « Usine »). Une fois acheté, la palissade s'ouvre sur 1 200 m², avec un quai et une voie pour les camions.
+- **Quatre ateliers** à la suite : broyage (poudre), fonderie (lingots bruts), presse (lingots pressés), laminoir (bobines). Chaque étape vaut plus cher, l'acier surtout : une bobine vaut 6 fois le métal brut. Trois niveaux par atelier.
+- **Chantiers visibles** : l'atelier monte derrière ses échafaudages, puis ses machines tournent vraiment.
+- **Drone cargo** : il vide les bennes de métal et ravitaille l'usine tout seul.
+- **Coulée à la main** : au pupitre de la fonderie, E quand l'aiguille est dans le vert, pour une prime.
+- **Entrepôt**, toits solaires, équipe de nuit.
+- **Onglet « Usine » sur l'ordinateur** : stock, prix, ateliers, ventes, expédition automatique, commandes industrielles.
+- Trois astuces, trois séries de défis, lignes dans le bilan du soir. F2 : « Usine complète ». F3 : ligne « Usine ».
+
+### Décisions (raffinerie)
+- Aucune perte de métal en route : la transformation est toujours un gain, le choix porte sur le temps et la place.
+- Le tri reste la seule source de métal : l'usine n'achète rien.
+- Un drone plutôt qu'un chariot : rien ne gêne le joueur, les robots ni les véhicules dans la cour.
+- Les produits raffinés ont leur propre marché : en vendre ne fait pas baisser le cours du métal brut.
+- Les emplacements des bâtiments sont fixes, pour que la chaîne se lise d'un coup d'œil.
+- Le camion de la raffinerie a sa propre route et ne croise pas les clients. Il n'arrête pas le joueur et ne s'arrête pas pour lui.
+- Le château d'eau, un lampadaire et des peupliers ont changé de place pour libérer le terrain.
+
 ### Corrigé : objets ronds bloqués au sol
 - Des objets ronds (boîtes, tapis roulés, pots…) devenaient impossibles à attraper et à pousser au balai une fois arrêtés. Le jeu les endormait de force, et le moteur physique les perdait. Ils sont maintenant freinés, et s'endorment d'eux-mêmes.
 

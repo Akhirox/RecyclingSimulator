@@ -46,8 +46,13 @@ export class Reticle {
     h.querySelector('b')!.textContent = ok && combo >= 2 ? `×${combo}` : ok ? '' : '✕';
   }
 
-  /** Throw power gauge, shown while the right button is held. */
-  updateGauge(charge: number | null, perfect = false): void {
+  /** Throw power gauge, shown while the right button is held. With a `zone`: a needle to stop inside it (the melt). */
+  updateGauge(charge: number | null, perfect = false, zone: { from: number; to: number } | null = null): void {
+    this.gauge.classList.toggle('melt', zone !== null);
+    if (zone) {
+      const a = `${zone.from * 100}%`, b = `${zone.to * 100}%`;
+      this.gauge.style.background = `linear-gradient(90deg, #3d6f9e ${a}, #58d06a ${a}, #58d06a ${b}, #e0523a ${b})`;
+    } else this.gauge.style.background = '';
     this.gauge.classList.toggle('perfect', perfect);
     this.gauge.classList.toggle('hidden', charge === null);
     if (charge === null) return;

@@ -14,6 +14,8 @@ import type { MaterialId } from '../data/materials';
 import { MACHINES, MACHINE_ORDER, LINE_ORDER, type MachineKind } from '../data/machines';
 import { canBuyMachine, isUnlocked, machineCount, sellTier, stockOf, resaleValue } from '../systems/machines';
 import { lineSpeedHtml } from './lineView';
+import { bindFactory, factoryHtml, factoryShopHtml, type FactoryHandlers } from './factoryView';
+import { canDeliver } from '../systems/factory';
 import { ICONS, MACHINE_ICONS, hex, keycap } from './kit';
 import { controlsCard } from './hud';
 import { bindDecor, decorHtml, type DecorHandlers } from './decorView';
@@ -41,6 +43,7 @@ export interface OfficeHandlers {
   contract(id: string): void;
   pauseCollection(paused: boolean): void;
   team: TeamHandlers;
+  factory: FactoryHandlers;
 }
 
 export interface TitleHandlers {
@@ -64,11 +67,12 @@ export interface ShopHandlers {
   next(): void;
   team: TeamHandlers;
   decor: DecorHandlers;
+  factory: FactoryHandlers;
 }
 
-type OfficeTab = 'site' | 'sell' | 'contracts' | 'orders' | 'team';
+type OfficeTab = 'site' | 'sell' | 'contracts' | 'orders' | 'team' | 'factory';
 type RobotTab = 'modules' | 'challenges' | 'collection';
-type ShopTab = 'line' | 'robots' | 'gear' | 'growth' | 'decor';
+type ShopTab = 'line' | 'robots' | 'gear' | 'growth' | 'factory' | 'decor';
 
 interface WindowOpts {
   icon: string;
@@ -229,7 +233,7 @@ export class Screens {
     const sellable = state.bins.filter((b) => previewSale(state.market, b).totalKg > 0).length;
     const orderable = state.orders.filter((o) => canOrder(state, o)).length;
     const body = tab === 'site' ? this.officeSite(state, zoneKg, waste, soldToday)
-      : tab === 'sell' ? this.officeSell(state) : tab === 'team' ? teamHtml(state, h.team.live) : tab === 'contracts' ? contractsHtml(state) : this.officeOrders(state);
+      : tab === 'sell' ? this.officeSell(state) : tab === 'team' ? teamHtml(state, h.team.live) : tab === 'contracts' ? contractsHtml(state) : tab === 'factory' ? factoryHtml(state) : this.officeOrders(state);
     const slots = state.team.robots.filter((p) => freeSlots(p) > 0).length;
     const closeNote = !can ? `<p class="err">${fr.goal.notYet}</p>`
       : waste > 0 ? `<p class="err">${fr.goal.closeWarning(fr.kg(waste), fr.eur0(leftoverPenalty(waste)))}</p>` : '';
@@ -241,6 +245,7 @@ export class Screens {
         { id: 'contracts', label: fr.contracts.tab, icon: ICONS.paper, badge: canAccept(state) ? state.contracts.offers.length : 0 },
         { id: 'orders', label: fr.office.tabOrders, icon: ICONS.phone, badge: orderable },
         { id: 'team', label: fr.team.tab, icon: ICONS.robot, badge: slots },
+        ...(state.factory.owned.land > 0 ? [{ id: 'factory', label: fr.factory.tab, icon: ICONS.factory, badge: state.factory.orders.filter((o) => canDeliver(state, o)).length }] : []),
       ],
       tab, body,
       foot: `<button data-act="resume">${fr.office.resume}</button>
@@ -256,6 +261,7 @@ export class Screens {
     this.on('[data-order]', (b) => h.order(b.dataset.order!));
     this.on('[data-collect]', (b) => h.pauseCollection(b.dataset.collect === 'pause'));
     if (tab === 'team' && this.fresh) bindTeam(this.el, state, h.team, () => this.showOffice(state, zoneKg, wasteKg, h));
+    if (tab === 'factory') bindFactory((s, f) => this.on(s, f), h.factory);
     this.on('[data-act=resume]', h.resume);
     this.on('[data-act=shop]', h.shop);
     this.on('[data-act=end]', h.endDay);
@@ -379,12 +385,14 @@ export class Screens {
         ${line(fr.report.fees, r.fees, fr.report.clientsLine(r.clients.served, r.clients.total))}
         ${r.dropoffs.returned + r.dropoffs.lost > 0 ? line(fr.report.dropoffs, r.dropoffs.paid, fr.report.dropoffsLine(r.dropoffs.returned, r.dropoffs.late, r.dropoffs.lost)) : ''}
         ${sales}
+        ${r.factory.sales > 0 ? line(fr.factory.report.sales, r.factory.sales, fr.factory.report.shipped(r.factory.kg)) : ''}
         ${r.bonuses > 0 ? line(fr.day.bonuses, r.bonuses, extras) : extras ? `<tr><td colspan="2" class="detail">${extras}</td></tr>` : ''}
         <tr class="section"><td colspan="2">${fr.report.costs}</td></tr>
         ${r.purchases > 0 ? line(fr.report.purchases, -r.purchases) : ''}
         ${line(fr.report.landfill, -r.landfillCost, fr.report.landfillLine(fr.kg(r.landfillKg), r.landfillMetalKg > 0 ? fr.kg(r.landfillMetalKg) : ''))}
         ${line(fr.report.charges, -r.charges)}
         ${r.machineCost > 0 ? line(fr.report.machines, -r.machineCost) : ''}
+        ${r.factory.cost > 0 ? line(fr.factory.report.cost, -r.factory.cost) : ''}
         ${r.fine > 0 ? line(fr.report.fine, -r.fine) : ''}
         <tr class="sum"><td>${fr.report.endMoney}</td><td class="${r.endMoney < 0 ? 'neg' : ''}">${eur(r.endMoney)}</td></tr>
       </table>
@@ -454,6 +462,7 @@ export class Screens {
     if (tab === 'line') body = `<p class="help">${mt.intro}<br><b>${mt.howTo}</b></p>${lineSpeedHtml(state)}<div class="cards">${machineCards(LINE_ORDER)}</div>`;
     else if (tab === 'robots') body = `<p class="help">${fr.robots.intro}<br><b>${fr.robots.howTo}</b></p>${buyRobotHtml(state)}${state.team.robots.length > 0 ? teamHtml(state, h.team.live) : ''}`;
     else if (tab === 'gear') body = `<p class="help">${t.gearIntro} ${t.intro}</p><div class="cards">${UPGRADES.filter((u) => u.group === 'gear').map(card).join('')}</div>`;
+    else if (tab === 'factory') body = factoryShopHtml(state);
     else if (tab === 'decor') body = decorHtml(state);
     else body = `<p class="help">${t.growthIntro}<br><b>${t.tomorrow(dailyClientCount(state))}</b></p><div class="cards">${UPGRADES.filter((u) => u.group === 'growth').map(card).join('')}</div>`;
     this.window('shop', {
@@ -463,6 +472,7 @@ export class Screens {
         { id: 'robots', label: fr.robots.title, icon: ICONS.robot },
         { id: 'gear', label: t.gearTitle, icon: ICONS.gear },
         { id: 'growth', label: t.growthTitle, icon: ICONS.grow },
+        { id: 'factory', label: fr.factory.tab, icon: ICONS.factory },
         { id: 'decor', label: fr.decor.title, icon: ICONS.flower },
       ],
       tab, body,
@@ -474,6 +484,7 @@ export class Screens {
     });
     if (tab === 'robots' && this.fresh) bindTeam(this.el, state, h.team, () => this.showShop(state, h));
     if (tab === 'decor' && this.fresh) bindDecor(this.el, h.decor, () => this.showShop(state, h));
+    if (tab === 'factory') bindFactory((s, f) => this.on(s, f), h.factory);
     this.on('[data-buy]', (b) => h.buy(b.dataset.buy as UpgradeId, b.dataset.mat as MaterialId | undefined));
     this.on('[data-machine]', (b) => h.buyMachine(b.dataset.machine as MachineKind));
     this.on('[data-upline]', (b) => h.upgradeLine(b.dataset.upline!));

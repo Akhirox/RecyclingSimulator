@@ -1,3 +1,4 @@
+import { frFactory } from './frFactory';
 import type { MaterialId } from '../data/materials';
 
 /** Player-facing text of the progression: modules, challenges, finds, contracts, events, first steps. Part of `fr`. */
@@ -57,6 +58,7 @@ export const frProgress = {
       finds: (t: number) => (t === 16 ? 'Compléter la collection' : `Exposer ${t} trouvaille${s(t)}`),
       broken: (t: number) => `Casser ${t} objets mixtes à la masse`,
       contracts: (t: number) => `Honorer ${t} contrat${s(t)}`,
+      ...frFactory.stats,
     } as Record<string, (t: number) => string>,
   },
   finds: {

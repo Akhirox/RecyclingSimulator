@@ -79,6 +79,21 @@ describe('balance model', () => {
     expect(late('robots', ['crew']).earned).toBeGreaterThan(late('robots', []).earned + 300);
   });
 
+  it('the refinery opens a late game: bought over some twenty days, it then brings in more than the yard alone', { timeout: 60000 }, () => {
+    const seeds = [1, 2, 3], P: Phase4[] = ['crew', 'dock2', 'collect', 'crusher', 'speed'];
+    const go = (phase4: Phase4[]) => seeds.map((seed) => simulate({ profile: PROFILES.average, days: 85, seed, phase4 }));
+    const rs = go([...P, 'factory']), without = go(P);
+    const day = (k: string) => median(rs.map((r) => r.firstBuy[k] ?? 999));
+    expect(day('usine:land1')).toBeGreaterThanOrEqual(30);
+    expect(day('usine:land1')).toBeLessThanOrEqual(55);
+    expect(day('usine:coiler1') - day('usine:land1')).toBeGreaterThanOrEqual(10);
+    expect(day('usine:coiler1')).toBeLessThanOrEqual(80);
+    const end = (r: typeof rs) => r.flatMap((x) => x.rows.slice(-10)).reduce((a, x) => a + x.earned, 0) / (10 * seeds.length);
+    expect(end(rs)).toBeGreaterThan(end(without) + 1500);
+    expect(end(rs)).toBeLessThan(end(without) * 4);
+    for (const r of rs) expect(r.gameOver).toBeNull();
+  });
+
   it.runIf(!!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.ECON_SIM)('prints the curves', { timeout: 60000 }, () => {
     console.log(`Ligne aimant : ${lineCost('magnet')} €, ligne complète : ${lineCost('full')} € (+${lineCost('full', 'magnet')} € depuis l'aimant)`);
     for (const p of Object.values(PROFILES)) {

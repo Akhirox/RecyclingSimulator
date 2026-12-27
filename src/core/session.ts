@@ -1,3 +1,4 @@
+import type { FactoryHandlers } from '../ui/factoryView';
 import type { GameState, Request, SaleRecord } from '../state/gameState';
 import type { SkillId } from '../data/progress';
 import { createInitialState } from '../state/gameState';
@@ -65,6 +66,9 @@ export interface SessionDeps {
   onGate(r: Request, what: 'here' | 'greeted' | 'asked' | GateResult): void;
   /** The decoration tab of the shop (GDD § 8.9). */
   decor: DecorHandlers;
+  /** The refinery (GDD § 14): orders from the windows, and the night shift's work. */
+  factory(): FactoryHandlers;
+  onMorning(made: ReturnType<typeof startNextDay>): void;
   installSkill(id: SkillId): void;
   acceptContract(id: string): void;
   /** Requests pointer lock (must be called from a user gesture). */
@@ -201,7 +205,7 @@ export class Session {
   }
 
   /** Redraws the open window after an order. */
-  private redraw(): void {
+  redraw(): void {
     if (!this.d.screens.isOpen) return;
     if (this.window === 'shop') this.openShop();
     else this.openOffice();
@@ -450,6 +454,7 @@ export class Session {
       contract: (id) => this.d.acceptContract(id),
       pauseCollection: (paused) => cmd.dispatch({ type: 'pauseCollection', playerId: LOCAL_PLAYER_ID, paused }),
       team: this.teamHandlers(),
+      factory: this.d.factory(),
     });
   }
 
@@ -527,6 +532,7 @@ export class Session {
     this.d.screens.showShop(s, {
       team: this.teamHandlers(),
       decor: this.d.decor,
+      factory: this.d.factory(),
       buy: (upgrade, material) => cmd.dispatch({ type: 'buyUpgrade', playerId: LOCAL_PLAYER_ID, upgrade, material }),
       buyMachine: (kind) => cmd.dispatch({ type: 'buyMachine', playerId: LOCAL_PLAYER_ID, kind }),
       upgradeLine: (machineId) => cmd.dispatch({ type: 'upgradeLine', playerId: LOCAL_PLAYER_ID, machineId }),
@@ -534,10 +540,11 @@ export class Session {
       sellStock: (kind) => cmd.dispatch({ type: 'sellStock', playerId: LOCAL_PLAYER_ID, kind }),
       next: () => {
         if (s.phase === 'work') return this.openOffice();
-        startNextDay(s);
+        const made = startNextDay(s);
         saveGame(s);
         this.d.containers.markDirty();
         this.startPlaying();
+        this.d.onMorning(made);
       },
     });
   }

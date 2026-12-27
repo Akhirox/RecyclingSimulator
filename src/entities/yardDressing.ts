@@ -187,7 +187,7 @@ function posters(kit: Kit): void {
   };
   mats.forEach((_, i) => board(i, 4.5 + (i - 1.5) * 3, -H + off, 0));
   board(4, -9, -H + off, 0);
-  board(4, H - off, -14.6, -Math.PI / 2);
+  board(4, H - off, -7.3, -Math.PI / 2);
   board(5, 21, H - off, Math.PI, 1.3);
   board(4, -H + off, -10, Math.PI / 2);
 }

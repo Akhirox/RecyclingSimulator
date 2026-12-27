@@ -18,6 +18,8 @@ import { ROBOT } from '../../src/data/robots';
 import type { RobotUpgradeId } from '../../src/data/team';
 import { collectBins, collectionDue } from '../../src/systems/collection';
 import { dockCount } from '../../src/systems/docks';
+import { buyFactory, canBuyFactory, deliverOrder, nextFactoryPrice, pour, pourHeat, readyGoods, shipProduct, tickFactory } from '../../src/systems/factory';
+import { FACTORY, type FactoryItem } from '../../src/data/factory';
 import { buyRobot, freeSlots, recordSorted, upgradePrice, upgradeRobot } from '../../src/systems/team';
 import type { UpgradeId } from '../../src/data/shop';
 
@@ -159,6 +161,8 @@ export interface DayRow {
   /** Combos, challenges, contracts and duplicate finds. */
   bonuses: number;
   level: number;
+  /** Refinery: goods sold (€). */
+  refined: number;
 }
 
 export interface SimResult {
@@ -188,7 +192,13 @@ export interface SimOptions {
   phase4?: Phase4[];
 }
 
-export type Phase4 = 'crew' | 'dock2' | 'collect' | 'crusher' | 'speed';
+export type Phase4 = 'crew' | 'dock2' | 'collect' | 'crusher' | 'speed' | 'factory';
+
+/** The refinery (GDD § 14): what a sensible player buys, in order; the share of the day it has metal; castings poured by hand. */
+const REFINERY: FactoryItem[] = ['land', 'mill', 'foundry', 'press', 'store', 'coiler', 'solar', 'night', 'store', 'mill', 'foundry', 'press', 'coiler', 'drone'];
+const REFINERY_DAY_SHARE = 0.75;
+const POURED_BY_HAND = 0.3;
+
 
 export function simulate(o: SimOptions): SimResult {
   const p = o.profile;
@@ -200,7 +210,7 @@ export function simulate(o: SimOptions): SimResult {
   const firstBuy: Record<string, number> = {};
   let line: LineLevel = 'none';
   let robots = 0;
-  const phase4 = o.phase4 ?? ['crew', 'dock2', 'collect', 'crusher', 'speed'];
+  const phase4 = o.phase4 ?? ['crew', 'dock2', 'collect', 'crusher', 'speed', 'factory'];
   let line2 = false;
   /** Speed tier of the whole installation, and the crusher in front of its first line. */
   let tier = 1;
@@ -390,6 +400,16 @@ export function simulate(o: SimOptions): SimResult {
       addXp(state, rec.revenue * XP.perEuroSold);
       countSale(state, rec);
     };
+    if (state.factory.owned.mill > 0) {
+      for (let t = 0; t < DAY.realDurationS * REFINERY_DAY_SHARE; t += 0.5) {
+        tickFactory(state, 0.5);
+        const heat = pourHeat(state);
+        if (heat !== null && heat >= FACTORY.pour.from && heat <= FACTORY.pour.to && pseudo() < POURED_BY_HAND * 0.3) pour(state);
+        for (const order of [...state.factory.orders]) deliverOrder(state, order.id);
+      }
+      const asked = (g: { stage: string; metal: string }) => state.factory.orders.some((x) => x.stage === g.stage && x.metal === g.metal);
+      for (const g of readyGoods(state)) if (!asked(g)) shipProduct(state, g.stage, g.metal);
+    }
     if (collectionDue(state)) collectBins(state).forEach(sold);
     for (const b of state.bins) {
       const rec = sellBin(state, b.id);
@@ -402,7 +422,7 @@ export function simulate(o: SimOptions): SimResult {
     const idle = idleS / DAY.realDurationS;
     const earned = state.money - startMoney;
     if (state.gameOver) {
-      rows.push({ day: report.day, clients: state.requests.length, items: itemCount, lost, idle, turnedAway: notUnloaded.length, impact: report.impactAfter, fine: report.fine, penalty: report.leftoverPenalty, bonuses: state.ledger.bonuses, level: levelInfo(state.player.xp).level, load, cleared: report.cleared, leftoverKg, fees: fees + dropPaid, sales, net: state.money - startMoney, earned, money: state.money, line, bought: [] });
+      rows.push({ day: report.day, clients: state.requests.length, items: itemCount, lost, idle, turnedAway: notUnloaded.length, impact: report.impactAfter, fine: report.fine, penalty: report.leftoverPenalty, bonuses: state.ledger.bonuses, level: levelInfo(state.player.xp).level, refined: report.factory.sales, load, cleared: report.cleared, leftoverKg, fees: fees + dropPaid, sales, net: state.money - startMoney, earned, money: state.money, line, bought: [] });
       break;
     }
 
@@ -464,6 +484,18 @@ export function simulate(o: SimOptions): SimResult {
           return true;
         });
       }
+      // The refinery, once the yard is at its best (or money piles up).
+      if (phase4.includes('factory') && state.upgrades.dock2 > 0) {
+        const have: Partial<Record<FactoryItem, number>> = {};
+        for (const id of REFINERY) {
+          const want = (have[id] = (have[id] ?? 0) + 1);
+          if (state.factory.owned[id] >= want) continue;
+          if (!canBuyFactory(state, id) || state.money - nextFactoryPrice(state, id)! < reserve + 700) break;
+          buyFactory(state, id);
+          bought.push(`usine:${id}${want}`);
+          firstBuy[`usine:${id}${want}`] ??= report.day;
+        }
+      }
       if (phase4.includes('collect') && state.upgrades.dock2 > 0 && state.upgrades.collect === 0) buy('collect');
     }
     easy = report.cleared && idle >= growIdle ? easy + 1 : 0;
@@ -499,7 +531,7 @@ export function simulate(o: SimOptions): SimResult {
       }
     }
     rows.push({
-      day: report.day, clients: state.requests.length, items: itemCount, lost, idle, turnedAway: notUnloaded.length, impact: report.impactAfter, fine: report.fine, penalty: report.leftoverPenalty, bonuses: state.ledger.bonuses, level: levelInfo(state.player.xp).level, load, cleared: report.cleared, leftoverKg,
+      day: report.day, clients: state.requests.length, items: itemCount, lost, idle, turnedAway: notUnloaded.length, impact: report.impactAfter, fine: report.fine, penalty: report.leftoverPenalty, bonuses: state.ledger.bonuses, level: levelInfo(state.player.xp).level, refined: report.factory.sales, load, cleared: report.cleared, leftoverKg,
       fees: fees + dropPaid, sales, net: state.money - startMoney, earned, money: state.money, line, bought,
     });
     startNextDay(state);

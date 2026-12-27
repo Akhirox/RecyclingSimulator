@@ -18,6 +18,7 @@ export interface DebugStats {
   fixes: string;
   /** Sorting line summary. */
   line: string;
+  factory: string;
 }
 
 export interface DebugActions {
@@ -91,6 +92,7 @@ export class DebugPanel {
       row(d.grounded, s.grounded ? fr.yes : fr.no) +
       row(d.progress, s.progress) +
       row(d.fixes, s.fixes) +
-      row(d.line, s.line);
+      row(d.line, s.line) +
+      row(d.factory, s.factory);
   }
 }

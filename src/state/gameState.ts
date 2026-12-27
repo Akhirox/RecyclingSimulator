@@ -15,6 +15,7 @@ import type { FindId } from '../data/finds';
 import { CONTRACTS, type ContractKind } from '../data/contracts';
 import { TUTORIAL, type SkillId, type StatId } from '../data/progress';
 import { convertOldXp } from '../systems/progress';
+import { FACTORY_ITEMS, type FactoryItem, type Metal, type PlantId, type Product, type Stage } from '../data/factory';
 import { REPUTATION, type ExcuseId } from '../data/weighing';
 import type { RobotUpgradeId, TeamMode, TeamPriority } from '../data/team';
 import { adoptOldRobots } from '../systems/crewMigration';
@@ -188,6 +189,8 @@ export interface Ledger {
   bonuses: number;
   /** Items the player sorted by hand today. */
   handSorted: number;
+  /** Refinery: goods sold (€), electricity used (€), mass shipped (kg). */
+  factory: { sales: number; energy: number; kg: number };
   /** When everything was dealt with (every vehicle came and the site was clear), or null. */
   clearedAtMin: number | null;
 }
@@ -199,6 +202,7 @@ export function emptyLedger(money: number): Ledger {
     dropoffs: { returned: 0, late: 0, paid: 0, lost: 0 },
     recycling: emptyTally(),
     xp: 0, combo: 0, finds: 0, bonuses: 0, handSorted: 0,
+    factory: { sales: 0, energy: 0, kg: 0 },
     clearedAtMin: null,
   };
 }
@@ -222,7 +226,7 @@ export function newProgress(): PlayerProgress {
     xp: 0, skills: {}, milestones: [], tips: [], curve: 2, tutorial: 0,
     stats: {
       sorted: 0, sortedKg: 0, wasteSorted: 0, bestCombo: 0, bestThrow: 0, soldEur: 0, cleanDays: 0, bestStreak: 0,
-      clients: 0, finds: 0, contracts: 0, perfectDays: 0, broken: 0,
+      clients: 0, finds: 0, contracts: 0, perfectDays: 0, broken: 0, refinedKg: 0, pours: 0, orders: 0,
     },
   };
 }
@@ -343,6 +347,52 @@ export interface DecorState {
 }
 const newDecor = (): DecorState => ({ placed: [], stock: {}, seq: 0, themes: [], theme: {}, landmarks: [], best: 0, ownSign: false, name: '' });
 
+/** What a workshop of the refinery is doing (GDD § 14). */
+export interface PlantState {
+  on: boolean;
+  /** Metals it takes. */
+  takes: Record<Metal, boolean>;
+  /** Time left before it is built (s); 0 once it stands. */
+  buildLeft: number;
+  /** Batch in the machine, its total time and what is left (s). */
+  batch: { metal: Metal; kg: number; totalS: number; left: number } | null;
+}
+
+/** Goods sold, waiting for a truck: paid when it leaves. */
+export interface FactoryLoad { stage: Product; metal: Metal; kg: number; eur: number; order?: { client: number; xp: number } }
+
+export interface FactoryOrder { id: string; client: number; stage: Product; metal: Metal; kg: number; eur: number; xp: number; deadlineDay: number }
+
+/** The refinery (GDD § 14). */
+export interface FactoryState {
+  owned: Record<FactoryItem, number>;
+  /** Metal in store, per stage (kg). */
+  stock: Record<Stage, Record<Metal, number>>;
+  plants: Record<PlantId, PlantState>;
+  /** Metals the drone fetches from the bins. */
+  feed: Record<Metal, boolean>;
+  drone: { binId: string; metal: Metal; kg: number; left: number; picked: boolean } | null;
+  loads: FactoryLoad[];
+  truck: { phase: 'come' | 'load' | 'leave'; left: number } | null;
+  autoShip: boolean;
+  orders: FactoryOrder[];
+  /** Sales pressure of each product (kg), fading each night. */
+  pressure: Record<Product, Record<Metal, number>>;
+  seq: number;
+}
+
+const perMetal = (v: number): Record<Metal, number> => ({ copper: v, aluminium: v, steel: v });
+const newPlant = (): PlantState => ({ on: true, takes: { copper: true, aluminium: true, steel: true }, buildLeft: 0, batch: null });
+export const newFactory = (): FactoryState => ({
+  owned: Object.fromEntries(FACTORY_ITEMS.map((i) => [i.id, 0])) as Record<FactoryItem, number>,
+  stock: { raw: perMetal(0), powder: perMetal(0), cast: perMetal(0), ingot: perMetal(0), coil: perMetal(0) },
+  plants: { mill: newPlant(), foundry: newPlant(), press: newPlant(), coiler: newPlant() },
+  feed: { copper: true, aluminium: true, steel: true },
+  drone: null, loads: [], truck: null, autoShip: false, orders: [],
+  pressure: { powder: perMetal(0), cast: perMetal(0), ingot: perMetal(0), coil: perMetal(0) },
+  seq: 0,
+});
+
 export interface GameState {
   version: number;
   day: number;
@@ -374,6 +424,7 @@ export interface GameState {
   machineSeq: number;
   team: TeamState;
   decor: DecorState;
+  factory: FactoryState;
   /** Collection contract suspended by the player. */
   collectionPaused: boolean;
   phase: Phase;
@@ -445,6 +496,7 @@ export function createInitialState(seed = Date.now() | 0): GameState {
     machineSeq: 0,
     team: newTeam(),
     decor: newDecor(),
+    factory: newFactory(),
     collectionPaused: false,
     phase: 'work',
     clockMin: 0,
@@ -482,8 +534,10 @@ export function deserializeState(json: string): GameState {
     upgrades: { ...base.upgrades, ...data.upgrades },
     team: { ...base.team, ...data.team },
     decor: { ...base.decor, ...data.decor },
+    factory: { ...base.factory, ...data.factory, owned: { ...base.factory.owned, ...data.factory?.owned } },
     player: { ...base.player, ...data.player, stats: { ...base.player.stats, ...data.player?.stats } },
   } as GameState;
+  state.ledger.factory ??= { sales: 0, energy: 0, kg: 0 };
   // The checking gantry became the reception robot, which comes after the interphone.
   const ups = state.upgrades as Record<string, number>;
   if (ups.gantry > 0) state.upgrades.intercom = state.upgrades.agent = 1;

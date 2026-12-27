@@ -5,6 +5,7 @@ import type { MachineKind } from '../data/machines';
 import type { SkillId } from '../data/progress';
 import type { DecorKind, LandmarkId, ThemeGroup } from '../data/decor';
 import type { RobotFocus, RobotJob } from '../data/robots';
+import type { FactoryItem, Metal, PlantId, Product } from '../data/factory';
 import type { RobotUpgradeId, TeamMode, TeamPriority } from '../data/team';
 
 /**
@@ -56,6 +57,15 @@ export type Command =
   | { type: 'greetClient'; playerId: number; requestId: string }
   | { type: 'askClient'; playerId: number; requestId: string }
   | { type: 'answerClient'; playerId: number; requestId: string; answer: GateAnswer }
+  | { type: 'buyFactory'; playerId: number; item: FactoryItem }
+  | { type: 'shipProduct'; playerId: number; stage: Product; metal: Metal }
+  | { type: 'shipReady'; playerId: number }
+  | { type: 'deliverOrder'; playerId: number; orderId: string }
+  /** Refinery workshop: switched on or off, or (with a metal) made to take that metal or leave it. */
+  | { type: 'setPlant'; playerId: number; plant: PlantId; metal?: Metal }
+  | { type: 'setFeed'; playerId: number; metal: Metal }
+  | { type: 'autoShip'; playerId: number; on: boolean }
+  | { type: 'pour'; playerId: number }
   | { type: 'endDay'; playerId: number };
 
 export type CommandType = Command['type'];

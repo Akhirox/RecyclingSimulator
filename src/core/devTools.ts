@@ -23,6 +23,7 @@ import { refreshBoost } from '../systems/dayEvents';
 import { addXp, levelInfo } from '../systems/progress';
 import { drawLot } from '../systems/lots';
 import { pickWeighted } from '../systems/rng';
+import { giveFactory } from './factoryDesk';
 import { fr } from '../i18n/fr';
 
 export interface DevDeps {
@@ -119,6 +120,7 @@ export class DevTools {
         this.d.syncWorld();
         break;
       }
+      case 'factory': giveFactory(state); this.d.syncWorld(); break;
       case 'decor': giveAllDecor(state); this.d.syncWorld(); break;
       case 'decorYard': buildDecorYard(state); this.d.syncWorld(); break;
       case 'level': { const l = levelInfo(state.player.xp); addXp(state, l.need - l.into); break; }
