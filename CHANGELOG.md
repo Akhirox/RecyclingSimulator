@@ -2,6 +2,9 @@
 
 ## [Non publié] — v0.1 en cours
 
+### Corrigé : objets ronds bloqués au sol
+- Des objets ronds (boîtes, tapis roulés, pots…) devenaient impossibles à attraper et à pousser au balai une fois arrêtés. Le jeu les endormait de force, et le moteur physique les perdait. Ils sont maintenant freinés, et s'endorment d'eux-mêmes.
+
 ### Robots trieurs : plus de bornes, un garage
 - **Bornes supprimées.** Un robot acheté sort du garage, au coin nord-ouest, et travaille dans toute la cour.
 - **Missions** : tout, métaux, tout-venant, quai 1, quai 2, bennes des clients, suivre le joueur. **Préférences** : matériaux et objets à cocher.
